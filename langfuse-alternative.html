@@ -267,7 +267,31 @@ footer .links { display: flex; gap: 24px; }
 footer .links a { font-size: 13px; color: var(--gray); text-decoration: none; transition: color 0.2s; }
 footer .links a:hover { color: var(--accent); }
 
+/* ─── HAMBURGER ─── */
+.nav-hamburger {
+  display: none;
+  flex-direction: column;
+  gap: 5px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 8px;
+}
+.nav-hamburger span {
+  display: block;
+  width: 22px;
+  height: 2px;
+  background: var(--white);
+  border-radius: 2px;
+  transition: transform 0.25s, opacity 0.25s;
+}
+.nav-hamburger.open span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.nav-hamburger.open span:nth-child(2) { opacity: 0; }
+.nav-hamburger.open span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
 /* ─── RESPONSIVE ─── */
+.alt-comp-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
 @media (max-width: 768px) {
   section { padding: 60px 0; }
   .alt-hero { padding-top: 120px; }
@@ -277,8 +301,41 @@ footer .links a:hover { color: var(--accent); }
   .quote-cards { grid-template-columns: 1fr; }
   .deep-dive-grid { grid-template-columns: 1fr; gap: 28px; }
   .migration-steps { flex-direction: column; gap: 16px; }
-  .nav-links { display: none; }
   footer .container { flex-direction: column; gap: 16px; }
+  /* Mobile nav */
+  .nav-hamburger { display: flex; }
+  .cta-nav { display: none; }
+  .nav-links {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    background: rgba(6, 11, 24, 0.98);
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    padding: 8px 24px 20px;
+    gap: 0;
+    backdrop-filter: blur(20px);
+  }
+  .nav-links.open { display: flex; }
+  .nav-links a { padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 15px; }
+  .nav-links a:last-child { border-bottom: none; }
+  /* Hero */
+  .hero-ctas { flex-direction: column; align-items: stretch; }
+  .hero-ctas .btn-primary, .hero-ctas .btn-alt { text-align: center; }
+  /* Table */
+  .alt-comp-table { min-width: 500px; }
+}
+
+@media (max-width: 480px) {
+  .container { padding: 0 16px; }
+  section { padding: 44px 0; }
+  .section-title { font-size: clamp(22px, 7vw, 30px); }
+  .alt-hero h1 { font-size: clamp(26px, 8vw, 36px); }
+  .pain-card, .who-card { padding: 24px 18px; }
+  .faq-item summary { font-size: 14px; }
+  .hero-ctas { gap: 10px; }
 }
 </style>
 
@@ -303,6 +360,9 @@ footer .links a:hover { color: var(--accent); }
       <a href="alternatives.html">Alternatives</a>
     </div>
     <a href="index.html#waitlist" class="cta-nav">Book a Demo</a>
+    <button class="nav-hamburger" aria-label="Toggle menu" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
   </div>
 </nav>
 
@@ -398,7 +458,7 @@ footer .links a:hover { color: var(--accent); }
   <div class="container">
     <div class="section-label">Feature Comparison</div>
     <h2 class="section-title">What each tool is designed to do</h2>
-    <table class="alt-comp-table">
+    <div class="alt-comp-table-wrap"><table class="alt-comp-table">
       <thead>
         <tr>
           <th>Feature</th>
@@ -468,7 +528,7 @@ footer .links a:hover { color: var(--accent); }
           <td><span class="check-soon">Soon</span></td>
         </tr>
       </tbody>
-    </table>
+    </table></div>
     <div class="table-note">If you need evals and traces, use Langfuse. If you need to reduce your OpenAI bill, use Preto.</div>
   </div>
 </section>
@@ -647,6 +707,26 @@ footer .links a:hover { color: var(--accent); }
 </footer>
 
 <script>
+// ─── Mobile Nav Toggle ───
+(function() {
+  var hamburger = document.querySelector('.nav-hamburger');
+  var navLinks = document.querySelector('.nav-links');
+  if (hamburger && navLinks) {
+    hamburger.addEventListener('click', function () {
+      var open = navLinks.classList.toggle('open');
+      hamburger.classList.toggle('open', open);
+      hamburger.setAttribute('aria-expanded', String(open));
+    });
+    navLinks.querySelectorAll('a').forEach(function (link) {
+      link.addEventListener('click', function () {
+        navLinks.classList.remove('open');
+        hamburger.classList.remove('open');
+        hamburger.setAttribute('aria-expanded', 'false');
+      });
+    });
+  }
+})();
+
 // ─── PostHog Tracking — langfuse-alternative.html ───
 (function() {
   if (typeof posthog === 'undefined') return;
