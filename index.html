@@ -970,9 +970,171 @@ details.faq-item summary:hover { color: var(--accent); }
 }
 
 .cta-form-wrap {
-  max-width: 800px;
+  max-width: 520px;
   margin: 0 auto;
 }
+
+.cta-form {
+  background: var(--bg-card);
+  border: 1px solid rgba(0,212,170,0.2);
+  border-radius: 14px;
+  padding: 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  text-align: left;
+}
+
+.cta-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cta-field-label {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--gray-light);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+.cta-field-label .req { color: var(--accent); }
+
+.cta-field-hint {
+  font-size: 12px;
+  color: var(--gray);
+  line-height: 1.4;
+  margin-bottom: 2px;
+  text-align: left;
+}
+
+.cta-form input,
+.cta-form select {
+  background: #0a1020;
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 8px;
+  padding: 13px 14px;
+  font-size: 15px;
+  color: var(--white);
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.cta-form input:focus,
+.cta-form select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(0,212,170,0.08);
+}
+
+.cta-form input::placeholder { color: var(--gray); }
+
+.cta-form select {
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath fill='%238B95A5' d='M6 8L0 0h12z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  padding-right: 38px;
+}
+
+.cta-form select option { background: #0D1425; color: var(--white); }
+
+/* Provider pill checkboxes */
+.cta-form-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.cta-check {
+  position: relative;
+  cursor: pointer;
+}
+
+.cta-check input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.cta-check-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.12);
+  background: #0a1020;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--gray-light);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, color 0.15s;
+  user-select: none;
+}
+
+.cta-check-pill::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255,255,255,0.2);
+  flex-shrink: 0;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.cta-check input:checked + .cta-check-pill {
+  border-color: var(--accent);
+  background: rgba(0,212,170,0.08);
+  color: var(--white);
+}
+
+.cta-check input:checked + .cta-check-pill::before {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.cta-form-divider {
+  border: none;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  margin: 2px 0;
+}
+
+.cta-form-btn {
+  background: var(--accent);
+  color: #000;
+  border: none;
+  border-radius: 8px;
+  padding: 14px 24px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: opacity 0.2s;
+  margin-top: 4px;
+}
+
+.cta-form-btn:hover { opacity: 0.88; }
+.cta-form-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.cta-form-msg {
+  font-size: 14px;
+  text-align: center;
+  min-height: 20px;
+  color: var(--accent);
+}
+
+.cta-form-msg.error { color: #f87171; }
 
 .cta-fallback {
   margin-top: 20px;
@@ -1081,7 +1243,7 @@ footer .links a:hover { color: var(--accent); }
   .proof-bar { flex-direction: column; align-items: center; gap: 12px; }
   .proof-divider { display: none; }
   /* Form */
-  .cta-form-wrap iframe { height: 680px; }
+  .cta-form { padding: 28px 20px; }
 }
 
 @media (max-width: 480px) {
@@ -1458,14 +1620,58 @@ footer .links a:hover { color: var(--accent); }
     <h2>Ready to see where your<br>AI budget is actually going?</h2>
     <p>Tell us about your setup. We'll reach out within 24 hours.</p>
     <div class="cta-form-wrap">
-      <iframe
-        src="https://app.nocodb.com/#/nc/form/7e32379f-f5aa-420f-b2c8-1d2e1f6f750f"
-        style="border: 1px solid rgba(0,212,170,0.2); border-radius: 14px; background: #0D1425;"
-        width="100%"
-        height="820"
-        frameborder="0"
-        title="Book a Demo — Preto.ai">
-      </iframe>
+      <form class="cta-form" id="waitlistForm" novalidate>
+
+        <div class="cta-field">
+          <div class="cta-field-label">Full Name <span class="req">*</span></div>
+          <div class="cta-field-hint">So we know who we're talking to when we reach out.</div>
+          <input type="text" name="Title" placeholder="Jane Smith" required autocomplete="name">
+        </div>
+
+        <div class="cta-field">
+          <div class="cta-field-label">Work Email <span class="req">*</span></div>
+          <div class="cta-field-hint">We'll use this to send your access link. No spam, ever.</div>
+          <input type="email" name="Work Email" placeholder="jane@company.com" required autocomplete="email">
+        </div>
+
+        <hr class="cta-form-divider">
+
+        <div class="cta-field">
+          <div class="cta-field-label">Company / Product</div>
+          <div class="cta-field-hint">Helps us tailor Preto to your stack and team size.</div>
+          <input type="text" name="Company / Product" placeholder="Acme Inc." autocomplete="organization">
+        </div>
+
+        <div class="cta-field">
+          <div class="cta-field-label">Monthly AI API Spend</div>
+          <div class="cta-field-hint">We prioritize onboarding teams where savings are highest. All ranges welcome.</div>
+          <select name="Monthly AI API Spend">
+            <option value="" disabled selected>Select a range…</option>
+            <option>$100 - $500</option>
+            <option>$501 - $1,000</option>
+            <option>$1,001 - $2,000</option>
+            <option>$2,001 - $5,000</option>
+            <option>$5,001 - $10,000</option>
+            <option>$10,001 - $20,000</option>
+            <option>$20,001 and above</option>
+          </select>
+        </div>
+
+        <div class="cta-field">
+          <div class="cta-field-label">Primary LLM Provider</div>
+          <div class="cta-field-hint">Select all that apply — we support multi-provider setups out of the box.</div>
+          <div class="cta-form-checks">
+            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="OpenAI"><span class="cta-check-pill">OpenAI</span></label>
+            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="Anthropic"><span class="cta-check-pill">Anthropic</span></label>
+            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="Google Cloud AI"><span class="cta-check-pill">Google AI</span></label>
+            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="Microsoft Azure"><span class="cta-check-pill">Azure</span></label>
+            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="Amazon Web Services (AWS)"><span class="cta-check-pill">AWS</span></label>
+          </div>
+        </div>
+
+        <button type="submit" class="cta-form-btn" id="waitlistSubmit">Get Early Access →</button>
+        <p class="cta-form-msg" id="waitlistMsg"></p>
+      </form>
       <p class="cta-fallback">Or email us directly: <a href="mailto:gaurav@preto.ai">gaurav@preto.ai</a></p>
     </div>
   </div>
@@ -1596,6 +1802,64 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
+});
+</script>
+
+<!-- ─── WAITLIST FORM SUBMISSION ─── -->
+<script>
+document.getElementById('waitlistForm').addEventListener('submit', async function(e) {
+  e.preventDefault();
+  const form = e.target;
+  const btn = document.getElementById('waitlistSubmit');
+  const msg = document.getElementById('waitlistMsg');
+
+  const name = form.querySelector('[name="Title"]').value.trim();
+  const email = form.querySelector('[name="Work Email"]').value.trim();
+  const company = form.querySelector('[name="Company / Product"]').value.trim();
+  const spend = form.querySelector('[name="Monthly AI API Spend"]').value;
+  const providers = Array.from(form.querySelectorAll('[name="Primary LLM Provider"]:checked')).map(cb => cb.value);
+
+  if (!name || !email) {
+    msg.textContent = 'Please fill in your name and email.';
+    msg.className = 'cta-form-msg error';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Sending…';
+  msg.textContent = '';
+  msg.className = 'cta-form-msg';
+
+  const payload = { 'Title': name, 'Work Email': email };
+  if (company) payload['Company / Product'] = company;
+  if (spend) payload['Monthly AI API Spend'] = spend;
+  if (providers.length) payload['Primary LLM Provider'] = providers.join(',');
+
+  try {
+    const res = await fetch('https://app.nocodb.com/api/v2/tables/mjc62mn78rqh7u7/records', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'xc-token': 'iZPj5GrykPk4wJiG78MbOBTqQWuz6ebngNoh_uO5'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (res.ok) {
+      form.reset();
+      btn.textContent = 'You\'re on the list!';
+      msg.textContent = 'We\'ll be in touch within 24 hours.';
+      msg.className = 'cta-form-msg';
+      posthog.capture('waitlist_submitted', { email });
+    } else {
+      throw new Error('Request failed');
+    }
+  } catch (err) {
+    btn.disabled = false;
+    btn.textContent = 'Get Early Access →';
+    msg.textContent = 'Something went wrong. Please try emailing gaurav@preto.ai directly.';
+    msg.className = 'cta-form-msg error';
+  }
 });
 </script>
 
