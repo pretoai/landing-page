@@ -1,0 +1,352 @@
+Investor Feedback: Gap-to-Action Mapping
+Date: February 20, 2026
+ Trigger: Incisive Ventures evaluation (Score: 7.6/10) + Strategic advisor feedback on pricing, positioning, and competitive wedge
+ Scope: Full KB audit — every document touched by the feedback, with specific changes required
+
+Executive Summary
+The investor feedback identifies three systemic issues that ripple across almost every KB document:
+Pricing signals "low-value tool" — $49/$199 underprices the value you deliver (saving $8K/month but charging $49)
+Positioning is "dashboard + rules" — not "AI Cost Infrastructure Layer" that becomes the routing/governance engine
+Roadmap doesn't accelerate the differentiating features — routing, budget enforcement, and policy engine are too far in the future to create structural separation from Helicone/Langfuse
+These three issues touch 7 KB documents and require changes ranging from simple number updates to meaningful scope additions.
+
+Impact Map: Which Documents Need Changes
+Document
+Impact Level
+Changes Needed
+UI/UX Specification
+🔴 Heavy
+Pricing tiers, plan names, billing UI, positioning copy, new "Savings" dashboard metric
+preto-api Technical Blueprint
+🔴 Heavy
+Business rules (BR-01/02/03), billing endpoints, plan limit constants, new "Scale" tier, usage-based overages
+preto-proxy Requirements
+🟡 Moderate
+Business rules (BR-01/02/03), plan limit enforcement thresholds, future scope acceleration
+preto-proxy Technical Blueprint
+🟢 Light
+Plan limit constants in Redis, config updates
+Persona & Customer Journey
+🟡 Moderate
+Pricing in Sam/Alex/Jordan journeys, positioning language, conversion triggers
+Competitive/Strategic Chat History
+🟢 Reference Only
+No changes — this IS the source of the feedback
+preto-playground
+🟢 Light
+Persona cost scenarios may need adjustment for new pricing
+
+
+CHANGE SET 1: Pricing Overhaul
+The Problem
+Current pricing (Free / Pro $49 / Business $199) signals "indie tool." If you save a company $8K/month and charge $49, you're leaving 95% of value on the table. The investor's point: if you touch COGS, price on value, not volume.
+New Pricing Structure (Recommended)
+Tier
+Old Price
+New Price
+Request Limit
+Key Change
+Free
+$0
+$0
+10K/month
+No change
+Pro
+$49/month
+$99/month
+500K/month
+2× price, 2× requests
+Business
+$199/month
+$399/month
+5M/month
+2× price, 2.5× requests
+Scale (NEW)
+—
+$999/month (or custom)
+Unlimited
+Enterprise-lite tier
+
+Alternative: Hybrid Model (stronger alignment with value)
+Base SaaS fee (above) + 10% of verified savings above a threshold
+This requires a "Savings Tracker" feature (already partially in your recommendation engine)
+Could be Phase 2 addition — don't block MVP on this
+Usage-based overages (new):
+Beyond plan request limit: $0.10 per 1K additional requests (logged but not optimized)
+This is better than the current "stop logging" behavior for paying customers
+Documents to Update
+1. UI/UX Specification
+Location: Global Business Rules section + Billing screens
+Changes needed:
+BR-01: Keep Free at 10K requests/month, 1 user, 7-day retention — no change
+BR-02: Update to: "Pro tier: 500,000 requests/month, 10 user seats, 90-day retention. $99/month."
+BR-03: Update to: "Business tier: 5,000,000 requests/month, unlimited seats, 1-year retention, SSO, webhooks. $399/month."
+NEW BR-XX: "Scale tier: Unlimited requests, unlimited seats, 1-year retention, SSO, webhooks, dedicated support, custom integrations. $999/month or custom."
+BR-04 (Overage): Update to: "Free tier: proxy forwards but stops logging. Paid tiers: overage requests logged at $0.10/1K requests, billed at end of cycle."
+Screen 6.4 (Billing): Update plan comparison cards from 3 to 4 tiers. Update all price labels. Add overage billing display for paid tiers.
+US-9.4 (Manage Billing) AC-2: Update from "3 plans" to "4 plans" with new pricing.
+US-10.5 (Plan Limit Banners): Different messaging for Free (hard stop) vs Paid (overage billing).
+All signup copy: "Free forever for up to 10K requests/month" — keep this, still valid.
+2. preto-api Technical Blueprint
+Location: Business Rules table (Section 7), Billing Integration (Section 13), Plan models
+Changes needed:
+BR-01/02/03: Update limits and prices to match new tiers
+NEW BR for Scale tier: Add BR-XX with Scale tier definition
+BR-04: Split behavior: Free tier → stop logging. Paid tiers → overage billing.
+Section 13 (Stripe): Add a 4th Stripe Product + Price for Scale tier. Add usage-based billing (Stripe metered billing) for overages on paid plans.
+workspaces table: The plan enum needs a 4th value: 'scale'
+Billing endpoints: GET /api/v1/settings/billing response needs to include overage_cost and overage_requests fields
+Background job: Add a new job or extend monthly counter reset to calculate and bill overages via Stripe at end of billing cycle
+3. preto-proxy Requirements
+Location: Business Rules table (Section 7), Plan Limit Enforcement (FR-3.4)
+Changes needed:
+BR-01/02/03: Update request limits
+FR-3.4.1 (Overage Behavior): Rewrite to split Free vs Paid behavior:
+Free: proxy forwards, stops logging, increments untracked counter (current behavior)
+Paid: proxy forwards, CONTINUES logging, increments overage counter (new behavior)
+Redis keys (Section 6.5): Add ws:{workspace_id}:overage:{YYYY-MM} counter for paid plan overages
+4. preto-proxy Technical Blueprint
+Location: Plan limits checker (Section 4.7), Redis counters
+Changes needed:
+internal/planlimits/checker.go: Add logic branch: if plan is paid AND over limit → still log, but increment overage counter. If plan is free AND over limit → skip logging, increment untracked counter.
+configs/config.yaml: No structural change needed — plan limits come from workspace context (PostgreSQL), not config.
+5. Persona & Customer Journey
+Location: Throughout Sam, Alex, and Jordan journeys
+Changes needed:
+Sam's journey: Update "Starter Plan: $49/month" references to "$99/month". Update Sam's ROI calculation ("Tool costs: $99/month, saves $2,000/month = 20x return" — still compelling).
+Alex's journey: Update Pro plan references. The CTO persona is now more naturally targeted at the $99 or $399 tier.
+Jordan's journey: The enterprise pricing ($36K/year contract) in the journey is separate from self-serve pricing and doesn't change. But the "Scale" tier at $999/month ($12K/year) creates a better self-serve-to-enterprise bridge.
+Conversion trigger in Sam's journey: The email showing "You'll hit limit in 2 days" → upgrade prompt should show $99/month, not $149/month (which appears in some journey variants).
+
+CHANGE SET 2: Positioning Shift — "Dashboard" → "AI Cost Infrastructure Layer"
+The Problem
+The investor's core point: "Are you (A) LLM cost dashboard, (B) Optimization engine, (C) Routing layer, or (D) AI FinOps platform? Only C or D are venture-scale."
+Your current KB positions you as A+B. The change is to position as B now, with a clear roadmap to C and D.
+Documents to Update
+1. UI/UX Specification — Copy & Messaging
+Location: Tagline, signup page, brand panel, value props
+Current:
+Tagline: "Cut your AI costs. Not your features."
+Subtext: "Track every token. Find every waste. Save 40-60% on LLM spend."
+Recommended change:
+Tagline: "The AI Cost Infrastructure Layer." (or keep "Cut your AI costs" but add the infrastructure framing elsewhere)
+Subtext: "Control, optimize, and route every AI dollar. Save 40-60% on LLM spend."
+Honestly, the current tagline is GOOD for indie hackers (Sam). The investor's suggestion ("The AI Cost Infrastructure Layer") is better for CTOs (Alex) and FinOps (Jordan).
+Recommendation: Keep the current tagline for the consumer-facing landing page. Add the infrastructure positioning to the enterprise/Scale tier page, the docs site, and investor materials. Don't rebrand the whole product — adapt messaging per audience.
+Specific changes:
+Left panel on signup (brand panel): Keep "Cut your AI costs. Not your features." — this converts indie hackers.
+NEW: Enterprise/Scale landing page copy: "The AI Cost Infrastructure Layer. Control, optimize, and route every AI dollar."
+Pre-launch stats bar alternatives: Change from generic "$2.4M saved" (you don't have this) to value props: "🔒 Zero data modification" / "⚡ <50ms latency overhead" / "🔌 One URL change to integrate" / "📊 Actionable savings, not just dashboards"
+2. Dashboard — Add "Savings" as a First-Class Metric
+Location: UI/UX Spec, Dashboard KPI cards (Screen 1.1)
+The investor feedback emphasizes: "Show 'Money saved this month: $4,234' — not just 'requests per second.'"
+Your current dashboard KPI cards (US-4.1):
+Total Cost (current period)
+Total Requests
+Avg Cost per Request
+Active Models count
+Add a 5th KPI card (or replace "Active Models"):
+"Estimated Savings" — Sum of savings from implemented recommendations
+This requires the savings_tracking background job (already in preto-api blueprint, Section 8) to feed a new dashboard metric
+This is THE metric that makes Preto different from Helicone/Langfuse — they show spend, you show savings
+preto-api changes:
+Add GET /api/v1/dashboard/savings endpoint (or include in existing KPIs response)
+Query: sum of estimated_savings from recommendations where status = 'implemented' and workspace matches
+This data already exists in your recommendation tracking — just needs a dashboard-facing endpoint
+3. Persona Journeys — Reframe Around Savings, Not Observability
+Location: Throughout all three personas
+The journeys already do this well (Sam's "WHAT. THE. FUCK. I'm losing money on 42%!" moment is excellent). No major rewrites needed. Minor adjustments:
+Ensure the FIRST thing each persona sees on the dashboard is savings potential, not request volume
+Alex's journey should emphasize "showed 40% savings at board meeting" earlier in the flow
+Jordan's journey should emphasize "ROI: 19.6x" in the executive summary slide
+
+CHANGE SET 3: Accelerate Differentiating Features in Roadmap
+The Problem
+The investor says your structural advantage (proxy-based architecture) enables routing, budget enforcement, and policy control — but these are all "Phase 2+" in your current roadmap. Meanwhile Helicone already has caching and basic routing. You need to pull at least one structural differentiator into Phase 1 or Phase 1B.
+What to Accelerate
+The three features that create structural separation:
+Feature
+Current Phase
+Recommended Phase
+Effort
+Strategic Value
+Budget enforcement (hard caps)
+Phase 2
+Phase 1 MVP
+Low
+Immediate FinOps value
+Automated model routing
+Phase 2
+Phase 1B
+High
+Core differentiator
+Multi-provider cost arbitrage
+Phase 2+
+Phase 2
+Medium
+Requires Anthropic support
+
+Feature 1: Budget Enforcement — Pull into Phase 1 MVP
+What it is: Allow workspaces to set a monthly budget. When spend exceeds the budget, the proxy can either alert OR block further requests (configurable).
+Why Phase 1: This is the single feature that moves you from "dashboard" to "infrastructure." Helicone doesn't have this. Langfuse doesn't have this. A CTO can set a $5K/month cap and KNOW their team won't blow past it.
+Impact on KB documents:
+preto-proxy Requirements
+New FR: FR-3.X Budget Enforcement
+Proxy checks workspace budget on each request (cached in Redis)
+If budget_enforcement_mode = 'alert': forward request, fire alert (existing alert system)
+If budget_enforcement_mode = 'block': return 402 with body: {"error": "Monthly budget exceeded. Contact your admin.", "code": "budget_exceeded"}
+Budget check uses cumulative cost_usd from Redis counter (incremented after each request)
+New Redis key: ws:{workspace_id}:monthly_cost:{YYYY-MM} — running total of cost_usd
+New business rule: BR-XX: "Budget enforcement is optional. When enabled, proxy enforces hard spend caps per workspace."
+preto-proxy Technical Blueprint
+New middleware or checker: internal/budgets/checker.go — reads workspace budget config from cached context, compares against Redis cost counter
+Config addition: Budget settings come from workspace context (resolved during auth, cached in Redis alongside plan info)
+This is ~1-2 days of additional proxy work, fitting within the existing Phase 2 auth/limits work
+preto-api Technical Blueprint
+New settings endpoint: PUT /api/v1/settings/budget — set monthly budget, enforcement mode (alert/block/off), threshold percentages
+New table or extend workspaces: budget_amount DECIMAL, budget_mode VARCHAR(20) DEFAULT 'off'
+Extend alert system: Budget alerts already exist (US-8.1). This adds the "block" enforcement mode.
+UI/UX Specification
+New section in Settings: Budget Controls
+Monthly budget input ($)
+Enforcement mode: Off / Alert Only / Hard Block
+Threshold alerts: 50%, 80%, 100%
+Dashboard integration: Show budget usage bar alongside request count bar
+This is a powerful selling point for Alex (CTO) and Jordan (FinOps) personas
+Feature 2: Smart Model Routing Stub — Add Provider Interface in Phase 1, Routing in Phase 1B
+The proxy blueprint already defines a Provider Interface (Section 19.3). The gap analysis already noted this might be premature in Phase 1.
+Updated recommendation: Keep the provider interface in Phase 1 (it's minimal overhead), but add a routing configuration stub that enables Phase 1B routing without architectural changes:
+preto-proxy Requirements — Future Scope Update
+Move "Smart model routing" from Phase 2 to Phase 1B in the Future Scope table (Section 9). Add a description: "Route requests to optimal model based on configurable rules (cost threshold, task complexity score, quality requirements). Builds on provider interface and budget enforcement."
+preto-proxy Technical Blueprint
+Add internal/routing/ package to project structure (empty in Phase 1, populated in Phase 1B)
+Document the routing design: workspace-configurable rules like "if estimated tokens < 500 AND feature_tag = 'simple-qa', route to gpt-3.5-turbo instead of gpt-4"
+This is the feature that turns you from "observatory" into "intelligent routing layer" — the investor's key thesis for venture-scale potential
+Feature 3: "Savings Tracker" as Core Product Metric
+Currently, savings tracking is a background job (preto-api Section 8: "Savings tracking — Daily at 04:00 UTC"). It's treated as a secondary feature.
+Elevate it to a primary product metric:
+Make savings the hero number on the dashboard (Change Set 2 covers the UI)
+Add savings to the weekly email report
+Add savings to the onboarding flow: "After 1 week, we'll show you exactly how much you can save"
+This is what makes the ROI argument for upgrading from Free to Pro
+
+CHANGE SET 4: Signal Enterprise from Day One
+The Problem
+The investor says: "Cheap pricing attracts small users, high churn, low LTV." The Scale tier ($999) helps, but you also need enterprise signals in the product from launch.
+Documents to Update
+UI/UX Specification
+Billing page (Screen 6.4): Show all 4 tiers including Scale. For Scale, show "Contact Sales" button instead of self-serve checkout.
+Landing/signup page: Add subtle enterprise signals:
+"SOC2 compliant" (even if in progress)
+"Self-hosted deployment available" (even if Phase 2)
+"Enterprise SSO & RBAC" with a "Coming soon" badge on Business/Scale tiers
+Footer/nav: Add "Enterprise" link (even if it's just a contact form initially)
+Persona Journey — Jordan (FinOps)
+Jordan's journey already describes the full enterprise sales cycle. Ensure the product UI supports this by having the Scale tier visible and a "Request Demo" CTA.
+The enterprise features list (SSO, RBAC, audit trails, cost allocation) should appear in the plan comparison, even with "Business" or "Scale" tier badges.
+
+CHANGE SET 5: Competitive Positioning — Concrete Differentiators
+The Problem
+The investor says: "Right now your wedge is narrative, not structural." You need to make it structural.
+What's Already Structural (Lean Into These)
+Proxy-based architecture — Langfuse is SDK-based. SDKs require per-app integration. Proxies enforce centrally. This IS your structural advantage.
+Actionable recommendations (not just dashboards) — Helicone shows data. You show data + "here's exactly what to do and how much you'll save."
+Budget enforcement (if pulled into Phase 1) — Neither competitor has hard spend caps at the proxy level.
+What to Add to KB (New Content)
+Competitive Positioning Document (NEW — not currently in KB)
+Consider creating a brief internal positioning doc that captures:
+One-liner: "Preto.ai is the AI Cost Infrastructure Layer — we don't just show you costs, we automatically find waste, enforce budgets, and route requests to the cheapest model that meets your quality bar."
+Why not Helicone: "Helicone shows cost data and offers caching. Preto provides actionable recommendations with estimated savings, budget enforcement, and (Phase 1B) intelligent routing."
+Why not Langfuse: "Langfuse is an excellent observability platform built on SDKs. Preto is a proxy-based infrastructure layer that enforces cost policies centrally — no per-app SDK integration needed."
+Why not Datadog: "Datadog LLM observability is an add-on to their APM. Preto is purpose-built for AI cost optimization with 10× cheaper pricing."
+This doc should inform marketing copy, pitch deck, and outreach messaging.
+
+Priority Sequence
+Priority
+Change
+Effort
+Impact
+P0
+Update pricing tiers (BR-01/02/03) across all docs
+1 day
+Signals serious infrastructure, not toy
+P0
+Add Scale tier to billing UI and API
+1-2 days
+Enterprise signal from day one
+P1
+Pull budget enforcement into Phase 1 MVP
+2-3 days (proxy + API + UI)
+Structural differentiator
+P1
+Add "Savings" KPI to dashboard
+1 day (API + UI)
+Core value metric
+P1
+Update overage behavior (paid tiers continue logging)
+1 day (proxy + API)
+Better paid tier experience
+P2
+Move smart routing to Phase 1B in roadmap docs
+0.5 day (doc update)
+Roadmap signal
+P2
+Update positioning copy (signup, enterprise page)
+0.5 day
+Narrative alignment
+P2
+Update persona journeys with new pricing
+0.5 day
+Consistency
+P3
+Create competitive positioning doc
+0.5 day
+Internal alignment
+
+Total additional effort: ~8-10 days (spread across the existing implementation timeline)
+
+What NOT to Change
+Some investor feedback should be noted but not acted on immediately:
+"% of savings" pricing model — Great idea for Phase 2/3 when you have enough data to calculate verified savings reliably. Don't block MVP on building a savings verification engine.
+"AI FinOps platform" branding — The full FinOps positioning requires enterprise features (cost allocation by team, chargeback reports) that are Phase 2+. Don't rebrand before you have the features to back it up.
+Multi-provider cost arbitrage — Requires Anthropic support (Phase 1B minimum). Don't try to build routing across providers you don't yet proxy.
+Complete positioning overhaul — "Cut your AI costs. Not your features." is a GOOD tagline for your primary persona (Sam/indie hackers). Don't abandon it for "The AI Cost Infrastructure Layer" until you're ready to primarily target Alex/Jordan personas.
+
+Summary of All Document Changes
+UI/UX Specification
+[ ] Update BR-01/02/03 with new pricing and limits
+[ ] Add BR for Scale tier
+[ ] Update BR-04 overage behavior (split Free vs Paid)
+[ ] Update billing screen (4 tiers, overage display)
+[ ] Add Savings KPI card to dashboard
+[ ] Add Budget Controls to Settings
+[ ] Update all plan comparison references
+[ ] Add enterprise signals (SOC2 badge, Enterprise link)
+[ ] Update US-9.4 (Billing) acceptance criteria
+[ ] Update US-10.5 (Plan Limit Banners) for paid tier overage messaging
+preto-api Technical Blueprint
+[ ] Update BR-01/02/03 in business rules table
+[ ] Add Scale tier to plan enum and billing
+[ ] Add overage billing via Stripe metered billing
+[ ] Add budget enforcement settings endpoint
+[ ] Add savings dashboard endpoint
+[ ] Extend billing response schema with overage fields
+[ ] Add budget_amount and budget_mode to workspace model
+preto-proxy Requirements
+[ ] Update BR-01/02/03 in business rules table
+[ ] Update FR-3.4.1 overage behavior (Free vs Paid split)
+[ ] Add FR for budget enforcement
+[ ] Add Redis keys for monthly cost tracking and overage
+[ ] Move smart routing from Phase 2 to Phase 1B in Future Scope
+preto-proxy Technical Blueprint
+[ ] Update plan limits in checker.go logic
+[ ] Add budget checker module description
+[ ] Add routing package stub to project structure
+[ ] Update Redis key patterns
+Persona & Customer Journey
+[ ] Update all pricing references ($49→$99, $199→$399)
+[ ] Update Sam's ROI calculation
+[ ] Update Alex's plan tier references
+[ ] Ensure savings-first framing in dashboard moments
+preto-playground
+[ ] Review if persona cost scenarios need adjustment for new plan limits (minor)

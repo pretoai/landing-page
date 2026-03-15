@@ -1,0 +1,380 @@
+ ---                                                                                                                           
+  Preto.ai — Landing Page Copy                                                                                                  
+                                                                                                                                
+  Audience: Primary — Alex (CTO, Series A, AI bill crisis). Secondary — Sam (indie hacker).                                     
+  Traffic source: Organic search, HN, word of mouth.                                                                            
+  Voice: Direct, technical-confident, no filler. Like how a senior engineer talks.
+  One action: Request early access.
+
+  ---
+  NAV
+
+  PRETO.AI ◆          [Features]  [Pricing]  [How It Works]          [Get Early Access]
+
+  Annotation: Add anchor nav links. Visitors who aren't ready to convert will bounce without them. "Get Early Access" stays — it
+   sets the right expectation (not "sign up," not "buy").
+
+  ---
+  HERO
+
+  Badge:
+  ◉  Private Beta · Limited Spots
+
+  Replace "Open Source · Coming Soon" — it raises doubt ("not ready yet?"). A scarcity signal converts better at pre-launch.
+
+  ---
+  Headline Options:
+
+  A (keep current — it's strong):
+  Cut your AI costs.
+  Not your features.
+
+  B (problem-first):
+  Your CFO wants the AI bill cut in half.
+  You don't know where to start.
+
+  C (outcome-specific):
+  Stop paying GPT-4 prices for GPT-4o-mini work.
+
+  Recommendation: Keep A. It's punchy, memorable, and the user research confirms it converts the primary persona (Alex). B is
+  compelling but higher-friction. Use B for paid ad variants.
+
+  ---
+  Subheadline:
+
+  Current: "A transparent proxy between your app and LLM APIs. Track every dollar. Get AI-powered recommendations. Save 40–60%
+  on spend."
+  Problem: Leads with product mechanics, not customer outcome. "Transparent proxy" means nothing to a CFO or non-engineer
+  reading over Alex's shoulder.
+
+  Revised:
+  Change one line of code. Preto logs every request your app sends to OpenAI — cost, model, latency, which feature triggered it.
+   Then it tells you exactly what to cut and how much you'll save. Most teams find $2,000–10,000/month within the first week.
+
+  Specificity drives credibility. The dollar range is more believable than "40–60%" because it's anchored to real money, not a
+  percentage.
+
+  ---
+  CTAs:
+
+  Primary: Request Early Access →
+  Secondary: See How It Works
+
+  Trust line below CTAs:
+  No credit card. No SDK. Works with your existing OpenAI code.
+
+  Annotation: This line pre-empts the three biggest barriers identified in Alex's journey map: cost risk, implementation risk,
+  and compatibility risk. Address them before they click away.
+
+  ---
+  SOCIAL PROOF BAR
+
+  (Currently missing — critical for trust at this stage)
+
+  🔒 Zero request modification    ·    ⚡ <50ms added latency    ·    🔌 One URL change to integrate    ·    💰 Avg. 40–60%
+  savings
+
+  Keep these as factual signals, not marketing claims. They match the stats bar you already have — just repositioned above the
+  fold as trust anchors rather than buried below.
+
+  ---
+  INTEGRATION SECTION
+
+  Label: ONE LINE CHANGE
+
+  Headline:
+  Integration that takes 10 minutes, not 10 days.
+
+  (Keep your existing code block — it's excellent. Add this supporting line below it:)
+
+  No SDK to install. No agent to run. No refactor required. Swap your base URL, and every request flows through Preto — logged,
+  costed, and analyzed.
+
+  ---
+  PROBLEM SECTION (new — currently missing)
+
+  Label: THE REAL PROBLEM
+
+  Headline:
+  Your OpenAI dashboard tells you what you spent.
+  Not why. Not how to fix it.
+
+  Body:
+
+  You've been meaning to audit your LLM usage for weeks. You know GPT-4 is expensive. You suspect some calls don't need it. But
+  with 40+ places in the codebase touching the API and zero per-feature cost breakdown, you don't know where to start.
+
+  So you send the Slack message: "Hey team, be mindful of GPT-4 usage."
+
+  Nothing changes.
+
+  The CFO asks again. You say you're looking into it.
+
+  Preto ends that loop.
+
+  Annotation: This is almost verbatim from Alex's journey map — "Slack to team, no response." Mirroring the customer's exact
+  experience creates instant recognition. They feel seen, not sold to.
+
+  ---
+  HOW IT WORKS
+
+  Label: HOW IT WORKS
+
+  Headline:
+  Plug in. See everything. Fix what matters.
+
+  Steps:
+
+  1 — Change one line
+  Swap your OpenAI base_url for Preto's proxy endpoint. That's the only code change. No new dependencies, no architecture
+  changes.
+
+  2 — Get full visibility
+  Every request is logged in real time: cost, model, tokens, latency, and which part of your app triggered it. Finally, the
+  breakdown your OpenAI dashboard never gave you.
+
+  3 — Act on ranked recommendations
+  Preto's analysis engine surfaces your highest-impact optimizations — with dollar estimates per recommendation. You decide what
+   to implement. Preto tracks what you saved.
+
+  ---
+  FEATURES / BENEFITS
+
+  Label: WHAT YOU GET
+
+  Headline:
+  Not another observability tool.
+  A savings engine.
+
+  Subheadline:
+  Helicone shows you what you spent. Preto tells you what to do about it — and tracks the money you got back.
+
+  ---
+  Benefit 1:
+  📊 Know exactly where every dollar goes
+  Request-level cost breakdown by feature, endpoint, model, and user. Stop guessing which part of your app is expensive. Start
+  knowing.
+
+  Benefit 2:
+  💡 Get a ranked list of what to cut first
+  Five AI analysis rules scan your traffic patterns: model downgrade opportunities, duplicate requests you could cache, cheaper
+  embedding options, prompt inefficiencies, rate-limit waste. Each comes with a projected monthly savings figure.
+
+  Benefit 3:
+  💰 See the money you actually saved
+  The metric your CFO actually wants: "Savings this month: $4,234." Not requests per second. Not p99 latency. Dollars recovered.
+
+  Benefit 4:
+  🛡️  Set a hard cap. Enforce it.
+  Define a monthly budget per workspace. When spend hits your threshold, Preto alerts you — or blocks further requests. No more
+  surprise four-figure bills at the end of the month.
+
+  Annotation: Reordered and rewritten from the current page. Current copy buries "savings dashboard" as card #3 and frames
+  "budget enforcement" as just "alerts." The investor feedback is right — budget enforcement is a structural differentiator
+  (Helicone/Langfuse don't have it). Make that clear.
+
+  ---
+  RECOMMENDATION PREVIEW
+
+  Label: EXAMPLE RECOMMENDATION
+
+  Headline:
+  This is what a $847/month finding looks like.
+
+  (Keep your existing card design — it's strong. The specificity is exactly right.)
+
+  Below the card:
+  Preto generates recommendations like this within 24–48 hours of seeing your traffic. Most teams implement their first one
+  within a week.
+
+  ---
+  TESTIMONIAL (new — use beta feedback or placeholder)
+
+  "I knew we were overspending on GPT-4. I just didn't know where. Preto found it in three days — classification calls that
+  didn't need GPT-4 at all. Switched them to GPT-4o-mini, saved $900/month overnight."
+
+  — Early access user, CTO at an AI startup
+
+  If you don't have a real quote yet, hold the section. A fabricated testimonial kills trust. A real one from a beta user, even
+  vague, is worth more than anything you write yourself.
+
+  ---
+  COMPARISON TABLE
+
+  Label: HOW WE'RE DIFFERENT
+
+  Lead quote:
+
+  "They show you what you spent.
+  We show you what to do about it."
+
+  This line is already on your page and it's excellent. Keep it exactly.
+
+  Updated table (add Datadog, clarify LangSmith):
+
+  ┌────────────────────┬──────────┬──────────┬───────────┬─────────┬──────────┐
+  │                    │ Helicone │ Langfuse │ LangSmith │ Datadog │ Preto.ai │
+  ├────────────────────┼──────────┼──────────┼───────────┼─────────┼──────────┤
+  │ Cost tracking      │    ✓     │    ✓     │  Partial  │ Add-on  │    ✓     │
+  ├────────────────────┼──────────┼──────────┼───────────┼─────────┼──────────┤
+  │ AI recommendations │    ✗     │    ✗     │     ✗     │    ✗    │    ✓     │
+  ├────────────────────┼──────────┼──────────┼───────────┼─────────┼──────────┤
+  │ Savings dashboard  │    ✗     │    ✗     │     ✗     │    ✗    │    ✓     │
+  ├────────────────────┼──────────┼──────────┼───────────┼─────────┼──────────┤
+  │ Budget enforcement │    ✗     │    ✗     │     ✗     │    ✗    │    ✓     │
+  ├────────────────────┼──────────┼──────────┼───────────┼─────────┼──────────┤
+  │ 1-line integration │    ✓     │    ✗     │     ✗     │    ✗    │    ✓     │
+  ├────────────────────┼──────────┼──────────┼───────────┼─────────┼──────────┤
+  │ Open source        │    ✓     │    ✓     │     ✗     │    ✗    │   Soon   │
+  └────────────────────┴──────────┴──────────┴───────────┴─────────┴──────────┘
+
+  Annotation: Datadog is often the incumbent for infrastructure monitoring. CTOs at Alex's company likely already have it.
+  Naming it directly says "we know your stack" and gives you a positioning advantage over an expensive add-on.
+
+  ---
+  PRICING
+
+  Label: PRICING
+
+  Headline:
+  Pay $99. Save thousands.
+
+  Replace current: "Pay only when we save you money." — That's a promise you can't fully keep pre-MVP. This version anchors on
+  the value ratio instead.
+
+  Subheadline:
+  Pro pays for itself the first time you implement a recommendation. Business pays for itself in the first afternoon.
+
+  ---
+  Tier copy:
+
+  Free — $0 / forever
+  For indie hackers and side projects.
+  - 10,000 requests / month
+  - 1 user · 7-day retention
+  - Cost tracking + basic recommendations
+
+  Pro — $99 / month (Most Popular)
+  For startups serious about AI costs.
+  - 250,000 requests / month
+  - 5 users · 90-day retention
+  - Full recommendations + budget alerts
+  - [Get Pro Access]
+
+  Business — $399 / month
+  For teams with real AI spend.
+  - 2M requests / month
+  - Unlimited users · 1-year retention
+  - Budget enforcement + SSO
+  - [Get Business Access]
+
+  Scale — $999 / month
+  For companies where AI is core infrastructure.
+  - Unlimited requests
+  - Unlimited users · 1-year retention
+  - Dedicated support + custom integrations
+  - [Contact Sales]
+
+  Below the grid:
+  All plans: zero request modification · <50ms overhead · cancel anytime
+
+  Annotation: The Scale tier is the key investor feedback gap. Even if no one buys it today, it signals enterprise intent and
+  creates a natural anchor that makes $99 feel like a bargain. "Contact Sales" on Scale qualifies enterprise leads.
+
+  ---
+  FAQ (new — currently missing)
+
+  Label: QUESTIONS
+
+  Headline:
+  Common questions.
+
+  ---
+  Does Preto store my prompts?
+  Prompt content is optional. By default, Preto logs metadata only — model, token count, cost, latency. You control what's
+  stored.
+
+  Will it slow down my app?
+  Preto adds less than 50ms (p95) via async logging. In practice, users don't notice. You can verify this in the dashboard on
+  day one.
+
+  What if I use Anthropic or another provider?
+  Preto currently proxies OpenAI-compatible APIs. Anthropic support is on the near-term roadmap. [Join the waitlist to get
+  notified.]
+
+  How is this different from Helicone?
+  Helicone is great for observability. Preto goes further: ranked recommendations with dollar estimates, a savings dashboard
+  that tracks what you've recovered, and budget enforcement that can hard-block requests at the proxy level. Helicone shows
+  data. Preto drives action.
+
+  Can I self-host?
+  Open-source release is planned. If you need self-hosted today, [reach out].
+
+  Annotation: FAQ doubles as objection handling and SEO content. Every question here maps to a barrier from Alex's journey map.
+
+  ---
+  FINAL CTA
+
+  Headline:
+  Ready to see where your AI budget is actually going?
+
+  Subheadline:
+  Join the waitlist. We'll reach out when your spot is ready.
+
+  CTA: Request Early Access →
+
+  Trust line:
+  No credit card. No SDK. Setup takes 10 minutes.
+
+  ---
+  META CONTENT
+
+  Page title:
+  Preto.ai — Cut Your AI API Costs Without Cutting Features
+
+  Meta description:
+  Preto is a one-line proxy that logs every OpenAI request, shows you exactly where you're overspending, and tells you what to
+  cut first. Most teams save 40–60%. Free to start.
+
+  ---
+  Summary of Key Changes
+
+  Element: Hero badge
+  Current: "Open Source · Coming Soon"
+  Recommended: "Private Beta · Limited Spots"
+  Why: Scarcity > uncertainty
+  ────────────────────────────────────────
+  Element: Subheadline
+  Current: Product-first
+  Recommended: Outcome-first
+  Why: Sell the result
+  ────────────────────────────────────────
+  Element: Problem section
+  Current: Missing
+  Recommended: Add above features
+  Why: Critical conviction step
+  ────────────────────────────────────────
+  Element: FAQ
+  Current: Missing
+  Recommended: Add before final CTA
+  Why: Handles Alex's objections
+  ────────────────────────────────────────
+  Element: Pricing headline
+  Current: "Pay only when we save you"
+  Recommended: "Pay $99. Save thousands."
+  Why: Value anchoring
+  ────────────────────────────────────────
+  Element: Scale tier
+  Current: Missing
+  Recommended: $999 / Contact Sales
+  Why: Enterprise signal
+  ────────────────────────────────────────
+  Element: Comparison table
+  Current: 3 tools
+  Recommended: 4 tools (add Datadog)
+  Why: More relevant for Alex's stack
+  ────────────────────────────────────────
+  Element: CTA nav links
+  Current: None
+  Recommended: Features / Pricing / How It Works
+  Why: Reduces bounce for non-ready visitors

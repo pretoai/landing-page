@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Preto.ai — LLM Cost Optimization &amp; OpenAI Cost Tracking</title>
-<meta name="description" content="Preto is a transparent proxy that tracks every OpenAI API request, finds where you're overspending, and tells you exactly what to cut. Most teams save 40–60%. Free to start.">
+<meta name="description" content="Preto is a transparent proxy that tracks every OpenAI, Anthropic, and NVIDIA API request, finds where you're overspending, and tells you exactly what to cut. Most teams save 40–60%. Free to start.">
 <link rel="canonical" href="https://preto.ai/">
 <link rel="icon" type="image/x-icon" href="/favicon.ico">
 <link rel="icon" type="image/png" sizes="32x32" href="/icon.png">
@@ -14,14 +14,14 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://preto.ai/">
 <meta property="og:site_name" content="Preto.ai">
-<meta property="og:title" content="Preto.ai — Cut Your LLM Costs. Not Your Features.">
+<meta property="og:title" content="Preto.ai — See Where Every AI Dollar Goes. Cut 40-60%.">
 <meta property="og:description" content="One-line integration. Real-time cost tracking. AI-powered recommendations. Most teams save $2,000–10,000/month.">
 <meta property="og:image" content="https://preto.ai/og-image.png">
 
 <!-- Twitter Card -->
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Preto.ai — LLM Cost Optimization">
-<meta name="twitter:description" content="Transparent proxy for OpenAI. Track costs, get ranked recommendations, enforce budgets.">
+<meta name="twitter:description" content="Transparent proxy for OpenAI, Anthropic & NVIDIA. Track costs by feature, get AI recommendations, enforce budgets.">
 <meta name="twitter:image" content="https://preto.ai/og-image.png">
 
 <!-- JSON-LD: SoftwareApplication -->
@@ -30,7 +30,7 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Preto.ai",
-  "description": "LLM cost optimization proxy that tracks OpenAI API costs, surfaces savings recommendations, and enforces spend budgets.",
+  "description": "LLM cost optimization proxy that tracks OpenAI, Anthropic, and NVIDIA API costs, surfaces savings recommendations, and enforces spend budgets.",
   "applicationCategory": "BusinessApplication",
   "operatingSystem": "Web",
   "offers": [
@@ -81,12 +81,12 @@
     {
       "@type": "Question",
       "name": "How does Preto.ai reduce OpenAI API costs?",
-      "acceptedAnswer": {"@type": "Answer", "text": "Preto sits between your app and OpenAI as a transparent proxy. It logs every request with cost, model, and latency data, then runs 5 AI analysis rules to surface your highest-impact optimizations — model downgrade opportunities, cacheable duplicates, cheaper embedding options, and more. Each recommendation includes a projected monthly savings figure."}
+      "acceptedAnswer": {"@type": "Answer", "text": "Preto sits between your app and your LLM provider (OpenAI, Anthropic, or NVIDIA) as a transparent proxy. It logs every request with cost, model, and latency data, then runs 5 AI analysis rules to surface your highest-impact optimizations — model downgrade opportunities, cacheable duplicates, cheaper embedding options, and more. Each recommendation includes a projected monthly savings figure."}
     },
     {
       "@type": "Question",
       "name": "How is Preto.ai different from Helicone?",
-      "acceptedAnswer": {"@type": "Answer", "text": "Helicone provides LLM observability and cost tracking. Preto.ai goes further: it analyzes your traffic patterns and tells you exactly what to change — with dollar estimates per recommendation — and tracks the money you actually saved. Preto also enforces hard spend budgets at the proxy level, which Helicone does not."}
+      "acceptedAnswer": {"@type": "Answer", "text": "Helicone provides LLM observability, cost tracking, and model routing. Preto.ai goes further: it analyzes your traffic patterns and generates ranked recommendations — each with a projected monthly savings figure — then tracks the money you actually saved. Both tools have budget enforcement, but only Preto tells you the specific changes that will cut your spend by 40–60%."}
     },
     {
       "@type": "Question",
@@ -102,6 +102,11 @@
       "@type": "Question",
       "name": "Can Preto.ai enforce a hard budget limit on AI API spend?",
       "acceptedAnswer": {"@type": "Answer", "text": "Yes. You can set a monthly budget per workspace. When spend hits your threshold, Preto alerts you — or hard-blocks further requests from being forwarded to the LLM provider. This is configurable per workspace."}
+    },
+    {
+      "@type": "Question",
+      "name": "How is Preto.ai different from OpenRouter?",
+      "acceptedAnswer": {"@type": "Answer", "text": "OpenRouter is an API gateway — you send requests through them and they pick the model. Preto is a cost intelligence layer — you keep your own API keys and provider relationships, and Preto shows you exactly where every dollar goes plus how to cut spending by 40-60%. OpenRouter routes. Preto optimizes."}
     }
   ]
 }
@@ -412,6 +417,93 @@ nav .cta-nav:hover {
   user-select: none;
 }
 
+/* ─── SOCIAL PROOF ─── */
+.social-proof {
+  padding: 60px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+
+.founder-note {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 32px;
+  background: var(--bg-card);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 14px;
+}
+
+.founder-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid rgba(0,212,170,0.3);
+}
+
+.founder-note blockquote {
+  font-size: 16px;
+  color: var(--gray-light);
+  line-height: 1.7;
+  font-style: italic;
+  margin-bottom: 12px;
+}
+
+.founder-note .founder-meta {
+  font-size: 13px;
+  color: var(--gray);
+  font-style: normal;
+}
+
+.founder-note .founder-meta strong {
+  color: var(--white);
+  font-weight: 600;
+}
+
+.tech-badges {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  flex-wrap: wrap;
+  margin-top: 40px;
+}
+
+.tech-badge-group {
+  text-align: center;
+}
+
+.tech-badge-group .badge-label {
+  font-size: 11px;
+  color: var(--gray);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+}
+
+.tech-badge-group .badge-values {
+  font-size: 14px;
+  color: var(--gray-light);
+  font-weight: 500;
+}
+
+.tech-badge-group .badge-values .accent {
+  color: var(--accent);
+}
+
+@media (max-width: 768px) {
+  .founder-note {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .tech-badges {
+    gap: 20px;
+  }
+}
+
 /* ─── PROBLEM SECTION ─── */
 .problem-section {
   padding: 80px 0;
@@ -486,6 +578,28 @@ nav .cta-nav:hover {
   font-size: 14px;
   color: var(--gray);
   line-height: 1.7;
+}
+
+/* ─── PRODUCT PREVIEW ─── */
+.product-preview {
+  padding: 0 0 80px;
+  text-align: center;
+}
+
+.product-preview img {
+  max-width: 100%;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.08);
+  box-shadow: 0 24px 80px rgba(0,0,0,0.5);
+}
+
+.product-preview-placeholder {
+  background: var(--bg-card);
+  border: 1px dashed rgba(255,255,255,0.12);
+  border-radius: 12px;
+  padding: 80px 40px;
+  color: var(--gray);
+  font-size: 14px;
 }
 
 /* ─── FEATURES ─── */
@@ -782,6 +896,70 @@ nav .cta-nav:hover {
 .comp-table .partial { color: var(--orange); font-size: 13px; }
 
 /* ─── PRICING ─── */
+/* ─── PRICING TOGGLE ─── */
+.pricing-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.toggle-label {
+  font-size: 14px;
+  color: var(--gray-light);
+}
+
+.toggle-save {
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(0,212,170,0.15);
+  color: var(--accent);
+  padding: 2px 8px;
+  border-radius: 100px;
+  margin-left: 6px;
+}
+
+.toggle-switch {
+  width: 44px;
+  height: 24px;
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 100px;
+  cursor: pointer;
+  position: relative;
+  transition: background 0.25s;
+  flex-shrink: 0;
+}
+
+.toggle-switch[aria-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.toggle-knob {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  background: var(--white);
+  border-radius: 50%;
+  transition: transform 0.25s;
+}
+
+.toggle-switch[aria-checked="true"] .toggle-knob {
+  transform: translateX(20px);
+}
+
+/* ─── MID-PAGE CTA ─── */
+.mid-cta {
+  padding: 48px 0;
+  text-align: center;
+  border-top: 1px solid rgba(255,255,255,0.04);
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+
 .pricing-section { padding-bottom: 20px; }
 
 .pricing-grid {
@@ -1293,8 +1471,9 @@ footer .links a:hover { color: var(--accent); }
       <a href="#pricing">Pricing</a>
       <a href="#how">How It Works</a>
       <a href="alternatives.html">Alternatives</a>
+      <a href="/blog/">Blog</a>
     </div>
-    <a href="#waitlist" class="cta-nav">Get Early Access</a>
+    <a href="https://app.preto.ai/signup" class="cta-nav">Start Free</a>
     <button class="nav-hamburger" aria-label="Toggle menu" aria-expanded="false">
       <span></span><span></span><span></span>
     </button>
@@ -1304,19 +1483,19 @@ footer .links a:hover { color: var(--accent); }
 <!-- ─── HERO ─── -->
 <section class="hero" id="hero">
   <div class="container">
-    <div class="hero-badge">Private Beta · Limited Spots</div>
+    <div class="hero-badge">LLM Cost Intelligence · Free to Start</div>
     <h1>Cut your AI costs.<br><span class="accent">Not your features.</span></h1>
     <p class="subtitle">
-      Change one line of code. Preto logs every request your app sends to OpenAI — cost, model, latency, which feature triggered it. Then it tells you exactly what to cut and how much you'll save. Most teams find $2,000–10,000/month in savings within the first week.
+      Change one line of code. Preto logs every request your app sends to OpenAI, Anthropic, or NVIDIA — cost, model, latency, which feature triggered it. Then it ranks your top optimizations by monthly dollar impact. Most teams find $2,000–10,000/month in savings within the first week.
     </p>
     <div class="hero-ctas">
-      <a href="#waitlist" class="btn-primary" id="hero-cta-primary">
-        Book a Demo
+      <a href="https://app.preto.ai/signup" class="btn-primary" id="hero-cta-primary">
+        Start Free
         <span>→</span>
       </a>
       <a href="#how" class="btn-secondary" id="hero-cta-secondary">See How It Works</a>
     </div>
-    <p class="hero-trust">No credit card. No SDK. Works with your existing OpenAI code.</p>
+    <p class="hero-trust">10K requests free. No credit card. No SDK required.</p>
   </div>
 </section>
 
@@ -1327,11 +1506,42 @@ footer .links a:hover { color: var(--accent); }
     <div class="proof-divider">·</div>
     <div class="proof-item"><span class="proof-icon">⚡</span> &lt;50ms added latency</div>
     <div class="proof-divider">·</div>
-    <div class="proof-item"><span class="proof-icon">🔌</span> One URL change</div>
+    <div class="proof-item"><span class="proof-icon">🔌</span> OpenAI + Anthropic + NVIDIA</div>
     <div class="proof-divider">·</div>
     <div class="proof-item"><span class="proof-icon">💰</span> 40–60% avg savings</div>
   </div>
 </div>
+
+<!-- ─── SOCIAL PROOF ─── -->
+<section class="social-proof">
+  <div class="container">
+    <div class="founder-note">
+      <img src="gaurav.jpg" alt="Gaurav Dagade" class="founder-avatar" onerror="this.style.display='none'">
+      <div>
+        <blockquote>
+          "I kept seeing teams waste 40–60% of their LLM spend on model choices they never revisited. A GPT-4 call that costs $0.06 could run on GPT-5 Mini for $0.002 — same quality. One URL change shouldn't be this hard to justify. So I built Preto to make the ROI obvious in under an hour."
+        </blockquote>
+        <div class="founder-meta">
+          <strong>Gaurav Dagade</strong> · Founder, Preto.ai · 11 years engineering leadership
+        </div>
+      </div>
+    </div>
+    <div class="tech-badges">
+      <div class="tech-badge-group">
+        <div class="badge-label">Built With</div>
+        <div class="badge-values">Go · ClickHouse · Redis</div>
+      </div>
+      <div class="tech-badge-group">
+        <div class="badge-label">Providers</div>
+        <div class="badge-values">OpenAI · Anthropic · NVIDIA</div>
+      </div>
+      <div class="tech-badge-group">
+        <div class="badge-label">Performance</div>
+        <div class="badge-values"><span class="accent">&lt;50ms</span> p95 · 5,000+ req/s</div>
+      </div>
+    </div>
+  </div>
+</section>
 
 <!-- ─── PROBLEM ─── -->
 <section class="problem-section" id="problem">
@@ -1340,7 +1550,7 @@ footer .links a:hover { color: var(--accent); }
     <h2 class="section-title">Your OpenAI dashboard tells you what you spent.<br>Not why. Not how to fix it.</h2>
     <div class="problem-body">
       <p>You've been meaning to audit your LLM usage for weeks. You know GPT-4 is expensive. You suspect some calls don't need it. But with 40+ places in the codebase touching the API and zero per-feature breakdown, you don't know where to start.</p>
-      <p>So you send the Slack message: <span class="slack-msg">"Hey team, be mindful of GPT-4 usage."</span> Nothing changes. The CFO asks again.</p>
+      <p>So you send the Slack message: <span class="slack-msg">"Hey team, be mindful of LLM usage."</span> Nothing changes. The CFO asks again.</p>
       <p class="problem-closer">Preto ends that loop.</p>
     </div>
   </div>
@@ -1354,7 +1564,7 @@ footer .links a:hover { color: var(--accent); }
     <div class="code-block">
       <div class="label">One line change — that's it</div>
       <div class="code-line">
-        <span class="comment"># Before</span>
+        <span class="comment"># Before (OpenAI)</span>
       </div>
       <div class="code-line">
         <span class="key">base_url</span>
@@ -1362,12 +1572,20 @@ footer .links a:hover { color: var(--accent); }
         <span class="old">"https://api.openai.com/v1"</span>
       </div>
       <div class="code-line" style="margin-top: 12px;">
-        <span class="comment"># After — that's it. No other changes.</span>
+        <span class="comment"># After</span>
       </div>
       <div class="code-line">
         <span class="key">base_url</span>
         <span class="sym"> = </span>
         <span class="new">"https://proxy.preto.ai/v1/openai"</span>
+      </div>
+      <div class="code-line" style="margin-top: 20px;">
+        <span class="comment"># Works for Anthropic too:</span>
+      </div>
+      <div class="code-line">
+        <span class="key">base_url</span>
+        <span class="sym"> = </span>
+        <span class="new">"https://proxy.preto.ai/v1/anthropic"</span>
       </div>
     </div>
     <p class="code-note">No SDK to install. No agent to run. No refactor required. Swap your base URL and every request flows through Preto — logged, costed, and analyzed.</p>
@@ -1401,6 +1619,14 @@ footer .links a:hover { color: var(--accent); }
   </div>
 </section>
 
+<!-- ─── PRODUCT PREVIEW ─── -->
+<section class="product-preview">
+  <div class="container">
+    <!-- Replace dashboard-screenshot.png with your actual dashboard screenshot -->
+    <img src="dashboard-screenshot.png" alt="Preto.ai savings dashboard showing cost breakdown by feature and AI recommendations" onerror="this.parentElement.innerHTML='<div class=\'product-preview-placeholder\'>📸 Dashboard screenshot coming soon</div>'">
+  </div>
+</section>
+
 <!-- ─── FEATURES ─── -->
 <section class="features" id="features">
   <div class="container">
@@ -1418,7 +1644,7 @@ footer .links a:hover { color: var(--accent); }
       <div class="feature-card">
         <div class="feature-icon">💡</div>
         <h3>AI-Powered Recommendations</h3>
-        <p>Five rules analyze your traffic: model downgrade opportunities, duplicate caching, cheaper embeddings, prompt optimization, and rate limit waste. Each finding includes a projected monthly savings figure — ranked by impact.</p>
+        <p>Five AI rules analyze your traffic across OpenAI and Anthropic: model downgrade opportunities (GPT-5 → GPT-5 Mini, Sonnet → Haiku), duplicate caching, cheaper embeddings, prompt optimization, and rate limit waste. Each finding includes projected monthly savings — ranked by impact.</p>
       </div>
       <div class="feature-card">
         <div class="feature-icon">💰</div>
@@ -1438,27 +1664,34 @@ footer .links a:hover { color: var(--accent); }
 <section class="rec-section" id="rec-section">
   <div class="container">
     <div class="section-label">Example Recommendation</div>
-    <h2 class="section-title" style="margin-bottom: 36px;">This is what a $847/month<br>finding looks like.</h2>
+    <h2 class="section-title" style="margin-bottom: 36px;">This is what a $1,240/month<br>finding looks like.</h2>
     <div class="rec-card">
       <div class="rec-badge">💡 Model Downgrade</div>
-      <h4>Switch classification tasks to GPT-4o-mini</h4>
+      <h4>Switch simple tasks from GPT-5 to GPT-5 Mini</h4>
       <p class="rec-body">
-        You're sending <strong>2,300 classification requests/day</strong> to GPT-4.
-        Our analysis shows GPT-4o-mini handles these at equivalent quality with
-        97.2% accuracy match. This is your highest-impact optimization.
+        You're sending <strong>2,300 requests/day</strong> to GPT-5 ($1.25/1M input)
+        for tasks under 500 tokens. GPT-5 Mini ($0.25/1M) handles these at
+        equivalent quality — <strong>80% cheaper</strong>. This is your highest-impact optimization.
       </p>
       <div class="rec-savings">
-        <span class="amount">$847</span>
+        <span class="amount">$1,240</span>
         <span class="period">estimated savings / month</span>
       </div>
       <div class="rec-actions">
-        <button class="apply-btn">Apply Recommendation</button>
-        <button class="view-btn">View Affected Requests</button>
+        <a href="https://app.preto.ai/signup" class="apply-btn">Find My First Saving →</a>
       </div>
     </div>
-    <p class="rec-note">Preto generates recommendations like this within 24–48 hours of seeing your traffic. Most teams implement their first one within a week.</p>
+    <p class="rec-note">Preto generates recommendations like this within 24 hours of seeing your traffic. Works across OpenAI, Anthropic, and NVIDIA. Most teams implement their first one within a week.</p>
   </div>
 </section>
+
+<!-- ─── MID-PAGE CTA ─── -->
+<div class="mid-cta">
+  <div class="container">
+    <a href="https://app.preto.ai/signup" class="btn-primary" id="mid-cta-signup">Find My First Saving →</a>
+    <p class="hero-trust" style="margin-top: 12px;">Free up to 10K requests. No credit card required.</p>
+  </div>
+</div>
 
 <!-- ─── COMPETITORS ─── -->
 <section class="comp-section" id="compare">
@@ -1476,17 +1709,17 @@ footer .links a:hover { color: var(--accent); }
             <th>Helicone</th>
             <th>Langfuse</th>
             <th>LangSmith</th>
-            <th>Datadog</th>
+            <th>OpenRouter</th>
             <th>Preto.ai</th>
           </tr>
         </thead>
         <tbody>
           <tr>
-            <td>Cost Tracking</td>
+            <td>Cost Attribution (by feature/user)</td>
             <td class="check">✓</td>
-            <td class="check">✓</td>
-            <td class="partial"><abbr title="Partial — requires additional configuration">Partial</abbr></td>
-            <td class="partial">Add-on</td>
+            <td class="partial">Manual tags</td>
+            <td class="partial">Partial</td>
+            <td class="cross">✗</td>
             <td class="check">✓</td>
           </tr>
           <tr>
@@ -1507,10 +1740,26 @@ footer .links a:hover { color: var(--accent); }
           </tr>
           <tr>
             <td>Budget Enforcement</td>
+            <td class="check">✓</td>
+            <td class="partial">Alerts only</td>
+            <td class="cross">✗</td>
+            <td class="check">✓</td>
+            <td class="check">✓</td>
+          </tr>
+          <tr>
+            <td>Auto Model Routing</td>
+            <td class="check">✓</td>
             <td class="cross">✗</td>
             <td class="cross">✗</td>
-            <td class="cross">✗</td>
-            <td class="cross">✗</td>
+            <td class="check">✓</td>
+            <td class="partial">Coming soon</td>
+          </tr>
+          <tr>
+            <td>Keep Your Own API Keys</td>
+            <td class="check">✓</td>
+            <td class="check">✓</td>
+            <td class="check">✓</td>
+            <td class="partial">Optional BYOK</td>
             <td class="check">✓</td>
           </tr>
           <tr>
@@ -1518,16 +1767,8 @@ footer .links a:hover { color: var(--accent); }
             <td class="check">✓</td>
             <td class="cross">✗</td>
             <td class="cross">✗</td>
-            <td class="cross">✗</td>
-            <td class="check">✓</td>
-          </tr>
-          <tr>
-            <td>Open Source</td>
             <td class="check">✓</td>
             <td class="check">✓</td>
-            <td class="cross">✗</td>
-            <td class="cross">✗</td>
-            <td>Soon</td>
           </tr>
         </tbody>
       </table>
@@ -1541,46 +1782,53 @@ footer .links a:hover { color: var(--accent); }
     <div class="section-label">Pricing</div>
     <h2 class="section-title">Pay $99. Save thousands.</h2>
     <p class="section-subtitle">Pro pays for itself the first time you implement a recommendation.</p>
+    <div class="pricing-toggle">
+      <span class="toggle-label">Monthly</span>
+      <button class="toggle-switch" id="pricing-toggle" role="switch" aria-checked="false" aria-label="Toggle annual pricing">
+        <span class="toggle-knob"></span>
+      </button>
+      <span class="toggle-label">Annual <span class="toggle-save">Save 20%</span></span>
+    </div>
     <div class="pricing-grid">
       <div class="price-card">
         <div class="tier">Free</div>
-        <div class="price">$0<span class="period"> / forever</span></div>
-        <div class="desc">For indie hackers and side projects getting started with LLM cost visibility.</div>
+        <div class="price"><span class="price-amount">$0</span><span class="period"> / forever</span></div>
+        <div class="desc">See your first AI cost breakdown in minutes. Free forever.</div>
         <ul>
           <li>10,000 requests / month</li>
           <li>1 user</li>
           <li>7-day data retention</li>
           <li>Cost tracking + basic recs</li>
         </ul>
-        <a href="#waitlist" class="price-cta price-cta-secondary">Get Started Free</a>
+        <a href="https://app.preto.ai/signup" class="price-cta price-cta-secondary">Start Free →</a>
       </div>
       <div class="price-card featured">
         <div class="tier">Pro</div>
-        <div class="price">$99<span class="period"> / month</span></div>
-        <div class="desc">For startups serious about AI costs. Pays for itself with one recommendation implemented.</div>
+        <div class="price" data-monthly="$99" data-annual="$79"><span class="price-amount">$99</span><span class="period"> / month</span></div>
+        <div class="desc">Pays for itself with one recommendation implemented. Multi-provider support for startups serious about AI costs.</div>
         <ul>
           <li>250,000 requests / month</li>
           <li>5 users</li>
           <li>90-day retention</li>
           <li>Full recommendations + alerts</li>
         </ul>
-        <a href="#waitlist" class="price-cta price-cta-primary" data-tier="pro">Start Pro Trial →</a>
+        <a href="https://app.preto.ai/signup" class="price-cta price-cta-primary" data-tier="pro">Start Pro — 14 Day Trial →</a>
       </div>
       <div class="price-card">
         <div class="tier">Business</div>
-        <div class="price">$399<span class="period"> / month</span></div>
-        <div class="desc">For teams with real AI spend and governance requirements.</div>
+        <div class="price" data-monthly="$399" data-annual="$319"><span class="price-amount">$399</span><span class="period"> / month</span></div>
+        <div class="desc">For teams with real AI spend. Budget enforcement + multi-provider analytics.</div>
         <ul>
           <li>2M requests / month</li>
           <li>Unlimited users</li>
           <li>1-year retention</li>
           <li>Budget enforcement + SSO</li>
         </ul>
-        <a href="#waitlist" class="price-cta price-cta-secondary" data-tier="business">Book a Demo →</a>
+        <a href="https://app.preto.ai/signup" class="price-cta price-cta-secondary" data-tier="business">Start Business Trial →</a>
       </div>
       <div class="price-card">
         <div class="tier">Scale</div>
-        <div class="price">$999<span class="period"> / month</span></div>
+        <div class="price" data-monthly="$999" data-annual="$799"><span class="price-amount">$999</span><span class="period"> / month</span></div>
         <div class="desc">For companies where AI is core infrastructure.</div>
         <ul>
           <li>Unlimited requests</li>
@@ -1604,13 +1852,13 @@ footer .links a:hover { color: var(--accent); }
       <details class="faq-item">
         <summary>How does Preto reduce OpenAI API costs?</summary>
         <div class="faq-answer">
-          Preto sits between your app and OpenAI as a transparent proxy. It logs every request with cost, model, and latency data, then runs 5 AI analysis rules to surface your highest-impact optimizations — model downgrade opportunities, cacheable duplicates, cheaper embedding options, and more. Each recommendation includes a projected monthly savings figure so you know exactly what you'll get back before you make any change.
+          Preto sits between your app and your LLM provider (OpenAI, Anthropic, or NVIDIA) as a transparent proxy. It logs every request with cost, model, and latency data, then runs 5 AI analysis rules to surface your highest-impact optimizations — model downgrade opportunities, cacheable duplicates, cheaper embedding options, and more. Each recommendation includes a projected monthly savings figure so you know exactly what you'll get back before you make any change.
         </div>
       </details>
       <details class="faq-item">
         <summary>How is Preto different from Helicone?</summary>
         <div class="faq-answer">
-          Helicone provides LLM observability and cost tracking — it shows you what you spent. Preto goes further: it analyzes your traffic patterns and tells you exactly what to change, with dollar estimates per recommendation, and then tracks the money you actually saved. Preto also enforces hard spend budgets at the proxy level, which Helicone does not. Think of Helicone as the speedometer and Preto as the fuel optimizer.
+          Helicone provides LLM observability, cost tracking, and model routing — it shows you what you spent and can route traffic. Preto goes further: it analyzes your traffic patterns and tells you exactly what to change, with ranked dollar estimates per recommendation, and tracks the money you actually saved. Both enforce budgets, but only Preto identifies *why* you're overspending and tells you the specific changes that will save you 40–60%. Think of Helicone as the dashboard and Preto as the optimization engine.
         </div>
       </details>
       <details class="faq-item">
@@ -1631,70 +1879,28 @@ footer .links a:hover { color: var(--accent); }
           Yes. You can set a monthly spend budget per workspace. When your spend hits the threshold, Preto can alert your team via email or Slack — or hard-block further requests from being forwarded to the LLM provider entirely. Both modes are configurable per workspace, so you can alert on one environment and block on another.
         </div>
       </details>
+      <details class="faq-item">
+        <summary>How is Preto different from OpenRouter?</summary>
+        <div class="faq-answer">
+          OpenRouter is an API gateway — you send requests through them and they pick the model. You pay OpenRouter, not your provider directly. Preto is a cost intelligence layer — you keep your own API keys and provider relationships, and Preto shows you where every dollar goes plus how to cut 40–60%. OpenRouter routes. Preto optimizes. They can even work together: route through OpenRouter for model selection, observe through Preto for cost intelligence.
+        </div>
+      </details>
     </div>
   </div>
 </section>
 
 <!-- ─── CTA ─── -->
-<section class="cta-section" id="waitlist">
+<section class="cta-section" id="signup">
   <div class="container">
-    <h2>Ready to see where your<br>AI budget is actually going?</h2>
-    <p>Tell us about your setup. We'll reach out within 24 hours.</p>
-    <div class="cta-form-wrap">
-      <form class="cta-form" id="waitlistForm" novalidate>
-
-        <div class="cta-field">
-          <div class="cta-field-label">Full Name <span class="req">*</span></div>
-          <div class="cta-field-hint">So we know who we're talking to when we reach out.</div>
-          <input type="text" name="Title" placeholder="Jane Smith" required autocomplete="name">
-        </div>
-
-        <div class="cta-field">
-          <div class="cta-field-label">Work Email <span class="req">*</span></div>
-          <div class="cta-field-hint">We'll use this to send your access link. No spam, ever.</div>
-          <input type="email" name="Work Email" placeholder="jane@company.com" required autocomplete="email">
-        </div>
-
-        <hr class="cta-form-divider">
-
-        <div class="cta-field">
-          <div class="cta-field-label">Company / Product</div>
-          <div class="cta-field-hint">Helps us tailor Preto to your stack and team size.</div>
-          <input type="text" name="Company / Product" placeholder="Acme Inc." autocomplete="organization">
-        </div>
-
-        <div class="cta-field">
-          <div class="cta-field-label">Monthly AI API Spend</div>
-          <div class="cta-field-hint">We prioritize onboarding teams where savings are highest. All ranges welcome.</div>
-          <select name="Monthly AI API Spend">
-            <option value="" disabled selected>Select a range…</option>
-            <option>$100 - $500</option>
-            <option>$501 - $1,000</option>
-            <option>$1,001 - $2,000</option>
-            <option>$2,001 - $5,000</option>
-            <option>$5,001 - $10,000</option>
-            <option>$10,001 - $20,000</option>
-            <option>$20,001 and above</option>
-          </select>
-        </div>
-
-        <div class="cta-field">
-          <div class="cta-field-label">Primary LLM Provider</div>
-          <div class="cta-field-hint">Select all that apply — we support multi-provider setups out of the box.</div>
-          <div class="cta-form-checks">
-            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="OpenAI"><span class="cta-check-pill">OpenAI</span></label>
-            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="Anthropic"><span class="cta-check-pill">Anthropic</span></label>
-            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="Google Cloud AI"><span class="cta-check-pill">Google AI</span></label>
-            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="Microsoft Azure"><span class="cta-check-pill">Azure</span></label>
-            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="Amazon Web Services (AWS)"><span class="cta-check-pill">AWS</span></label>
-          </div>
-        </div>
-
-        <button type="submit" class="cta-form-btn" id="waitlistSubmit">Get Early Access →</button>
-        <p class="cta-form-msg" id="waitlistMsg"></p>
-      </form>
-      <p class="cta-fallback">Or email us directly: <a href="mailto:gaurav@preto.ai">gaurav@preto.ai</a></p>
+    <h2>Stop guessing where your<br>AI budget goes.</h2>
+    <p>10K requests free. Setup takes 5 minutes.</p>
+    <div class="hero-ctas" style="justify-content: center; margin-bottom: 12px;">
+      <a href="https://app.preto.ai/signup" class="btn-primary" id="final-cta-signup" style="font-size: 17px; padding: 16px 40px;">
+        Create Free Account →
+      </a>
     </div>
+    <p class="hero-trust" style="margin-bottom: 16px;">No credit card. Free up to 10K requests. Cancel anytime.</p>
+    <p class="cta-fallback">Prefer a walkthrough? Email <a href="mailto:gaurav@preto.ai">gaurav@preto.ai</a> and we'll set one up.</p>
   </div>
 </section>
 
@@ -1741,7 +1947,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   if (heroPrimary) {
     heroPrimary.addEventListener('click', function () {
-      posthog.capture('cta_clicked', { location: 'hero', label: 'Book a Demo' });
+      posthog.capture('cta_clicked', { location: 'hero', label: 'Start Free' });
     });
   }
 
@@ -1753,7 +1959,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   if (navCta) {
     navCta.addEventListener('click', function () {
-      posthog.capture('cta_clicked', { location: 'nav', label: 'Get Early Access' });
+      posthog.capture('cta_clicked', { location: 'nav', label: 'Start Free' });
     });
   }
 
@@ -1767,10 +1973,10 @@ document.addEventListener('DOMContentLoaded', function () {
   });
 
   // ─── Final CTA ───
-  var finalCta = document.querySelector('.cta-section .btn-primary');
+  var finalCta = document.getElementById('final-cta-signup');
   if (finalCta) {
     finalCta.addEventListener('click', function () {
-      posthog.capture('cta_clicked', { location: 'footer_cta', label: 'Book a Demo' });
+      posthog.capture('cta_clicked', { location: 'footer_cta', label: 'Create Free Account' });
     });
   }
 
@@ -1785,7 +1991,7 @@ document.addEventListener('DOMContentLoaded', function () {
     'compare': 'comparison_table',
     'pricing': 'pricing',
     'faq': 'faq',
-    'waitlist': 'final-cta'
+    'signup': 'final-cta'
   };
 
   var observer = new IntersectionObserver(function (entries) {
@@ -1813,6 +2019,35 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
+  // ─── Annual Pricing Toggle ───
+  var pricingToggle = document.getElementById('pricing-toggle');
+  if (pricingToggle) {
+    pricingToggle.addEventListener('click', function () {
+      var isAnnual = this.getAttribute('aria-checked') === 'true';
+      isAnnual = !isAnnual;
+      this.setAttribute('aria-checked', String(isAnnual));
+      document.querySelectorAll('.price-card .price[data-monthly]').forEach(function (el) {
+        var amount = el.querySelector('.price-amount');
+        var period = el.querySelector('.period');
+        if (amount) {
+          amount.textContent = isAnnual ? el.dataset.annual : el.dataset.monthly;
+        }
+        if (period) {
+          period.textContent = isAnnual ? ' / mo · billed annually' : ' / month';
+        }
+      });
+      posthog.capture('pricing_toggle', { billing: isAnnual ? 'annual' : 'monthly' });
+    });
+  }
+
+  // ─── Mid-page CTA ───
+  var midCta = document.getElementById('mid-cta-signup');
+  if (midCta) {
+    midCta.addEventListener('click', function () {
+      posthog.capture('cta_clicked', { location: 'mid_page', label: 'Find My First Saving' });
+    });
+  }
+
   // ─── Pricing Card Hover ───
   document.querySelectorAll('.price-card').forEach(function (card) {
     card.addEventListener('mouseenter', function () {
@@ -1826,63 +2061,7 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 </script>
 
-<!-- ─── WAITLIST FORM SUBMISSION ─── -->
-<script>
-document.getElementById('waitlistForm').addEventListener('submit', async function(e) {
-  e.preventDefault();
-  const form = e.target;
-  const btn = document.getElementById('waitlistSubmit');
-  const msg = document.getElementById('waitlistMsg');
-
-  const name = form.querySelector('[name="Title"]').value.trim();
-  const email = form.querySelector('[name="Work Email"]').value.trim();
-  const company = form.querySelector('[name="Company / Product"]').value.trim();
-  const spend = form.querySelector('[name="Monthly AI API Spend"]').value;
-  const providers = Array.from(form.querySelectorAll('[name="Primary LLM Provider"]:checked')).map(cb => cb.value);
-
-  if (!name || !email) {
-    msg.textContent = 'Please fill in your name and email.';
-    msg.className = 'cta-form-msg error';
-    return;
-  }
-
-  btn.disabled = true;
-  btn.textContent = 'Sending…';
-  msg.textContent = '';
-  msg.className = 'cta-form-msg';
-
-  const payload = { 'Title': name, 'Work Email': email };
-  if (company) payload['Company / Product'] = company;
-  if (spend) payload['Monthly AI API Spend'] = spend;
-  if (providers.length) payload['Primary LLM Provider'] = providers.join(',');
-
-  try {
-    const res = await fetch('https://app.nocodb.com/api/v2/tables/mjc62mn78rqh7u7/records', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'xc-token': 'iZPj5GrykPk4wJiG78MbOBTqQWuz6ebngNoh_uO5'
-      },
-      body: JSON.stringify(payload)
-    });
-
-    if (res.ok) {
-      form.reset();
-      btn.textContent = 'You\'re on the list!';
-      msg.textContent = 'We\'ll be in touch within 24 hours.';
-      msg.className = 'cta-form-msg';
-      posthog.capture('waitlist_submitted', { email });
-    } else {
-      throw new Error('Request failed');
-    }
-  } catch (err) {
-    btn.disabled = false;
-    btn.textContent = 'Get Early Access →';
-    msg.textContent = 'Something went wrong. Please try emailing gaurav@preto.ai directly.';
-    msg.className = 'cta-form-msg error';
-  }
-});
-</script>
+<!-- Waitlist form removed — direct signup flow via app.preto.ai -->
 
 </body>
 </html>

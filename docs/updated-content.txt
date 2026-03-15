@@ -1,0 +1,993 @@
+# Preto.ai Landing Page Update — Claude Code Instructions
+
+**Date:** March 15, 2026
+**File:** `index.html` (your main landing page)
+**How to use:** Feed this file to Claude Code with the instruction:
+"Apply all the changes in this document to index.html"
+
+Each change is a FIND → REPLACE pair. Apply them in order.
+Placeholders marked with [PLACEHOLDER] need your input before running.
+
+---
+
+## ITEM 1: CTA Swap (Waitlist → Direct Signup)
+
+**NOTE:** Replace `https://app.preto.ai/signup` everywhere below with your actual signup URL
+(e.g., `https://app.preto.ai/signup`). You need to fill this in before running.
+
+---
+
+### Change 1.1: Nav CTA
+
+**FIND:**
+```html
+<a href="#waitlist" class="cta-nav">Get Early Access</a>
+```
+
+**REPLACE:**
+```html
+<a href="https://app.preto.ai/signup" class="cta-nav">Start Free</a>
+```
+
+---
+
+### Change 1.2: Hero Badge
+
+**FIND:**
+```html
+<div class="hero-badge">Private Beta · Limited Spots</div>
+```
+
+**REPLACE:**
+```html
+<div class="hero-badge">Now Live · Free to Start</div>
+```
+
+---
+
+### Change 1.3: Hero Primary CTA
+
+**FIND:**
+```html
+<a href="#waitlist" class="btn-primary" id="hero-cta-primary">
+        Book a Demo
+        <span>→</span>
+      </a>
+```
+
+**REPLACE:**
+```html
+<a href="https://app.preto.ai/signup" class="btn-primary" id="hero-cta-primary">
+        Start Free
+        <span>→</span>
+      </a>
+```
+
+---
+
+### Change 1.4: Hero Trust Line
+
+**FIND:**
+```html
+<p class="hero-trust">No credit card. No SDK. Works with your existing OpenAI code.</p>
+```
+
+**REPLACE:**
+```html
+<p class="hero-trust">Free forever up to 10K requests. No credit card. No SDK required.</p>
+```
+
+---
+
+### Change 1.5: Pricing Card — Free
+
+**FIND:**
+```html
+<a href="#waitlist" class="price-cta price-cta-secondary">Get Started Free</a>
+```
+
+**REPLACE:**
+```html
+<a href="https://app.preto.ai/signup" class="price-cta price-cta-secondary">Start Free →</a>
+```
+
+---
+
+### Change 1.6: Pricing Card — Pro
+
+**FIND:**
+```html
+<a href="#waitlist" class="price-cta price-cta-primary" data-tier="pro">Start Pro Trial →</a>
+```
+
+**REPLACE:**
+```html
+<a href="https://app.preto.ai/signup" class="price-cta price-cta-primary" data-tier="pro">Start Pro — 14 Day Trial →</a>
+```
+
+---
+
+### Change 1.7: Pricing Card — Business
+
+**FIND:**
+```html
+<a href="#waitlist" class="price-cta price-cta-secondary" data-tier="business">Book a Demo →</a>
+```
+
+**REPLACE:**
+```html
+<a href="https://app.preto.ai/signup" class="price-cta price-cta-secondary" data-tier="business">Start Business Trial →</a>
+```
+
+---
+
+### Change 1.8: Bottom CTA Section — Replace Waitlist Form with Direct Signup
+
+**FIND the entire CTA section** (from `<section class="cta-section" id="waitlist">` to its closing `</section>`):
+
+**FIND:**
+```html
+<section class="cta-section" id="waitlist">
+  <div class="container">
+    <h2>Ready to see where your<br>AI budget is actually going?</h2>
+    <p>Tell us about your setup. We'll reach out within 24 hours.</p>
+    <div class="cta-form-wrap">
+      <form class="cta-form" id="waitlistForm" novalidate>
+
+       <div class="cta-field">
+          <div class="cta-field-label">Full Name <span class="req">*</span></div>
+          <div class="cta-field-hint">So we know who we're talking to when we reach out.</div>
+          <input type="text" name="Title" placeholder="Jane Smith" required autocomplete="name">
+        </div>
+
+        <div class="cta-field">
+          <div class="cta-field-label">Work Email <span class="req">*</span></div>
+          <div class="cta-field-hint">We'll use this to send your access link. No spam, ever.</div>
+          <input type="email" name="Work Email" placeholder="jane@company.com" required autocomplete="email">
+        </div>
+
+        <hr class="cta-form-divider">
+
+        <div class="cta-field">
+          <div class="cta-field-label">Company / Product</div>
+          <div class="cta-field-hint">Helps us tailor Preto to your stack and team size.</div>
+          <input type="text" name="Company / Product" placeholder="Acme Inc." autocomplete="organization">
+        </div>
+
+        <div class="cta-field">
+          <div class="cta-field-label">Monthly AI API Spend</div>
+          <div class="cta-field-hint">We prioritize onboarding teams where savings are highest. All ranges welcome.</div>
+          <select name="Monthly AI API Spend">
+            <option value="" disabled selected>Select a range…</option>
+            <option>$100 - $500</option>
+            <option>$501 - $1,000</option>
+            <option>$1,001 - $2,000</option>
+            <option>$2,001 - $5,000</option>
+            <option>$5,001 - $10,000</option>
+            <option>$10,001 - $20,000</option>
+            <option>$20,001 and above</option>
+          </select>
+        </div>
+
+        <div class="cta-field">
+          <div class="cta-field-label">Primary LLM Provider</div>
+          <div class="cta-field-hint">Select all that apply — we support multi-provider setups out of the box.</div>
+          <div class="cta-form-checks">
+            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="OpenAI"><span class="cta-check-pill">OpenAI</span></label>
+            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="Anthropic"><span class="cta-check-pill">Anthropic</span></label>
+            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="Google Cloud AI"><span class="cta-check-pill">Google AI</span></label>
+            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="Microsoft Azure"><span class="cta-check-pill">Azure</span></label>
+            <label class="cta-check"><input type="checkbox" name="Primary LLM Provider" value="Amazon Web Services (AWS)"><span class="cta-check-pill">AWS</span></label>
+          </div>
+        </div>
+
+        <button type="submit" class="cta-form-btn" id="waitlistSubmit">Get Early Access →</button>
+        <p class="cta-form-msg" id="waitlistMsg"></p>
+      </form>
+      <p class="cta-fallback">Or email us directly: <a href="mailto:gaurav@preto.ai">gaurav@preto.ai</a></p>
+    </div>
+  </div>
+</section>
+```
+
+**REPLACE WITH:**
+```html
+<section class="cta-section" id="signup">
+  <div class="container">
+    <h2>See where your AI budget<br>is actually going.</h2>
+    <p>Free forever up to 10K requests. Setup takes 5 minutes.</p>
+    <div class="hero-ctas" style="justify-content: center; margin-bottom: 24px;">
+      <a href="https://app.preto.ai/signup" class="btn-primary" id="final-cta-signup" style="font-size: 17px; padding: 16px 40px;">
+        Create Free Account →
+      </a>
+    </div>
+    <p class="cta-fallback">Prefer a walkthrough? Email <a href="mailto:gaurav@preto.ai">gaurav@preto.ai</a> and we'll set one up.</p>
+  </div>
+</section>
+```
+
+---
+
+### Change 1.9: PostHog Tracking — Update CTA Event Names
+
+**FIND:**
+```javascript
+if (heroPrimary) {
+    heroPrimary.addEventListener('click', function () {
+      posthog.capture('cta_clicked', { location: 'hero', label: 'Book a Demo' });
+    });
+  }
+```
+
+**REPLACE:**
+```javascript
+if (heroPrimary) {
+    heroPrimary.addEventListener('click', function () {
+      posthog.capture('cta_clicked', { location: 'hero', label: 'Start Free' });
+    });
+  }
+```
+
+---
+
+### Change 1.10: PostHog — Update Nav CTA Tracking
+
+**FIND:**
+```javascript
+if (navCta) {
+    navCta.addEventListener('click', function () {
+      posthog.capture('cta_clicked', { location: 'nav', label: 'Get Early Access' });
+    });
+  }
+```
+
+**REPLACE:**
+```javascript
+if (navCta) {
+    navCta.addEventListener('click', function () {
+      posthog.capture('cta_clicked', { location: 'nav', label: 'Start Free' });
+    });
+  }
+```
+
+---
+
+### Change 1.11: PostHog — Add Final CTA Tracking (replace old footer CTA tracker)
+
+**FIND:**
+```javascript
+// ─── Final CTA ───
+  var finalCta = document.querySelector('.cta-section .btn-primary');
+  if (finalCta) {
+    finalCta.addEventListener('click', function () {
+      posthog.capture('cta_clicked', { location: 'footer_cta', label: 'Book a Demo' });
+    });
+  }
+```
+
+**REPLACE:**
+```javascript
+// ─── Final CTA ───
+  var finalCta = document.getElementById('final-cta-signup');
+  if (finalCta) {
+    finalCta.addEventListener('click', function () {
+      posthog.capture('cta_clicked', { location: 'footer_cta', label: 'Create Free Account' });
+    });
+  }
+```
+
+---
+
+### Change 1.12: Remove Waitlist Form Submission Script
+
+**FIND and DELETE the entire waitlist form submission script block:**
+
+**FIND:**
+```html
+<!-- ─── WAITLIST FORM SUBMISSION ─── -->
+<script>
+document.getElementById('waitlistForm').addEventListener('submit', async function(e) {
+```
+
+Delete everything from that `<script>` tag through its closing `</script>` tag
+(the entire waitlist form submission handler). It's no longer needed since the
+form is gone.
+
+**REPLACE WITH:**
+```html
+<!-- Waitlist form removed — direct signup flow via app.preto.ai -->
+```
+
+---
+
+## ITEM 2: Copy & Model Updates (Multi-Provider + Current Models)
+
+---
+
+### Change 2.1: Meta Description
+
+**FIND:**
+```html
+<meta name="description" content="Preto is a transparent proxy that tracks every OpenAI API request, finds where you're overspending, and tells you exactly what to cut. Most teams save 40–60%. Free to start.">
+```
+
+**REPLACE:**
+```html
+<meta name="description" content="Preto is a transparent proxy that tracks every OpenAI, Anthropic, and NVIDIA API request, finds where you're overspending, and tells you exactly what to cut. Most teams save 40–60%. Free to start.">
+```
+
+---
+
+### Change 2.2: OG Title
+
+**FIND:**
+```html
+<meta property="og:title" content="Preto.ai — Cut Your LLM Costs. Not Your Features.">
+```
+
+**REPLACE:**
+```html
+<meta property="og:title" content="Preto.ai — See Where Every AI Dollar Goes. Cut 40-60%.">
+```
+
+---
+
+### Change 2.3: Twitter Description
+
+**FIND:**
+```html
+<meta name="twitter:description" content="Transparent proxy for OpenAI. Track costs, get ranked recommendations, enforce budgets.">
+```
+
+**REPLACE:**
+```html
+<meta name="twitter:description" content="Transparent proxy for OpenAI, Anthropic & NVIDIA. Track costs by feature, get AI recommendations, enforce budgets.">
+```
+
+---
+
+### Change 2.4: JSON-LD SoftwareApplication Description
+
+**FIND:**
+```json
+"description": "LLM cost optimization proxy that tracks OpenAI API costs, surfaces savings recommendations, and enforces spend budgets.",
+```
+
+**REPLACE:**
+```json
+"description": "LLM cost optimization proxy that tracks OpenAI, Anthropic, and NVIDIA API costs, surfaces savings recommendations, and enforces spend budgets.",
+```
+
+---
+
+### Change 2.5: JSON-LD FAQ — First Question Answer
+
+**FIND:**
+```json
+"text": "Preto sits between your app and OpenAI as a transparent proxy. It logs every request with cost, model, and latency data, then runs 5 AI analysis rules to surface your highest-impact optimizations — model downgrade opportunities, cacheable duplicates, cheaper embedding options, and more. Each recommendation includes a projected monthly savings figure."
+```
+
+**REPLACE:**
+```json
+"text": "Preto sits between your app and your LLM provider (OpenAI, Anthropic, or NVIDIA) as a transparent proxy. It logs every request with cost, model, and latency data, then runs 5 AI analysis rules to surface your highest-impact optimizations — model downgrade opportunities, cacheable duplicates, cheaper embedding options, and more. Each recommendation includes a projected monthly savings figure."
+```
+
+---
+
+### Change 2.6: Hero Subtitle
+
+**FIND:**
+```html
+<p class="subtitle">
+      Change one line of code. Preto logs every request your app sends to OpenAI — cost, model, latency, which feature triggered it. Then it tells you exactly what to cut and how much you'll save. Most teams find $2,000–10,000/month in savings within the first week.
+    </p>
+```
+
+**REPLACE:**
+```html
+<p class="subtitle">
+      Change one line of code. Preto logs every request your app sends to OpenAI, Anthropic, or NVIDIA — cost, model, latency, which feature triggered it. Then it tells you exactly what to cut. Most teams find $2,000–10,000/month in savings within the first week.
+    </p>
+```
+
+---
+
+### Change 2.7: Proof Bar — Replace "One URL change" with Multi-Provider
+
+**FIND:**
+```html
+<div class="proof-item"><span class="proof-icon">🔌</span> One URL change</div>
+```
+
+**REPLACE:**
+```html
+<div class="proof-item"><span class="proof-icon">🔌</span> OpenAI + Anthropic + NVIDIA</div>
+```
+
+---
+
+### Change 2.8: Problem Section — Update Slack Message
+
+**FIND:**
+```html
+<span class="slack-msg">"Hey team, be mindful of GPT-4 usage."</span>
+```
+
+**REPLACE:**
+```html
+<span class="slack-msg">"Hey team, be mindful of LLM usage."</span>
+```
+
+---
+
+### Change 2.9: Code Block — Add Anthropic Example
+
+**FIND:**
+```html
+<div class="code-block">
+      <div class="label">One line change — that's it</div>
+      <div class="code-line">
+        <span class="comment"># Before</span>
+      </div>
+      <div class="code-line">
+        <span class="key">base_url</span>
+        <span class="sym"> = </span>
+        <span class="old">"https://api.openai.com/v1"</span>
+      </div>
+      <div class="code-line" style="margin-top: 12px;">
+        <span class="comment"># After — that's it. No other changes.</span>
+      </div>
+      <div class="code-line">
+        <span class="key">base_url</span>
+        <span class="sym"> = </span>
+        <span class="new">"https://proxy.preto.ai/v1/openai"</span>
+      </div>
+    </div>
+```
+
+**REPLACE:**
+```html
+<div class="code-block">
+      <div class="label">One line change — that's it</div>
+      <div class="code-line">
+        <span class="comment"># Before (OpenAI)</span>
+      </div>
+      <div class="code-line">
+        <span class="key">base_url</span>
+        <span class="sym"> = </span>
+        <span class="old">"https://api.openai.com/v1"</span>
+      </div>
+      <div class="code-line" style="margin-top: 12px;">
+        <span class="comment"># After</span>
+      </div>
+      <div class="code-line">
+        <span class="key">base_url</span>
+        <span class="sym"> = </span>
+        <span class="new">"https://proxy.preto.ai/v1/openai"</span>
+      </div>
+      <div class="code-line" style="margin-top: 20px;">
+        <span class="comment"># Works for Anthropic too:</span>
+      </div>
+      <div class="code-line">
+        <span class="key">base_url</span>
+        <span class="sym"> = </span>
+        <span class="new">"https://proxy.preto.ai/v1/anthropic"</span>
+      </div>
+    </div>
+```
+
+---
+
+### Change 2.10: Recommendation Preview Card — Update Models
+
+**FIND:**
+```html
+<div class="rec-badge">💡 Model Downgrade</div>
+      <h4>Switch classification tasks to GPT-4o-mini</h4>
+      <p class="rec-body">
+        You're sending <strong>2,300 classification requests/day</strong> to GPT-4.
+        Our analysis shows GPT-4o-mini handles these at equivalent quality with
+        97.2% accuracy match. This is your highest-impact optimization.
+      </p>
+      <div class="rec-savings">
+        <span class="amount">$847</span>
+        <span class="period">estimated savings / month</span>
+      </div>
+```
+
+**REPLACE:**
+```html
+<div class="rec-badge">💡 Model Downgrade</div>
+      <h4>Switch simple tasks from GPT-5 to GPT-5 Mini</h4>
+      <p class="rec-body">
+        You're sending <strong>2,300 requests/day</strong> to GPT-5 ($1.25/1M input)
+        for tasks under 500 tokens. GPT-5 Mini ($0.25/1M) handles these at
+        equivalent quality — <strong>80% cheaper</strong>. This is your highest-impact optimization.
+      </p>
+      <div class="rec-savings">
+        <span class="amount">$1,240</span>
+        <span class="period">estimated savings / month</span>
+      </div>
+```
+
+---
+
+### Change 2.11: Recommendation Note — Update Timeframe
+
+**FIND:**
+```html
+<p class="rec-note">Preto generates recommendations like this within 24–48 hours of seeing your traffic. Most teams implement their first one within a week.</p>
+```
+
+**REPLACE:**
+```html
+<p class="rec-note">Preto generates recommendations like this within 24 hours of seeing your traffic. Works across OpenAI, Anthropic, and NVIDIA. Most teams implement their first one within a week.</p>
+```
+
+---
+
+### Change 2.12: Features — Update AI Recommendations Description
+
+**FIND:**
+```html
+<p>Five rules analyze your traffic: model downgrade opportunities, duplicate caching, cheaper embeddings, prompt optimization, and rate limit waste. Each finding includes a projected monthly savings figure — ranked by impact.</p>
+```
+
+**REPLACE:**
+```html
+<p>Five AI rules analyze your traffic across OpenAI and Anthropic: model downgrade opportunities (GPT-5 → GPT-5 Mini, Sonnet → Haiku), duplicate caching, cheaper embeddings, prompt optimization, and rate limit waste. Each finding includes projected monthly savings — ranked by impact.</p>
+```
+
+---
+
+### Change 2.13: Pricing Card Descriptions — Add Multi-Provider
+
+**FIND:**
+```html
+<div class="desc">For indie hackers and side projects getting started with LLM cost visibility.</div>
+```
+
+**REPLACE:**
+```html
+<div class="desc">For devs exploring AI cost visibility across OpenAI and Anthropic.</div>
+```
+
+---
+
+**FIND:**
+```html
+<div class="desc">For startups serious about AI costs. Pays for itself with one recommendation implemented.</div>
+```
+
+**REPLACE:**
+```html
+<div class="desc">For startups serious about AI costs. Multi-provider support. Pays for itself with one recommendation.</div>
+```
+
+---
+
+**FIND:**
+```html
+<div class="desc">For teams with real AI spend and governance requirements.</div>
+```
+
+**REPLACE:**
+```html
+<div class="desc">For teams with real AI spend. Budget enforcement + multi-provider analytics.</div>
+```
+
+---
+
+### Change 2.14: FAQ — Update First Answer
+
+**FIND:**
+```html
+Preto sits between your app and OpenAI as a transparent proxy. It logs every request with cost, model, and latency data, then runs 5 AI analysis rules to surface your highest-impact optimizations — model downgrade opportunities, cacheable duplicates, cheaper embedding options, and more. Each recommendation includes a projected monthly savings figure so you know exactly what you'll get back before you make any change.
+```
+
+**REPLACE:**
+```html
+Preto sits between your app and your LLM provider (OpenAI, Anthropic, or NVIDIA) as a transparent proxy. It logs every request with cost, model, and latency data, then runs 5 AI analysis rules to surface your highest-impact optimizations — model downgrade opportunities, cacheable duplicates, cheaper embedding options, and more. Each recommendation includes a projected monthly savings figure so you know exactly what you'll get back before you make any change.
+```
+
+---
+
+### Change 2.15: FAQ — Add OpenRouter Comparison (INSERT new FAQ item)
+
+**FIND:**
+```html
+</details>
+    </div>
+  </div>
+</section>
+
+<!-- ─── CTA ─── -->
+```
+
+**REPLACE (insert new FAQ item before the closing divs):**
+```html
+</details>
+      <details class="faq-item">
+        <summary>How is Preto different from OpenRouter?</summary>
+        <div class="faq-answer">
+          OpenRouter is an API gateway — you send requests through them and they pick the model. You pay OpenRouter, not your provider directly. Preto is a cost intelligence layer — you keep your own API keys and provider relationships, and Preto shows you where every dollar goes plus how to cut 40–60%. OpenRouter routes. Preto optimizes. They can even work together: route through OpenRouter for model selection, observe through Preto for cost intelligence.
+        </div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ─── CTA ─── -->
+```
+
+---
+
+### Change 2.16: JSON-LD FAQ — Add OpenRouter FAQ Entry
+
+**FIND (in the FAQPage JSON-LD):**
+```json
+    }
+  ]
+}
+</script>
+```
+(The closing of the last FAQ entry in the JSON-LD block)
+
+**REPLACE:**
+```json
+    },
+    {
+      "@type": "Question",
+      "name": "How is Preto.ai different from OpenRouter?",
+      "acceptedAnswer": {"@type": "Answer", "text": "OpenRouter is an API gateway — you send requests through them and they pick the model. Preto is a cost intelligence layer — you keep your own API keys and provider relationships, and Preto shows you exactly where every dollar goes plus how to cut spending by 40-60%. OpenRouter routes. Preto optimizes."}
+    }
+  ]
+}
+</script>
+```
+
+---
+
+## ITEM 3: Social Proof Section (Day 2)
+
+### Change 3.1: Add CSS for Social Proof Sections
+
+**FIND:**
+```css
+/* ─── PROBLEM SECTION ─── */
+```
+
+**INSERT BEFORE that line:**
+```css
+/* ─── SOCIAL PROOF ─── */
+.social-proof {
+  padding: 60px 0;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+}
+
+.founder-note {
+  display: flex;
+  gap: 24px;
+  align-items: flex-start;
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 32px;
+  background: var(--bg-card);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 14px;
+}
+
+.founder-avatar {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 2px solid rgba(0,212,170,0.3);
+}
+
+.founder-note blockquote {
+  font-size: 16px;
+  color: var(--gray-light);
+  line-height: 1.7;
+  font-style: italic;
+  margin-bottom: 12px;
+}
+
+.founder-note .founder-meta {
+  font-size: 13px;
+  color: var(--gray);
+  font-style: normal;
+}
+
+.founder-note .founder-meta strong {
+  color: var(--white);
+  font-weight: 600;
+}
+
+.tech-badges {
+  display: flex;
+  justify-content: center;
+  gap: 32px;
+  flex-wrap: wrap;
+  margin-top: 40px;
+}
+
+.tech-badge-group {
+  text-align: center;
+}
+
+.tech-badge-group .badge-label {
+  font-size: 11px;
+  color: var(--gray);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-bottom: 8px;
+}
+
+.tech-badge-group .badge-values {
+  font-size: 14px;
+  color: var(--gray-light);
+  font-weight: 500;
+}
+
+.tech-badge-group .badge-values .accent {
+  color: var(--accent);
+}
+
+@media (max-width: 768px) {
+  .founder-note {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+  }
+  .tech-badges {
+    gap: 20px;
+  }
+}
+
+```
+
+---
+
+### Change 3.2: Add Social Proof HTML Between Proof Bar and Problem Section
+
+**FIND:**
+```html
+<!-- ─── PROBLEM ─── -->
+<section class="problem-section" id="problem">
+```
+
+**INSERT BEFORE:**
+```html
+<!-- ─── SOCIAL PROOF ─── -->
+<section class="social-proof">
+  <div class="container">
+    <div class="founder-note">
+      <img src="gaurav.jpg" alt="Gaurav Dagade" class="founder-avatar" onerror="this.style.display='none'">
+      <div>
+        <blockquote>
+          "I kept seeing teams waste 40–60% of their LLM spend on model choices they never revisited. A GPT-4 call that costs $0.06 could run on GPT-5 Mini for $0.002 — same quality. One URL change shouldn't be this hard to justify."
+        </blockquote>
+        <div class="founder-meta">
+          <strong>Gaurav Dagade</strong> · Founder, Preto.ai · 11 years engineering leadership
+        </div>
+      </div>
+    </div>
+    <div class="tech-badges">
+      <div class="tech-badge-group">
+        <div class="badge-label">Built With</div>
+        <div class="badge-values">Go · ClickHouse · Redis</div>
+      </div>
+      <div class="tech-badge-group">
+        <div class="badge-label">Providers</div>
+        <div class="badge-values">OpenAI · Anthropic · NVIDIA</div>
+      </div>
+      <div class="tech-badge-group">
+        <div class="badge-label">Performance</div>
+        <div class="badge-values"><span class="accent">&lt;50ms</span> p95 · 5,000+ req/s</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── PROBLEM ─── -->
+<section class="problem-section" id="problem">
+```
+
+**NOTE:** You'll need a `gaurav.jpg` file in the same directory as `index.html`.
+If you don't have one ready, the `onerror` handler will hide the image gracefully.
+You can also replace `gaurav.jpg` with any headshot URL.
+
+---
+
+## ITEM 4: Comparison Table — Add OpenRouter Column (Optional, Day 2)
+
+### Change 4.1: Update Comparison Table Header
+
+**FIND:**
+```html
+<thead>
+          <tr>
+            <th></th>
+            <th>Helicone</th>
+            <th>Langfuse</th>
+            <th>LangSmith</th>
+            <th>Datadog</th>
+            <th>Preto.ai</th>
+          </tr>
+        </thead>
+```
+
+**REPLACE:**
+```html
+<thead>
+          <tr>
+            <th></th>
+            <th>Helicone</th>
+            <th>Langfuse</th>
+            <th>LangSmith</th>
+            <th>OpenRouter</th>
+            <th>Preto.ai</th>
+          </tr>
+        </thead>
+```
+
+---
+
+### Change 4.2: Update Comparison Table Body
+
+**FIND the entire `<tbody>` content and REPLACE:**
+
+**FIND:**
+```html
+<tbody>
+          <tr>
+            <td>Cost Tracking</td>
+            <td class="check">✓</td>
+            <td class="check">✓</td>
+            <td class="partial"><abbr title="Partial — requires additional configuration">Partial</abbr></td>
+            <td class="partial">Add-on</td>
+            <td class="check">✓</td>
+          </tr>
+          <tr>
+            <td>AI Recommendations</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="check">✓</td>
+          </tr>
+          <tr>
+            <td>Savings Dashboard</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="check">✓</td>
+          </tr>
+          <tr>
+            <td>Budget Enforcement</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="check">✓</td>
+          </tr>
+          <tr>
+            <td>1-Line Integration</td>
+            <td class="check">✓</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="check">✓</td>
+          </tr>
+          <tr>
+            <td>Open Source</td>
+            <td class="check">✓</td>
+            <td class="check">✓</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td>Soon</td>
+          </tr>
+        </tbody>
+```
+
+**REPLACE:**
+```html
+<tbody>
+          <tr>
+            <td>Cost Attribution (by feature/user)</td>
+            <td class="cross">✗</td>
+            <td class="partial">Manual tags</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="check">✓</td>
+          </tr>
+          <tr>
+            <td>AI Recommendations</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="check">✓</td>
+          </tr>
+          <tr>
+            <td>Savings Dashboard</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="check">✓</td>
+          </tr>
+          <tr>
+            <td>Budget Enforcement</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="check">✓</td>
+          </tr>
+          <tr>
+            <td>Auto Model Routing</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="check">✓</td>
+            <td class="partial">Coming soon</td>
+          </tr>
+          <tr>
+            <td>Keep Your Own API Keys</td>
+            <td class="check">✓</td>
+            <td class="check">✓</td>
+            <td class="check">✓</td>
+            <td class="partial">Optional BYOK</td>
+            <td class="check">✓</td>
+          </tr>
+          <tr>
+            <td>1-Line Integration</td>
+            <td class="check">✓</td>
+            <td class="cross">✗</td>
+            <td class="cross">✗</td>
+            <td class="check">✓</td>
+            <td class="check">✓</td>
+          </tr>
+        </tbody>
+```
+
+---
+
+## ITEMS 4 & 5: Onboarding + Blog Section
+
+These are larger changes that live outside of index.html:
+
+**Item 4 (Onboarding):** Changes are in your app.preto.ai React app, not the
+landing page HTML. Refer to the landing-page-update-plan.md for the full
+onboarding flow specification (welcome screen, code snippets, waiting state,
+first-request celebration).
+
+**Item 5 (Blog):** Requires creating new files:
+- `blog/index.html` — blog listing page
+- `blog/llm-api-pricing-2026.html` — first article
+- Nav link addition in `index.html`
+
+I'll create these as separate deliverables when you're ready for Day 4-5.
+
+---
+
+## Pre-Flight Checklist
+
+Before running these changes:
+
+1. [ ] Replace ALL instances of `https://app.preto.ai/signup` with your actual signup URL
+2. [ ] Have a `gaurav.jpg` file ready (or remove the founder-note image reference)
+3. [ ] Verify app.preto.ai/signup (or your signup URL) is live and working
+4. [ ] Test on mobile after applying changes (the CTA section replacement is significant)
+
+After applying:
+
+1. [ ] Test all CTA buttons link to the correct signup URL
+2. [ ] Verify PostHog events fire correctly (check PostHog dashboard)
+3. [ ] Check the page on mobile (proof bar, code block, comparison table)
+4. [ ] Verify the OpenRouter FAQ renders correctly in the FAQ accordion
+5. [ ] Check that the old waitlist form JS doesn't throw console errors
