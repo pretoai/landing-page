@@ -73,6 +73,33 @@ footer .container { max-width: 1100px; display: flex; justify-content: space-bet
 .links a { font-size: 13px; color: var(--gray); }
 .links a:hover { color: var(--white); }
 </style>
+<!-- PostHog Analytics -->
+<script>
+  !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias reset opt_in_capturing opt_out_capturing has_opted_in_capturing has_opted_out_capturing clear_opt_in_out_capturing isFeatureEnabled reloadFeatureFlags getFeatureFlag getFeatureFlagPayload onFeatureFlags group updateEarlyAccessFeatureEnrollment getEarlyAccessFeatures getActiveMatchingSurveys getSurveys onSessionId setPersonProperties".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+  posthog.init('phc_XmMprWPOdq2t2JNnqgHXKxojgmchwpUjNQApufIucya', {api_host: 'https://us.i.posthog.com', person_profiles: 'identified_only'});
+  var _phParams = new URLSearchParams(window.location.search);
+  var _phEmail = _phParams.get('user_email');
+  if (_phEmail) { posthog.identify(_phEmail); }
+  // ── viewed_blog_index ──
+  posthog.capture('viewed_blog_index', { url: window.location.href });
+  // ── email_attributed ──
+  if (_phEmail && !sessionStorage.getItem('_ph_email_attr')) {
+    sessionStorage.setItem('_ph_email_attr', '1');
+    posthog.capture('email_attributed', {
+      campaign: _phParams.get('utm_campaign') || 'waitlist',
+      source: _phParams.get('utm_source') || 'loops'
+    });
+  }
+  // ── multi_session high intent (Trigger B) ──
+  (function() {
+    var _phVisits = parseInt(localStorage.getItem('_ph_visit_count') || '0', 10) + 1;
+    localStorage.setItem('_ph_visit_count', String(_phVisits));
+    if (_phVisits >= 2 && !localStorage.getItem('_ph_high_intent')) {
+      localStorage.setItem('_ph_high_intent', '1');
+      posthog.capture('high_intent_user', { trigger: 'multi_session' });
+    }
+  })();
+</script>
 </head>
 <body>
 
@@ -120,6 +147,40 @@ footer .container { max-width: 1100px; display: flex; justify-content: space-bet
     </div>
   </div>
 </footer>
+
+<!-- ─── PostHog Blog Tracking ─── -->
+<script>
+(function() {
+  if (typeof posthog === 'undefined') return;
+  var _slug = 'blog-index';
+
+  // ── CTA clicks ──
+  document.querySelectorAll('a[href*="nocodb"], a[href*="preto"], .btn, .cta').forEach(function(el) {
+    el.addEventListener('click', function() {
+      posthog.capture('blog_cta_clicked', { slug: _slug, label: el.innerText.trim(), href: el.href });
+    });
+  });
+
+  // ── Engagement scoring ──
+  var _phStart = Date.now();
+  var _phMaxScroll = 0;
+  var _phEngaged = false;
+  function _phFireEngaged() {
+    if (_phEngaged) return;
+    _phEngaged = true;
+    posthog.capture('engaged_session', {
+      time_on_page: Math.round((Date.now() - _phStart) / 1000),
+      scroll_depth: _phMaxScroll
+    });
+  }
+  setTimeout(_phFireEngaged, 30000);
+  window.addEventListener('scroll', function() {
+    var pct = Math.round((window.scrollY + window.innerHeight) / document.body.scrollHeight * 100);
+    if (pct > _phMaxScroll) _phMaxScroll = pct;
+    if (_phMaxScroll >= 50) _phFireEngaged();
+  }, { passive: true });
+})();
+</script>
 
 </body>
 </html>

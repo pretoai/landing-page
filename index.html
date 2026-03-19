@@ -122,7 +122,29 @@
   posthog.init('phc_XmMprWPOdq2t2JNnqgHXKxojgmchwpUjNQApufIucya', {
       api_host: 'https://us.i.posthog.com',
       defaults: '2026-01-30'
-  })
+  });
+  var _phParams = new URLSearchParams(window.location.search);
+  var _phEmail = _phParams.get('user_email');
+  if (_phEmail) { posthog.identify(_phEmail); }
+  // ── viewed_landing ──
+  posthog.capture('viewed_landing', { url: window.location.href });
+  // ── email_attributed ──
+  if (_phEmail && !sessionStorage.getItem('_ph_email_attr')) {
+    sessionStorage.setItem('_ph_email_attr', '1');
+    posthog.capture('email_attributed', {
+      campaign: _phParams.get('utm_campaign') || 'waitlist',
+      source: _phParams.get('utm_source') || 'loops'
+    });
+  }
+  // ── multi_session high intent (Trigger B) ──
+  (function() {
+    var _phVisits = parseInt(localStorage.getItem('_ph_visit_count') || '0', 10) + 1;
+    localStorage.setItem('_ph_visit_count', String(_phVisits));
+    if (_phVisits >= 2 && !localStorage.getItem('_ph_high_intent')) {
+      localStorage.setItem('_ph_high_intent', '1');
+      posthog.capture('high_intent_user', { trigger: 'multi_session' });
+    }
+  })();
 </script>
 
 <style>
@@ -1920,6 +1942,27 @@ footer .links a:hover { color: var(--accent); }
 
 <!-- ─── POSTHOG EVENT TRACKING ─── -->
 <script>
+// ─── Engagement Scoring ───
+(function() {
+  var _phStart = Date.now();
+  var _phMaxScroll = 0;
+  var _phEngaged = false;
+  function _phFireEngaged() {
+    if (_phEngaged) return;
+    _phEngaged = true;
+    posthog.capture('engaged_session', {
+      time_on_page: Math.round((Date.now() - _phStart) / 1000),
+      scroll_depth: _phMaxScroll
+    });
+  }
+  setTimeout(_phFireEngaged, 30000);
+  window.addEventListener('scroll', function() {
+    var pct = Math.round((window.scrollY + window.innerHeight) / document.body.scrollHeight * 100);
+    if (pct > _phMaxScroll) _phMaxScroll = pct;
+    if (_phMaxScroll >= 50) _phFireEngaged();
+  }, { passive: true });
+})();
+
 document.addEventListener('DOMContentLoaded', function () {
 
   // ─── Mobile Nav Toggle ───
@@ -1940,6 +1983,15 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  // ─── Intent Escalation (Trigger A: pricing_cta) ───
+  var _phPricingViewed = false;
+  function _phCheckPricingCta() {
+    if (_phPricingViewed && !localStorage.getItem('_ph_high_intent')) {
+      localStorage.setItem('_ph_high_intent', '1');
+      posthog.capture('high_intent_user', { trigger: 'pricing_cta' });
+    }
+  }
+
   // ─── CTA Click Tracking ───
   var heroPrimary = document.getElementById('hero-cta-primary');
   var heroSecondary = document.getElementById('hero-cta-secondary');
@@ -1948,18 +2000,21 @@ document.addEventListener('DOMContentLoaded', function () {
   if (heroPrimary) {
     heroPrimary.addEventListener('click', function () {
       posthog.capture('cta_clicked', { location: 'hero', label: 'Start Free' });
+      _phCheckPricingCta();
     });
   }
 
   if (heroSecondary) {
     heroSecondary.addEventListener('click', function () {
       posthog.capture('cta_clicked', { location: 'hero', label: 'See How It Works' });
+      _phCheckPricingCta();
     });
   }
 
   if (navCta) {
     navCta.addEventListener('click', function () {
       posthog.capture('cta_clicked', { location: 'nav', label: 'Start Free' });
+      _phCheckPricingCta();
     });
   }
 
@@ -1969,6 +2024,7 @@ document.addEventListener('DOMContentLoaded', function () {
       var card = btn.closest('.price-card');
       var tier = card ? card.querySelector('.tier').textContent.trim().toLowerCase() : 'unknown';
       posthog.capture('pricing_cta_clicked', { tier: tier });
+      _phCheckPricingCta();
     });
   });
 
@@ -1977,6 +2033,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (finalCta) {
     finalCta.addEventListener('click', function () {
       posthog.capture('cta_clicked', { location: 'footer_cta', label: 'Create Free Account' });
+      _phCheckPricingCta();
     });
   }
 
@@ -1999,6 +2056,17 @@ document.addEventListener('DOMContentLoaded', function () {
       if (entry.isIntersecting) {
         var sectionName = sectionMap[entry.target.id] || entry.target.id;
         posthog.capture('section_viewed', { section: sectionName });
+        // ── viewed_pricing_page + Trigger C ──
+        if (entry.target.id === 'pricing' && !sessionStorage.getItem('_ph_pricing_viewed')) {
+          sessionStorage.setItem('_ph_pricing_viewed', '1');
+          posthog.capture('viewed_pricing_page', { url: window.location.href });
+          _phPricingViewed = true;
+          var _phVisitedComp = sessionStorage.getItem('_ph_visited_competitor');
+          if (_phVisitedComp && !localStorage.getItem('_ph_high_intent')) {
+            localStorage.setItem('_ph_high_intent', '1');
+            posthog.capture('high_intent_user', { trigger: 'competitor_pricing', competitor: _phVisitedComp });
+          }
+        }
         observer.unobserve(entry.target);
       }
     });
@@ -2045,6 +2113,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (midCta) {
     midCta.addEventListener('click', function () {
       posthog.capture('cta_clicked', { location: 'mid_page', label: 'Find My First Saving' });
+      _phCheckPricingCta();
     });
   }
 
