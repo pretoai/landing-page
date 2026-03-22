@@ -1,0 +1,498 @@
+# Preto.ai Landing Page Fix Instructions
+# File: index.html (the main landing page)
+# Context: Pre-launch stage, no public users yet
+# IMPORTANT: Do NOT use em dashes (---) anywhere in copy. Use " - " or rewrite.
+# IMPORTANT: Do NOT create a .docx file. All changes are to index.html only.
+
+## Overview
+
+You are editing the Preto.ai landing page (index.html). Below are 17 changes
+organized by priority. Apply them in order. Each change specifies exactly what
+to find and what to replace it with.
+
+---
+
+## CRITICAL (Do before any outreach)
+
+### 1. Swap hero headline to Sam (Indie Hacker) persona messaging
+
+FIND:
+```html
+<h1>Cut your AI costs.<br><span class="accent">Not your features.</span></h1>
+```
+
+REPLACE WITH:
+```html
+<h1>Stop losing money<br><span class="accent">on your AI product.</span></h1>
+```
+
+REASON: The KB says to lead with Sam-persona (indie hacker) messaging for
+pre-launch. They convert in 2 days vs 6 weeks for CTOs.
+
+---
+
+### 2. Rewrite subtitle to include per-user cost tracking
+
+FIND:
+```html
+<p class="subtitle">
+  Change one line of code. Preto logs every request your app sends to OpenAI, Anthropic, or NVIDIA — cost, model, latency, which feature triggered it. Then it ranks your top optimizations by monthly dollar impact. Most teams find $2,000–10,000/month in savings within the first week.
+</p>
+```
+
+REPLACE WITH:
+```html
+<p class="subtitle">
+  Your LLM costs are eating your margins, and the OpenAI dashboard won't tell you why. Preto shows cost per feature, per user, per model. It finds which users are unprofitable, which calls use the wrong model, and exactly how to fix it. One line of code. First recommendation in 24 hours.
+</p>
+```
+
+REASON: KB persona messaging for Sam: "See which users are unprofitable and
+fix it today." Per-user tracking is a top value prop missing from the current page.
+
+---
+
+### 3. Update hero badge to match KB category positioning
+
+FIND:
+```html
+<div class="hero-badge">LLM Cost Intelligence · Free to Start</div>
+```
+
+REPLACE WITH:
+```html
+<div class="hero-badge">AI Cost Infrastructure · Free to Start</div>
+```
+
+REASON: KB Section 6.1 defines the category as "AI Cost Infrastructure for the
+LLM era" - not "LLM Cost Intelligence."
+
+---
+
+### 4. Update primary CTA to be outcome-focused
+
+FIND:
+```html
+<a href="https://app.preto.ai/signup" class="btn-primary" id="hero-cta-primary">
+  Start Free
+  <span>→</span>
+</a>
+```
+
+REPLACE WITH:
+```html
+<a href="https://app.preto.ai/signup" class="btn-primary" id="hero-cta-primary">
+  See Your Savings in 5 Minutes
+  <span>→</span>
+</a>
+```
+
+REASON: KB recommends CTA: "Start Free - See Your Savings in 5 Minutes."
+Outcome-focused CTAs convert better than generic "Start Free."
+
+---
+
+### 5. Add TTS/Voice AI providers to proof bar
+
+FIND:
+```html
+<div class="proof-item"><span class="proof-icon">🔌</span> OpenAI + Anthropic + NVIDIA</div>
+```
+
+REPLACE WITH:
+```html
+<div class="proof-item"><span class="proof-icon">🔌</span> OpenAI + Anthropic + NVIDIA + ElevenLabs + Deepgram</div>
+```
+
+REASON: The pricing table supports ElevenLabs, Deepgram, and OpenAI TTS.
+No competitor in the comparison table offers TTS cost tracking. This is a
+differentiator, and the cold outreach templates already target voice AI companies.
+
+---
+
+### 6. Update social proof tech badges to include TTS providers
+
+FIND:
+```html
+<div class="tech-badge-group">
+  <div class="badge-label">Providers</div>
+  <div class="badge-values">OpenAI · Anthropic · NVIDIA</div>
+</div>
+```
+
+REPLACE WITH:
+```html
+<div class="tech-badge-group">
+  <div class="badge-label">Providers</div>
+  <div class="badge-values">OpenAI · Anthropic · NVIDIA · ElevenLabs · Deepgram</div>
+</div>
+```
+
+---
+
+### 7. Replace broken dashboard screenshot with a proper fallback
+
+The current image tag falls back to a "coming soon" placeholder. Until a real
+screenshot is ready, replace the entire product-preview section with a more
+professional placeholder that doesn't say "coming soon."
+
+FIND:
+```html
+<section class="product-preview">
+  <div class="container">
+    <!-- Replace dashboard-screenshot.png with your actual dashboard screenshot -->
+    <img src="dashboard-screenshot.png" alt="Preto.ai savings dashboard showing cost breakdown by feature and AI recommendations" onerror="this.parentElement.innerHTML='<div class=\'product-preview-placeholder\'>📸 Dashboard screenshot coming soon</div>'">
+  </div>
+</section>
+```
+
+REPLACE WITH:
+```html
+<section class="product-preview">
+  <div class="container">
+    <img src="dashboard-screenshot.png" alt="Preto.ai savings dashboard showing cost breakdown by feature and AI recommendations" onerror="this.style.display='none'">
+  </div>
+</section>
+```
+
+REASON: "Coming soon" placeholders destroy credibility. Better to hide the
+section entirely than show a placeholder. Replace with a real screenshot ASAP.
+
+---
+
+## IMPORTANT (First iteration, week 1-2)
+
+### 8. Rewrite features section header to use KB positioning
+
+FIND:
+```html
+<h2 class="section-title">Not another observability tool.<br>A savings engine.</h2>
+<p class="section-subtitle">
+  Helicone shows you what you spent. Preto tells you what to do about it — and tracks the money you got back.
+</p>
+```
+
+REPLACE WITH:
+```html
+<h2 class="section-title">Not another dashboard.<br>The tool that pays for itself.</h2>
+<p class="section-subtitle">
+  Think CloudHealth for LLMs. We don't just show you costs. We tell you exactly how to cut them, and track the money you get back.
+</p>
+```
+
+REASON: KB positioning says Preto IS "the only AI tool that pays for itself" and
+uses the CloudHealth analogy. "Savings engine" isn't in the KB. The Helicone
+name-drop in the subtitle is unnecessary and competitive rather than positioning.
+
+---
+
+### 9. Present the 5 recommendation rules explicitly in the AI Recommendations feature card
+
+FIND:
+```html
+<h3>AI-Powered Recommendations</h3>
+<p>Five AI rules analyze your traffic across OpenAI and Anthropic: model downgrade opportunities (GPT-5 → GPT-5 Mini, Sonnet → Haiku), duplicate caching, cheaper embeddings, prompt optimization, and rate limit waste. Each finding includes projected monthly savings — ranked by impact.</p>
+```
+
+REPLACE WITH:
+```html
+<h3>AI-Powered Recommendations</h3>
+<p>Five analysis rules run on every workspace automatically: (1) Model downgrade detection, (2) Duplicate prompt caching, (3) Cheaper embedding alternatives, (4) Prompt optimization, (5) Rate limit waste. Each finding includes a projected monthly savings figure, ranked by dollar impact. Works across OpenAI, Anthropic, NVIDIA, and TTS providers.</p>
+```
+
+REASON: Presenting the 5 rules as a numbered system makes the claim concrete
+and believable. The previous version buried them in prose. Also updated to
+mention TTS providers.
+
+---
+
+### 10. Update the Real-Time Cost Tracking feature card to mention per-user tracking
+
+FIND:
+```html
+<h3>Real-Time Cost Tracking</h3>
+<p>Every request logged with model, tokens, cost, and latency — broken down by feature, user, and environment. Finally know exactly where every dollar goes, not just the monthly total.</p>
+```
+
+REPLACE WITH:
+```html
+<h3>Real-Time Cost Tracking</h3>
+<p>Every request logged with model, tokens, cost, and latency. Broken down by feature, by user, by environment. See which users are profitable and which ones are eating your margin. Know exactly where every dollar goes, not just the monthly total.</p>
+```
+
+REASON: Per-user profitability is a key Sam-persona value prop that was mentioned
+but not emphasized in the original.
+
+---
+
+### 11. Add Portkey and Datadog to comparison table, soften Langfuse
+
+In the comparison table, add two new columns (Portkey and Datadog LLM) and
+update the Langfuse column to note complementary positioning.
+
+FIND the entire `<table class="comp-table">` block and replace it with:
+
+```html
+<table class="comp-table">
+  <thead>
+    <tr>
+      <th></th>
+      <th>Helicone</th>
+      <th>Langfuse</th>
+      <th>Portkey</th>
+      <th>Datadog LLM</th>
+      <th>Preto.ai</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td>Cost Attribution (by feature/user)</td>
+      <td class="check">✓</td>
+      <td class="partial">Manual tags</td>
+      <td class="check">✓</td>
+      <td class="partial">Basic</td>
+      <td class="check">✓</td>
+    </tr>
+    <tr>
+      <td>AI Savings Recommendations</td>
+      <td class="cross">✗</td>
+      <td class="cross">✗</td>
+      <td class="cross">✗</td>
+      <td class="cross">✗</td>
+      <td class="check">✓</td>
+    </tr>
+    <tr>
+      <td>Savings Dashboard</td>
+      <td class="cross">✗</td>
+      <td class="cross">✗</td>
+      <td class="cross">✗</td>
+      <td class="cross">✗</td>
+      <td class="check">✓</td>
+    </tr>
+    <tr>
+      <td>Budget Enforcement</td>
+      <td class="check">✓</td>
+      <td class="partial">Alerts only</td>
+      <td class="check">✓</td>
+      <td class="cross">✗</td>
+      <td class="check">✓</td>
+    </tr>
+    <tr>
+      <td>TTS/Voice AI Support</td>
+      <td class="cross">✗</td>
+      <td class="cross">✗</td>
+      <td class="cross">✗</td>
+      <td class="cross">✗</td>
+      <td class="check">✓</td>
+    </tr>
+    <tr>
+      <td>Keep Your Own API Keys</td>
+      <td class="check">✓</td>
+      <td class="check">✓</td>
+      <td class="check">✓</td>
+      <td class="check">✓</td>
+      <td class="check">✓</td>
+    </tr>
+    <tr>
+      <td>1-Line Integration</td>
+      <td class="check">✓</td>
+      <td class="cross">✗</td>
+      <td class="check">✓</td>
+      <td class="cross">✗</td>
+      <td class="check">✓</td>
+    </tr>
+    <tr>
+      <td>Pricing (entry paid tier)</td>
+      <td class="partial">$20/seat/mo</td>
+      <td class="partial">$59/mo</td>
+      <td class="partial">~$499/mo</td>
+      <td class="partial">$8/10K req</td>
+      <td class="check">$99/mo</td>
+    </tr>
+  </tbody>
+</table>
+```
+
+REASON: KB covers Portkey and Datadog extensively with clear positioning.
+Removed LangSmith and OpenRouter (less relevant competitors). Added TTS row
+as a differentiator. Added pricing row. Langfuse stays but is positioned
+less aggressively.
+
+---
+
+### 12. Add savings guarantee near the final CTA
+
+FIND:
+```html
+<p class="hero-trust" style="margin-bottom: 16px;">No credit card. Free up to 10K requests. Cancel anytime.</p>
+```
+
+(This is in the final CTA section, id="signup")
+
+REPLACE WITH:
+```html
+<p class="hero-trust" style="margin-bottom: 16px;">No credit card. Free up to 10K requests. If Pro doesn't find 2x its cost in savings within 30 days, cancel free.</p>
+```
+
+REASON: KB recommends this guarantee. Safe because anyone with >$500/month
+LLM spend almost certainly has optimization opportunities.
+
+---
+
+### 13. Sharpen the Helicone FAQ answer
+
+FIND:
+```html
+<summary>How is Preto different from Helicone?</summary>
+<div class="faq-answer">
+  Helicone provides LLM observability, cost tracking, and model routing — it shows you what you spent and can route traffic. Preto goes further: it analyzes your traffic patterns and tells you exactly what to change, with ranked dollar estimates per recommendation, and tracks the money you actually saved. Both enforce budgets, but only Preto identifies *why* you're overspending and tells you the specific changes that will save you 40–60%. Think of Helicone as the dashboard and Preto as the optimization engine.
+</div>
+```
+
+REPLACE WITH:
+```html
+<summary>How is Preto different from Helicone?</summary>
+<div class="faq-answer">
+  Helicone is a gateway that shows you what you spent. Preto is an intelligence layer that tells you how to spend 40% less. After you open your Helicone dashboard, the question is always "now what?" Preto answers that question with ranked, dollar-denominated recommendations: which requests to downgrade, what to cache, where you're overspending. Both enforce budgets, but only Preto prescribes the specific changes and tracks the money you actually save.
+</div>
+```
+
+REASON: KB battlecard language is punchier. Leads with the gap, not with
+a balanced comparison.
+
+---
+
+### 14. Add personal setup offer near the signup CTA
+
+FIND:
+```html
+<p class="cta-fallback">Prefer a walkthrough? Email <a href="mailto:gaurav@preto.ai">gaurav@preto.ai</a> and we'll set one up.</p>
+```
+
+REPLACE WITH:
+```html
+<p class="cta-fallback">Want me to set it up for you? Reply to <a href="mailto:gaurav@preto.ai">gaurav@preto.ai</a> with your provider and I'll configure the proxy in 2 minutes.</p>
+```
+
+REASON: KB outreach strategy relies heavily on "Reply 'set me up' and I'll
+handle the rest." This concierge offer is the biggest pre-launch advantage.
+
+---
+
+### 15. Add a founding customer pricing callout below the pricing grid
+
+FIND:
+```html
+<p class="pricing-footer">All plans: zero request modification · &lt;50ms overhead · cancel anytime</p>
+```
+
+REPLACE WITH:
+```html
+<p class="pricing-footer">All plans: zero request modification · &lt;50ms overhead · cancel anytime</p>
+<p class="pricing-footer" style="margin-top: 8px;"><strong style="color: var(--accent);">Early adopter offer:</strong> First 10 teams get 50% off any paid plan for life. <a href="mailto:gaurav@preto.ai?subject=Founding%20Customer%20Pricing" style="color: var(--accent); text-decoration: underline;">Claim your spot.</a></p>
+```
+
+REASON: KB says the $0-to-$99 gap kills Sam-persona conversion. Founding
+customer pricing bridges it. "A $15/month customer who gives you a testimonial
+is worth $10K in marketing."
+
+---
+
+### 16. Add throughput to proof bar
+
+FIND:
+```html
+<div class="proof-item"><span class="proof-icon">⚡</span> &lt;50ms added latency</div>
+```
+
+REPLACE WITH:
+```html
+<div class="proof-item"><span class="proof-icon">⚡</span> &lt;50ms latency · 5,000+ req/s</div>
+```
+
+REASON: KB tech specs list 5K+ req/s throughput. Matters for CTO persona
+evaluating production readiness.
+
+---
+
+### 17. Update the meta description and OG tags to match new messaging
+
+FIND:
+```html
+<meta name="description" content="Preto is a transparent proxy that tracks every OpenAI, Anthropic, and NVIDIA API request, finds where you're overspending, and tells you exactly what to cut. Most teams save 40–60%. Free to start.">
+```
+
+REPLACE WITH:
+```html
+<meta name="description" content="Preto.ai finds and fixes waste in your AI spending. One line of code, cost tracking by feature and user, AI-powered savings recommendations. Works with OpenAI, Anthropic, NVIDIA, ElevenLabs, and Deepgram. Free to start.">
+```
+
+ALSO FIND:
+```html
+<meta property="og:title" content="Preto.ai — See Where Every AI Dollar Goes. Cut 40-60%.">
+<meta property="og:description" content="One-line integration. Real-time cost tracking. AI-powered recommendations. Most teams save $2,000–10,000/month.">
+```
+
+REPLACE WITH:
+```html
+<meta property="og:title" content="Preto.ai — Stop Losing Money on Your AI Product">
+<meta property="og:description" content="See cost per feature, per user, per model. Get ranked savings recommendations. One line of code. Free to start.">
+```
+
+ALSO FIND:
+```html
+<meta name="twitter:title" content="Preto.ai — LLM Cost Optimization">
+<meta name="twitter:description" content="Transparent proxy for OpenAI, Anthropic & NVIDIA. Track costs by feature, get AI recommendations, enforce budgets.">
+```
+
+REPLACE WITH:
+```html
+<meta name="twitter:title" content="Preto.ai — Stop Losing Money on Your AI Product">
+<meta name="twitter:description" content="Cost tracking by feature, user, and model. AI-powered savings recommendations. Works with OpenAI, Anthropic, NVIDIA, ElevenLabs, Deepgram. Free to start.">
+```
+
+REASON: Meta tags should match the new headline/positioning. Also adds TTS
+providers to the description for SEO.
+
+---
+
+## ALSO UPDATE (in JSON-LD structured data)
+
+### 18. Update the page title tag
+
+FIND:
+```html
+<title>Preto.ai — LLM Cost Optimization &amp; OpenAI Cost Tracking</title>
+```
+
+REPLACE WITH:
+```html
+<title>Preto.ai — AI Cost Infrastructure | Save 40-60% on LLM &amp; TTS Spend</title>
+```
+
+---
+
+## VALIDATION CHECKLIST
+
+After making all changes, verify:
+
+- [ ] Hero headline reads "Stop losing money on your AI product."
+- [ ] Hero badge reads "AI Cost Infrastructure"
+- [ ] Subtitle mentions per-user cost tracking
+- [ ] Primary CTA reads "See Your Savings in 5 Minutes"
+- [ ] Proof bar includes ElevenLabs + Deepgram
+- [ ] Proof bar includes 5,000+ req/s
+- [ ] Tech badges section lists all 5 providers
+- [ ] Dashboard screenshot section hides gracefully (no "coming soon")
+- [ ] Features header mentions CloudHealth analogy
+- [ ] AI Recommendations card lists 5 numbered rules
+- [ ] Comparison table has Portkey and Datadog columns (not LangSmith/OpenRouter)
+- [ ] Comparison table has a TTS/Voice AI Support row
+- [ ] Savings guarantee appears near final CTA
+- [ ] Helicone FAQ answer leads with the gap, not balanced comparison
+- [ ] Personal setup offer says "I'll configure the proxy in 2 minutes"
+- [ ] Founding customer pricing callout below pricing grid
+- [ ] Meta description, OG tags, and Twitter tags updated
+- [ ] Page title updated
+- [ ] No em dashes anywhere in new copy (use " - " or rewrite)
+- [ ] No broken HTML after edits
