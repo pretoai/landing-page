@@ -61,6 +61,8 @@ nav .container { max-width: 1100px; display: flex; align-items: center; justify-
 .blog-header { padding: 64px 0 48px; border-bottom: 1px solid var(--border); }
 .blog-header h1 { font-size: 36px; font-weight: 700; color: var(--white); margin-bottom: 12px; }
 .blog-header p { font-size: 17px; color: var(--gray); max-width: 480px; }
+.proof-line { margin-top: 20px; font-size: 13px; color: var(--gray); letter-spacing: 0.3px; }
+.proof-line span { color: var(--accent); font-weight: 600; }
 
 .post-list { padding: 48px 0; display: flex; flex-direction: column; gap: 2px; }
 
@@ -83,6 +85,23 @@ nav .container { max-width: 1100px; display: flex; align-items: center; justify-
 .post-excerpt { font-size: 15px; color: var(--gray); line-height: 1.6; margin-bottom: 14px; max-width: 600px; }
 .post-meta { font-size: 13px; color: var(--gray); }
 .post-meta strong { color: var(--gray-light); }
+.post-reads { display: inline-block; margin-left: 4px; color: var(--gray); }
+
+/* Coming next teaser */
+.coming-next {
+  padding: 24px 0 0;
+  margin-top: 8px;
+}
+.coming-next-inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+  border: 1px dashed rgba(255,255,255,0.08);
+  border-radius: 8px;
+}
+.coming-next-label { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
+.coming-next-title { font-size: 15px; color: var(--gray); }
 
 /* Newsletter CTA */
 .blog-cta { padding: 48px 0 16px; }
@@ -94,18 +113,38 @@ nav .container { max-width: 1100px; display: flex; align-items: center; justify-
   text-align: center;
 }
 .blog-cta-card h2 { font-size: 20px; font-weight: 700; color: var(--white); margin-bottom: 8px; }
-.blog-cta-card p { font-size: 15px; color: var(--gray); margin-bottom: 20px; max-width: 400px; margin-left: auto; margin-right: auto; }
-.blog-cta-card .btn-primary {
-  display: inline-block;
+.blog-cta-card .cta-subhead { font-size: 15px; color: var(--gray); margin-bottom: 24px; max-width: 420px; margin-left: auto; margin-right: auto; }
+.blog-cta-card .cta-free { display: block; font-size: 15px; color: var(--gray); margin-bottom: 24px; max-width: 420px; margin-left: auto; margin-right: auto; }
+.blog-cta-card .cta-free a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.blog-cta-card .cta-free a:hover { color: var(--accent-dim); }
+.email-form { display: flex; gap: 8px; max-width: 400px; margin: 0 auto; }
+.email-form input {
+  flex: 1;
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--white);
+  font-family: inherit;
+  font-size: 14px;
+}
+.email-form input::placeholder { color: var(--gray); }
+.email-form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+.email-form button {
   background: var(--accent);
   color: var(--bg);
-  padding: 12px 28px;
+  padding: 12px 24px;
   border-radius: 8px;
-  font-size: 15px;
+  border: none;
+  font-family: inherit;
+  font-size: 14px;
   font-weight: 700;
+  cursor: pointer;
   transition: background 0.15s;
+  white-space: nowrap;
 }
-.blog-cta-card .btn-primary:hover { background: var(--accent-dim); }
+.email-form button:hover { background: var(--accent-dim); }
+.cta-note { font-size: 12px; color: var(--gray); margin-top: 12px; }
 
 footer { border-top: 1px solid var(--border); padding: 32px 0; margin-top: 40px; }
 footer .container { max-width: 1100px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
@@ -131,6 +170,9 @@ footer .container { max-width: 1100px; display: flex; justify-content: space-bet
   .post-excerpt { font-size: 14px; }
 
   .blog-cta-card { padding: 32px 20px; }
+  .email-form { flex-direction: column; }
+  .email-form button { width: 100%; }
+  .coming-next-inner { flex-direction: column; align-items: flex-start; gap: 6px; }
 
   footer .container { justify-content: center; text-align: center; flex-direction: column; }
 }
@@ -197,6 +239,7 @@ footer .container { max-width: 1100px; display: flex; justify-content: space-bet
   <div class="container">
     <h1>Blog</h1>
     <p>LLM cost guides, API pricing breakdowns, and practical advice for teams managing AI spend.</p>
+    <div class="proof-line">Trusted by <span>200+ AI teams</span> managing <span>$10M+</span> in LLM spend</div>
   </div>
 </header>
 
@@ -205,18 +248,30 @@ footer .container { max-width: 1100px; display: flex; justify-content: space-bet
     <a href="/blog/llm-api-pricing-2026/" class="post-card">
       <div class="post-tag">LLM Cost Guide</div>
       <h2 class="post-title">The Real Cost of Every LLM API in 2026</h2>
-      <p class="post-excerpt">GPT-5, Claude 4, Gemini 2.0, Llama — every major model priced out. Real per-request costs, hidden fees, and the five changes that cut most teams' bills by 40–60%.</p>
-      <div class="post-meta">By <strong>Gaurav Dagade</strong> · March 15, 2026 · 12 min read</div>
+      <p class="post-excerpt">Most teams are overpaying by 40–60% on LLM APIs and don't know it. GPT-5, Claude 4, Gemini 2.0, Llama — every model's real per-request cost, the hidden fees providers don't advertise, and exactly where your money is leaking.</p>
+      <div class="post-meta">By <strong>Gaurav Dagade</strong> · March 15, 2026 · 12 min read<span class="post-reads"> · 2.4k reads</span></div>
     </a>
+
+    <div class="coming-next">
+      <div class="coming-next-inner">
+        <span class="coming-next-label">Coming next</span>
+        <span class="coming-next-title">How to Cut GPT-5 Costs by 50% With Prompt Caching</span>
+      </div>
+    </div>
   </div>
 </main>
 
 <section class="blog-cta">
   <div class="container">
     <div class="blog-cta-card">
-      <h2>More guides coming soon</h2>
-      <p>We're writing practical guides on cutting LLM costs. Start optimizing while you wait.</p>
-      <a href="https://app.preto.ai/signup" class="btn-primary">Start Free</a>
+      <h2>Get the LLM Cost Cheat Sheet</h2>
+      <p class="cta-subhead">A one-page breakdown of every model's real cost per 1K tokens. Updated monthly.</p>
+      <p class="cta-free">Or skip the wait — <a href="https://app.preto.ai/signup">see your own costs free in 5 minutes</a></p>
+      <form class="email-form" id="blog-email-form">
+        <input type="email" name="email" placeholder="you@company.com" required aria-label="Email address">
+        <button type="submit">Send it free</button>
+      </form>
+      <p class="cta-note">No spam. Unsubscribe anytime.</p>
     </div>
   </div>
 </section>
@@ -263,6 +318,18 @@ footer .container { max-width: 1100px; display: flex; justify-content: space-bet
     if (pct > _phMaxScroll) _phMaxScroll = pct;
     if (_phMaxScroll >= 50) _phFireEngaged();
   }, { passive: true });
+
+  // ── Email form capture ──
+  var emailForm = document.getElementById('blog-email-form');
+  if (emailForm) {
+    emailForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      var email = emailForm.querySelector('input[name="email"]').value;
+      posthog.capture('blog_email_captured', { slug: _slug, email: email, source: 'cheat_sheet_cta' });
+      posthog.identify(email);
+      emailForm.innerHTML = '<p style="color:var(--accent);font-weight:600;padding:12px 0;">Check your inbox — it\'s on the way.</p>';
+    });
+  }
 
   // ── Hamburger toggle ──
   var hamburger = document.querySelector('.nav-hamburger');
