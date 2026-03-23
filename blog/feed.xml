@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+  <channel>
+    <title>Preto.ai Blog</title>
+    <link>https://preto.ai/blog/</link>
+    <description>LLM cost optimization guides, API pricing breakdowns, and practical advice for teams managing AI infrastructure spend.</description>
+    <language>en-us</language>
+    <lastBuildDate>Sat, 15 Mar 2026 00:00:00 GMT</lastBuildDate>
+    <atom:link href="https://preto.ai/blog/feed.xml" rel="self" type="application/rss+xml"/>
+
+    <item>
+      <title>The Real Cost of Every LLM API in 2026</title>
+      <link>https://preto.ai/blog/llm-api-pricing-2026/</link>
+      <description>Most teams are overpaying by 40-60% on LLM APIs and don't know it. GPT-5, Claude 4, Gemini 2.0, Llama — every model's real per-request cost, the hidden fees providers don't advertise, and exactly where your money is leaking.</description>
+      <pubDate>Sun, 15 Mar 2026 00:00:00 GMT</pubDate>
+      <guid isPermaLink="true">https://preto.ai/blog/llm-api-pricing-2026/</guid>
+      <author>gaurav@preto.ai (Gaurav Dagade)</author>
+    </item>
+  </channel>
+</rss>
