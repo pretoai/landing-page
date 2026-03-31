@@ -1,0 +1,353 @@
+---
+layout: layouts/blog-post.njk
+title: "The Real Cost of Every LLM API in 2026"
+description: "A complete pricing breakdown of every major LLM API in 2026 — GPT-5, Claude, Gemini, Llama, and more. Real per-request costs, hidden fees, and how teams cut their AI bill by 40–60%."
+ogTitle: "The Real Cost of Every LLM API in 2026"
+ogDescription: "GPT-5 vs Claude vs Gemini vs Llama: a complete cost breakdown, real-world pricing scenarios, and 5 proven ways to cut your AI bill by 40–60%."
+ogImage: /blog/llm-api-pricing-2026/og-llm-pricing-2026.png
+date: 2026-03-15
+dateModified: 2026-03-15
+articleTag: LLM Cost Guide
+readTime: 12 min read
+posthogSlug: llm-api-pricing-2026
+permalink: /blog/llm-api-pricing-2026/
+faqItems:
+  - q: "Which LLM API is cheapest in 2026?"
+    a: "For raw price, Gemini 2.0 Flash ($0.10/1M input tokens) and GPT-4o mini ($0.15/1M) are among the cheapest hosted options in 2026. Self-hosted Llama 3 can be even cheaper at scale, but requires infrastructure overhead. The cheapest API depends on your use case: short classification tasks suit mini models well, while complex reasoning may require a more capable — and expensive — model."
+  - q: "How much does GPT-5 cost per request?"
+    a: "GPT-5 costs $1.25 per 1M input tokens and $5.00 per 1M output tokens. For a typical request with 500 input tokens and 200 output tokens, that works out to roughly $0.00163 per call. At 10,000 requests/day, that's about $490/month — compared to $98/month for the same volume on GPT-5 Mini."
+  - q: "Why is my OpenAI bill higher than expected?"
+    a: "The three most common reasons: (1) Output tokens cost 3–5x more than input tokens, and long outputs add up fast. (2) System prompts repeat on every request — a 1,000-token system prompt on 50,000 daily requests costs $937/month at GPT-5 pricing before you've done any actual work. (3) Using a high-capability model for simple tasks — GPT-5 for text classification costs 5x more than GPT-5 Mini with equivalent accuracy."
+  - q: "Is Claude cheaper than GPT-5?"
+    a: "It depends on the model tier. Claude Haiku ($0.80/1M input, $4.00/1M output) is cheaper than GPT-5 ($1.25/$5.00) but more expensive than GPT-5 Mini ($0.25/$1.00). Claude Sonnet ($3.00/$15.00) and Claude Opus ($15.00/$75.00) are significantly more expensive. For most production workloads, the right choice depends on the task complexity, not just the headline price."
+  - q: "How can I reduce my LLM API costs?"
+    a: "The highest-impact tactics are: (1) Match model to task — use mini/haiku models for classification, summarization, and simple extraction. (2) Cache repeated prompts — identical or near-identical requests can be cached with ~95% cost reduction. (3) Trim system prompts — every 100 tokens removed from a 50K/day prompt saves ~$188/month at GPT-5 pricing. (4) Set hard budget limits to prevent runaway costs. (5) Track cost by feature, not just total — you can't fix what you can't see."
+breadcrumbText: "LLM API Pricing 2026"
+pageCSS: |
+  .model-name { color: var(--white); font-weight: 500; }
+  .price-low { color: var(--accent); font-weight: 600; font-family: var(--mono); font-size: 13px; }
+  .price-mid { color: var(--gray-light); font-family: var(--mono); font-size: 13px; }
+  .price-high { color: #F87171; font-family: var(--mono); font-size: 13px; }
+  .provider-badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.05);
+    color: var(--gray);
+  }
+
+  /* ─── COST SCENARIOS ─── */
+  .scenario-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 28px 0;
+  }
+
+  .scenario-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+
+  .scenario-card h4 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--white);
+    margin-bottom: 12px;
+  }
+
+  .scenario-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+
+  .scenario-row:last-child { border-bottom: none; font-weight: 600; }
+  .scenario-row span:first-child { color: var(--gray); }
+  .scenario-row span:last-child { font-family: var(--mono); font-size: 12px; }
+  .savings-highlight { color: var(--accent); }
+
+  @media (max-width: 640px) {
+    .scenario-grid { grid-template-columns: 1fr; }
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<!-- ─── ARTICLE BODY ─── -->
+<article class="article-body">
+  <div class="container">
+
+    <p>Your OpenAI bill is not lying to you. It shows you exactly what you spent. What it doesn't show you is <em>why</em> — which requests were wasteful, which of your features is sending GPT-5 calls it doesn't need, and how much you'd save by making three specific changes this week.</p>
+
+    <p>This guide breaks down the real per-request cost of every major LLM API in 2026, the math behind why teams routinely overspend by 40–60%, and the five changes that bring costs back in line.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">Quick note on pricing</div>
+      <p>LLM API prices change frequently. All figures in this article reflect published rates as of March 2026. Check each provider's pricing page before making decisions. Prices are shown per 1 million tokens unless noted.</p>
+    </div>
+
+    <h2>The Complete LLM API Pricing Table (2026)</h2>
+
+    <p>Every major hosted model, ranked by input cost. The ratio between cheapest and most expensive is 150x — which means model choice is the single biggest lever in your AI budget.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Provider</th>
+            <th>Input / 1M tokens</th>
+            <th>Output / 1M tokens</th>
+            <th>Context</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="model-name">Gemini 2.0 Flash</td>
+            <td><span class="provider-badge">Google</span></td>
+            <td class="price-low">$0.10</td>
+            <td class="price-low">$0.40</td>
+            <td>1M</td>
+          </tr>
+          <tr>
+            <td class="model-name">GPT-4o mini</td>
+            <td><span class="provider-badge">OpenAI</span></td>
+            <td class="price-low">$0.15</td>
+            <td class="price-low">$0.60</td>
+            <td>128K</td>
+          </tr>
+          <tr>
+            <td class="model-name">GPT-5 Mini</td>
+            <td><span class="provider-badge">OpenAI</span></td>
+            <td class="price-low">$0.25</td>
+            <td class="price-low">$1.00</td>
+            <td>128K</td>
+          </tr>
+          <tr>
+            <td class="model-name">Claude Haiku 4</td>
+            <td><span class="provider-badge">Anthropic</span></td>
+            <td class="price-low">$0.80</td>
+            <td class="price-mid">$4.00</td>
+            <td>200K</td>
+          </tr>
+          <tr>
+            <td class="model-name">Llama 3.3 70B (Groq)</td>
+            <td><span class="provider-badge">Groq</span></td>
+            <td class="price-low">$0.59</td>
+            <td class="price-low">$0.79</td>
+            <td>128K</td>
+          </tr>
+          <tr>
+            <td class="model-name">Gemini 2.0 Pro</td>
+            <td><span class="provider-badge">Google</span></td>
+            <td class="price-mid">$1.25</td>
+            <td class="price-mid">$5.00</td>
+            <td>1M</td>
+          </tr>
+          <tr>
+            <td class="model-name">GPT-5</td>
+            <td><span class="provider-badge">OpenAI</span></td>
+            <td class="price-mid">$1.25</td>
+            <td class="price-mid">$5.00</td>
+            <td>128K</td>
+          </tr>
+          <tr>
+            <td class="model-name">Mistral Large</td>
+            <td><span class="provider-badge">Mistral</span></td>
+            <td class="price-mid">$2.00</td>
+            <td class="price-mid">$6.00</td>
+            <td>128K</td>
+          </tr>
+          <tr>
+            <td class="model-name">GPT-4o</td>
+            <td><span class="provider-badge">OpenAI</span></td>
+            <td class="price-mid">$2.50</td>
+            <td class="price-high">$10.00</td>
+            <td>128K</td>
+          </tr>
+          <tr>
+            <td class="model-name">Claude Sonnet 4</td>
+            <td><span class="provider-badge">Anthropic</span></td>
+            <td class="price-mid">$3.00</td>
+            <td class="price-high">$15.00</td>
+            <td>200K</td>
+          </tr>
+          <tr>
+            <td class="model-name">Claude Opus 4</td>
+            <td><span class="provider-badge">Anthropic</span></td>
+            <td class="price-high">$15.00</td>
+            <td class="price-high">$75.00</td>
+            <td>200K</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>The gap between Claude Opus ($15/1M input) and Gemini Flash ($0.10/1M) is 150x. That's not a rounding error — it's the difference between a $10K/month AI bill and a $67/month one, <em>for the same number of requests</em>.</p>
+
+    <h2>What the Pricing Table Doesn't Tell You</h2>
+
+    <p>The table above shows list prices. Here's what makes real-world costs higher — and harder to predict.</p>
+
+    <h3>Output tokens cost 3–5x more than input tokens</h3>
+
+    <p>This is the one that surprises teams most. GPT-5 charges $1.25/1M for input but $5.00/1M for output. If your app generates long responses — summaries, code, reports — output cost dominates your bill. A response that averages 800 output tokens costs 4x more to generate than a 200-token answer, even if the prompt is identical.</p>
+
+    <p><strong>The fix:</strong> Audit your average output length by feature. Adding a <code>max_tokens</code> constraint to chatty features is the fastest cost reduction with the lowest risk.</p>
+
+    <h3>Your system prompt runs on every single request</h3>
+
+    <p>A 1,000-token system prompt at 50,000 daily requests costs:</p>
+    <ul>
+      <li>GPT-5: <strong>$1,875/month</strong> — just for the system prompt</li>
+      <li>GPT-5 Mini: <strong>$375/month</strong></li>
+      <li>Gemini 2.0 Flash: <strong>$150/month</strong></li>
+    </ul>
+
+    <p>Teams add instructions to system prompts without removing old ones. After six months, a 400-token system prompt has grown to 2,000 tokens. That's an $8,750/month increase at GPT-5 pricing — from copy-pasting instructions nobody audited.</p>
+
+    <h3>Caching cuts costs 60–95%, but isn't automatic</h3>
+
+    <p>OpenAI's prompt caching discounts repeated prefixes by 50–75%. Anthropic's prompt caching offers up to 90% reduction on cached content. But you have to structure your prompts to take advantage of it — by keeping static content at the start of prompts where the cache can hit it.</p>
+
+    <p>Most teams send requests where the static system prompt is mixed with dynamic user content, defeating caching. Restructuring to <code>[static_system_prompt] + [dynamic_user_message]</code> is a one-hour engineering change that can cut 40–60% of your bill immediately.</p>
+
+    <h2>Real-World Cost Scenarios</h2>
+
+    <p>Abstract per-token prices are hard to reason about. Here's what different workloads actually cost across model tiers, at 10,000 requests/day (assuming 500 input + 300 output tokens per request).</p>
+
+    <div class="scenario-grid">
+      <div class="scenario-card">
+        <h4>Customer support chatbot</h4>
+        <div class="scenario-row"><span>Claude Opus 4</span><span class="price-high">$9,450/mo</span></div>
+        <div class="scenario-row"><span>Claude Sonnet 4</span><span class="price-high">$1,800/mo</span></div>
+        <div class="scenario-row"><span>GPT-5</span><span class="price-mid">$645/mo</span></div>
+        <div class="scenario-row"><span>Claude Haiku 4</span><span class="price-mid">$480/mo</span></div>
+        <div class="scenario-row"><span>GPT-5 Mini</span><span class="savings-highlight">$105/mo</span></div>
+      </div>
+      <div class="scenario-card">
+        <h4>Document classification</h4>
+        <div class="scenario-row"><span>GPT-4o</span><span class="price-high">$1,500/mo</span></div>
+        <div class="scenario-row"><span>GPT-5</span><span class="price-mid">$645/mo</span></div>
+        <div class="scenario-row"><span>GPT-4o mini</span><span class="price-low">$90/mo</span></div>
+        <div class="scenario-row"><span>GPT-5 Mini</span><span class="price-low">$105/mo</span></div>
+        <div class="scenario-row"><span>Gemini 2.0 Flash</span><span class="savings-highlight">$60/mo</span></div>
+      </div>
+      <div class="scenario-card">
+        <h4>Code review assistant</h4>
+        <div class="scenario-row"><span>Claude Opus 4</span><span class="price-high">$9,450/mo</span></div>
+        <div class="scenario-row"><span>Claude Sonnet 4</span><span class="price-high">$1,800/mo</span></div>
+        <div class="scenario-row"><span>GPT-5</span><span class="price-mid">$645/mo</span></div>
+        <div class="scenario-row"><span>GPT-5 Mini</span><span class="savings-highlight">$105/mo</span></div>
+      </div>
+      <div class="scenario-card">
+        <h4>Embedding generation</h4>
+        <div class="scenario-row"><span>text-embedding-3-large</span><span class="price-mid">$130/mo</span></div>
+        <div class="scenario-row"><span>text-embedding-3-small</span><span class="savings-highlight">$26/mo</span></div>
+        <div class="scenario-row"><span>Open-source (hosted)</span><span class="savings-highlight">$15/mo</span></div>
+      </div>
+    </div>
+
+    <p>The document classification example is the most instructive: GPT-4o at $1,500/month vs. Gemini 2.0 Flash at $60/month — a 25x cost difference for the same task volume. If accuracy is equivalent (and for simple classification, it usually is), that's $17,280/year left on the table.</p>
+
+    <h2>Why Teams Overspend (The Real Reasons)</h2>
+
+    <p>It's not that engineers don't care about cost. It's that the feedback loop is broken. Here's the pattern we see repeatedly:</p>
+
+    <ol>
+      <li><strong>Feature built on GPT-4o</strong> during prototyping — the smart choice when you don't know what accuracy you need yet.</li>
+      <li><strong>Feature ships</strong>. Nobody revisits the model choice. The engineering team is onto the next sprint.</li>
+      <li><strong>Usage grows</strong>. The cost grows proportionally, but nobody has a breakdown by feature to see that Feature X is responsible for 60% of the bill.</li>
+      <li><strong>Bill becomes a line item</strong> on someone's P&L. The Slack message goes out: "Be mindful of LLM usage." Nobody knows what to cut.</li>
+    </ol>
+
+    <p>The problem isn't the decision to use GPT-4o. It's the lack of a feedback loop that would tell you when GPT-5 Mini handles the task at equivalent quality — and at 5% of the cost.</p>
+
+    <h2>5 Ways to Cut Your LLM Bill Right Now</h2>
+
+    <h3>1. Match model to task complexity</h3>
+    <p>Most production apps have a mix of tasks: some require deep reasoning (use the frontier model), most do not (use the mini tier). The rule of thumb: if a task can be described in a sentence and the correct output is unambiguous, a mini model handles it. Run both models on 100 real examples from your production logs and compare outputs before you change anything.</p>
+
+    <h3>2. Cache repeated prompts</h3>
+    <p>If you send the same prompt — or prompts with the same prefix — multiple times, you're paying full price each time. Structure prompts so static content comes first, enabling provider-side caching. For identical requests (same user asking the same thing), add a semantic similarity check before the API call. Even a 30% cache hit rate cuts your bill by nearly a third.</p>
+
+    <h3>3. Audit and trim system prompts</h3>
+    <p>Open your most-used prompt. Count the tokens. Now calculate: tokens × daily requests × 30 × price per token. That number will motivate a prompt audit faster than anything else. Remove redundant instructions, consolidate formatting rules, and cut examples you added "just in case."</p>
+
+    <h3>4. Set hard budget limits, not Slack alerts</h3>
+    <p>Slack messages change behavior for one sprint. Hard limits prevent surprise bills entirely. Set workspace-level and feature-level budget caps at your proxy layer — so when a new feature starts burning 10x more than expected, it gets flagged before it hits your invoice.</p>
+
+    <h3>5. Track cost by feature, not just total</h3>
+    <p>Your OpenAI dashboard shows total spend. That's like knowing your team's total salary budget without knowing which team members are allocated to which projects. Tag every LLM request with the feature that triggered it. Once you can see that Feature A costs $3,200/month and Feature B costs $180/month, the optimization decisions become obvious.</p>
+
+    <div class="callout warn-border">
+      <div class="callout-label warn">The uncomfortable truth</div>
+      <p>Most teams can cut 40–60% of their LLM bill without touching their product quality. The savings are sitting in model choices nobody revisited, system prompts nobody audited, and duplicate requests nobody cached. The bottleneck isn't knowing what to do — it's knowing <em>where to look</em>.</p>
+    </div>
+
+    <h2>How to Find the Savings in Your Own Traffic</h2>
+
+    <p>The tactics above are straightforward. The hard part is applying them to your specific codebase, where you have 40+ touchpoints calling the API across a dozen features, and no per-feature cost breakdown.</p>
+
+    <p>This is the problem Preto.ai solves. It sits between your app and your LLM provider as a transparent proxy — one URL change, no SDK, no refactor. Every request gets logged with cost, model, latency, and which feature triggered it. Within 24 hours, you see ranked recommendations: "Switch Feature X from GPT-5 to GPT-5 Mini — $1,240/month projected savings. 97% accuracy match on your last 2,300 requests."</p>
+
+    <p>Then it tracks whether you actually captured the saving.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Which LLM API is cheapest in 2026?</summary>
+        <div class="faq-answer">
+          For raw price, Gemini 2.0 Flash ($0.10/1M input) and GPT-4o mini ($0.15/1M) are among the cheapest hosted options. Self-hosted Llama 3 can be cheaper at scale but adds infrastructure overhead. The cheapest API depends on your task: mini models handle classification and extraction well, while complex reasoning may need a frontier model. Always benchmark accuracy before cutting cost.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How much does GPT-5 cost per request?</summary>
+        <div class="faq-answer">
+          GPT-5 costs $1.25/1M input tokens and $5.00/1M output tokens. A typical request with 500 input tokens and 300 output tokens costs roughly $0.00213. At 10,000 requests/day, that's about $639/month — compared to $128/month for the same volume on GPT-5 Mini.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Why is my OpenAI bill higher than expected?</summary>
+        <div class="faq-answer">
+          The three most common reasons: (1) Output tokens cost 3–5x more than input, and long responses add up fast. (2) System prompts repeat on every request — a 1,000-token system prompt at 50K daily requests costs $1,875/month at GPT-5 pricing before any actual user content. (3) Using a frontier model for tasks a mini model handles equally well.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Is Claude cheaper than GPT-5?</summary>
+        <div class="faq-answer">
+          It depends on the tier. Claude Haiku 4 ($0.80/1M input) is more expensive than GPT-5 Mini ($0.25/1M) but cheaper than GPT-5 ($1.25/1M). Claude Sonnet 4 ($3.00/1M) and Opus 4 ($15.00/1M) are significantly more expensive than any GPT-5 tier. The right model depends on task requirements, not just headline price.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How can I reduce my LLM API costs without hurting quality?</summary>
+        <div class="faq-answer">
+          The highest-impact changes: (1) Audit which features use which models — most apps use frontier models everywhere when only a few features need it. (2) Restructure prompts to enable provider caching on static content. (3) Trim system prompts — every 100 tokens removed from a 50K/day prompt saves ~$188/month at GPT-5 pricing. (4) Set hard budget limits at the proxy layer, not just Slack alerts. (5) Track cost by feature so you know where to look.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Find out where your AI budget is actually going.</h3>
+      <p>Preto.ai tracks every LLM request by feature, ranks your top cost-cutting opportunities, and tells you exactly how much each change saves. One URL change to set up.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">Start Free — 10K Requests Included →</a>
+      <p class="cta-trust">No credit card. No SDK. Works with OpenAI, Anthropic, and NVIDIA.</p>
+    </div>
+
+    <!-- ─── AUTHOR BIO ─── -->
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

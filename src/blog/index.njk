@@ -1,0 +1,197 @@
+---
+layout: layouts/base.njk
+title: "Blog"
+description: "LLM cost optimization guides, API pricing breakdowns, and practical advice for teams managing AI infrastructure spend."
+ogType: website
+ogImage: /blog/llm-api-pricing-2026/og-llm-pricing-2026.png
+posthogEvent: viewed_blog_index
+permalink: /blog/
+rssFeed: true
+pageCSS: |
+  /* Blog index uses sticky nav */
+  nav { position: sticky; background: rgba(6,11,24,0.95); backdrop-filter: blur(12px); }
+  body { color: var(--gray-light); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .container { max-width: 860px; margin: 0 auto; padding: 0 24px; }
+  .skip-link { position: absolute; top: -100%; left: 16px; background: var(--accent); color: var(--bg); padding: 8px 16px; border-radius: 6px; font-size: 14px; font-weight: 600; z-index: 200; }
+  .skip-link:focus { top: 12px; }
+  .nav-hamburger[aria-expanded="true"] span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .nav-hamburger[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
+  .nav-hamburger[aria-expanded="true"] span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  .blog-header { padding: 64px 0 48px; border-bottom: 1px solid var(--border); }
+  .blog-header h1 { font-size: 36px; font-weight: 700; color: var(--white); margin-bottom: 12px; }
+  .blog-header p { font-size: 17px; color: var(--gray); max-width: 480px; }
+  .proof-line { margin-top: 20px; font-size: 13px; color: var(--gray); letter-spacing: 0.3px; }
+  .proof-line span { color: var(--accent); font-weight: 600; }
+  .post-list { padding: 48px 0; display: flex; flex-direction: column; gap: 2px; }
+  .post-card { display: block; padding: 28px 0; border-bottom: 1px solid var(--border); text-decoration: none; transition: background 0.15s; margin: 0 -16px; padding-left: 16px; padding-right: 16px; border-radius: 8px; }
+  .post-card:hover { background: rgba(255,255,255,0.03); }
+  .post-card:hover .post-title { color: var(--accent); }
+  .post-tag { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+  .post-title { font-size: 22px; font-weight: 700; color: var(--white); margin-bottom: 10px; line-height: 1.3; transition: color 0.2s; }
+  .post-excerpt { font-size: 15px; color: var(--gray); line-height: 1.6; margin-bottom: 14px; max-width: 600px; }
+  .post-meta { font-size: 13px; color: var(--gray); }
+  .post-meta strong { color: var(--gray-light); }
+  .coming-next { padding: 24px 0 0; margin-top: 8px; }
+  .coming-next-inner { display: flex; align-items: center; gap: 12px; padding: 16px; border: 1px dashed rgba(255,255,255,0.08); border-radius: 8px; }
+  .coming-next-label { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); white-space: nowrap; }
+  .coming-next-title { font-size: 15px; color: var(--gray); }
+  .blog-cta { padding: 48px 0 16px; }
+  .blog-cta-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 40px 32px; text-align: center; }
+  .blog-cta-card h2 { font-size: 20px; font-weight: 700; color: var(--white); margin-bottom: 8px; }
+  .blog-cta-card .cta-subhead { font-size: 15px; color: var(--gray); margin-bottom: 24px; max-width: 420px; margin-left: auto; margin-right: auto; }
+  .blog-cta-card .cta-free { display: block; font-size: 15px; color: var(--gray); margin-bottom: 24px; max-width: 420px; margin-left: auto; margin-right: auto; }
+  .blog-cta-card .cta-free a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .blog-cta-card .cta-free a:hover { color: var(--accent-dim); }
+  .email-form { display: flex; gap: 8px; max-width: 400px; margin: 0 auto; }
+  .email-form input { flex: 1; padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--white); font-family: inherit; font-size: 14px; }
+  .email-form input::placeholder { color: var(--gray); }
+  .email-form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .email-form button { background: var(--accent); color: var(--bg); padding: 12px 24px; border-radius: 8px; border: none; font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; transition: background 0.15s; white-space: nowrap; }
+  .email-form button:hover { background: var(--accent-dim); }
+  .cta-note { font-size: 12px; color: var(--gray); margin-top: 12px; }
+  footer { border-top: 1px solid var(--border); padding: 32px 0; margin-top: 40px; }
+  footer .container { max-width: 1100px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  .copy { font-size: 13px; color: var(--gray); }
+  .links { display: flex; gap: 20px; }
+  .links a { font-size: 13px; color: var(--gray); padding: 4px 0; }
+  .links a:hover { color: var(--white); }
+  @media (max-width: 768px) {
+    .nav-links .cta-nav-mobile { display: block; background: var(--accent); color: var(--bg); padding: 12px 8px; border-radius: 8px; font-weight: 700; text-align: center; margin-top: 8px; }
+    .blog-header { padding: 40px 0 32px; }
+    .blog-header h1 { font-size: 28px; }
+    .blog-header p { font-size: 15px; }
+    .post-title { font-size: 19px; }
+    .post-excerpt { font-size: 14px; }
+    .blog-cta-card { padding: 32px 20px; }
+    .email-form { flex-direction: column; }
+    .email-form button { width: 100%; }
+    .coming-next-inner { flex-direction: column; align-items: flex-start; gap: 6px; }
+  }
+  @media (max-width: 480px) {
+    .container { padding: 0 16px; }
+    .blog-header h1 { font-size: 24px; }
+    .post-card { margin: 0 -8px; padding-left: 8px; padding-right: 8px; }
+  }
+---
+
+<a href="#main" class="skip-link">Skip to content</a>
+
+<nav>
+  <div class="container">
+    <a href="/" class="logo">
+      <img src="/icon.png" alt="Preto.ai" class="logo-icon">
+      <span>Preto<span class="accent">.ai</span></span>
+    </a>
+    <div class="nav-links" id="nav-menu">
+      <a href="/#features">Features</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/#how">How It Works</a>
+      <a href="/blog/" class="active" aria-current="page">Blog</a>
+      <a href="{{ site.signupUrl }}" class="cta-nav-mobile">Start Free</a>
+    </div>
+    <a href="{{ site.signupUrl }}" class="cta-nav">Start Free</a>
+    <button class="nav-hamburger" aria-label="Toggle menu" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</nav>
+
+<header class="blog-header">
+  <div class="container">
+    <h1>Blog</h1>
+    <p>LLM cost guides, API pricing breakdowns, and practical advice for teams managing AI spend.</p>
+    <div class="proof-line">Trusted by <span>200+ AI teams</span> managing <span>$10M+</span> in LLM spend</div>
+  </div>
+</header>
+
+<main class="post-list" id="main">
+  <div class="container">
+    {% for post in collections.blogPosts %}
+    <a href="{{ post.url }}" class="post-card">
+      <div class="post-tag">{{ post.data.articleTag }}</div>
+      <h2 class="post-title">{{ post.data.title }}</h2>
+      <p class="post-excerpt">{{ post.data.description }}</p>
+      <div class="post-meta">By <strong>{{ site.author.name }}</strong> &middot; {{ post.date | readableDate }} &middot; {{ post.data.readTime }}</div>
+    </a>
+    {% endfor %}
+
+    <div class="coming-next">
+      <div class="coming-next-inner">
+        <span class="coming-next-label">Coming next</span>
+        <span class="coming-next-title">Logging Every LLM Request Without Killing Latency</span>
+      </div>
+    </div>
+  </div>
+</main>
+
+<section class="blog-cta">
+  <div class="container">
+    <div class="blog-cta-card">
+      <h2>Get the LLM Cost Cheat Sheet</h2>
+      <p class="cta-subhead">A one-page breakdown of every model's real cost per 1K tokens. Updated monthly.</p>
+      <p class="cta-free">Or skip the wait — <a href="{{ site.signupUrl }}">see your own costs free in 5 minutes</a></p>
+      <form class="email-form" id="blog-email-form">
+        <input type="email" name="email" placeholder="you@company.com" required aria-label="Email address">
+        <button type="submit">Send it free</button>
+      </form>
+      <p class="cta-note">No spam. Unsubscribe anytime.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <div class="copy">&copy; {{ site.copyrightYear }} Preto.ai</div>
+    <div class="links">
+      <a href="/">Home</a>
+      <a href="mailto:{{ site.author.email }}">Contact</a>
+      <a href="/privacy">Privacy</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function() {
+  if (typeof posthog === 'undefined') return;
+  var _slug = 'blog-index';
+  document.querySelectorAll('a[href*="preto"], .btn, .cta, .btn-primary').forEach(function(el) {
+    el.addEventListener('click', function() {
+      posthog.capture('blog_cta_clicked', { slug: _slug, label: el.innerText.trim(), href: el.href });
+    });
+  });
+  var _phStart = Date.now();
+  var _phMaxScroll = 0;
+  var _phEngaged = false;
+  function _phFireEngaged() {
+    if (_phEngaged) return;
+    _phEngaged = true;
+    posthog.capture('engaged_session', { time_on_page: Math.round((Date.now() - _phStart) / 1000), scroll_depth: _phMaxScroll });
+  }
+  setTimeout(_phFireEngaged, 30000);
+  window.addEventListener('scroll', function() {
+    var pct = Math.round((window.scrollY + window.innerHeight) / document.body.scrollHeight * 100);
+    if (pct > _phMaxScroll) _phMaxScroll = pct;
+    if (_phMaxScroll >= 50) _phFireEngaged();
+  }, { passive: true });
+  var emailForm = document.getElementById('blog-email-form');
+  if (emailForm) {
+    emailForm.addEventListener('submit', function(e) {
+      e.preventDefault();
+      var email = emailForm.querySelector('input[name="email"]').value;
+      posthog.capture('blog_email_captured', { slug: _slug, email: email, source: 'cheat_sheet_cta' });
+      posthog.identify(email);
+      emailForm.innerHTML = '<p style="color:var(--accent);font-weight:600;padding:12px 0;">Check your inbox — it\'s on the way.</p>';
+    });
+  }
+  var hamburger = document.querySelector('.nav-hamburger');
+  var menu = document.getElementById('nav-menu');
+  if (hamburger && menu) {
+    hamburger.addEventListener('click', function() {
+      var expanded = hamburger.getAttribute('aria-expanded') === 'true';
+      hamburger.setAttribute('aria-expanded', String(!expanded));
+      menu.classList.toggle('open');
+    });
+  }
+})();
+</script>

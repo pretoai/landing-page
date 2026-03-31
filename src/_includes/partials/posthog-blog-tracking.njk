@@ -1,0 +1,37 @@
+<script>
+(function() {
+  if (typeof posthog === 'undefined') return;
+  var _slug = '{{ posthogSlug }}';
+
+  var _ph50 = false, _ph90 = false;
+  window.addEventListener('scroll', function() {
+    var pct = Math.round((window.scrollY + window.innerHeight) / document.body.scrollHeight * 100);
+    if (!_ph50 && pct >= 50) { _ph50 = true; posthog.capture('blog_scroll_50', { slug: _slug }); }
+    if (!_ph90 && pct >= 90) { _ph90 = true; posthog.capture('blog_scroll_90', { slug: _slug }); }
+  }, { passive: true });
+
+  document.querySelectorAll('a[href*="preto"], .btn, .cta').forEach(function(el) {
+    el.addEventListener('click', function() {
+      posthog.capture('blog_cta_clicked', { slug: _slug, label: el.innerText.trim(), href: el.href });
+    });
+  });
+
+  var _phStart = Date.now();
+  var _phMaxScroll = 0;
+  var _phEngaged = false;
+  function _phFireEngaged() {
+    if (_phEngaged) return;
+    _phEngaged = true;
+    posthog.capture('engaged_session', {
+      time_on_page: Math.round((Date.now() - _phStart) / 1000),
+      scroll_depth: _phMaxScroll
+    });
+  }
+  setTimeout(_phFireEngaged, 30000);
+  window.addEventListener('scroll', function() {
+    var pct = Math.round((window.scrollY + window.innerHeight) / document.body.scrollHeight * 100);
+    if (pct > _phMaxScroll) _phMaxScroll = pct;
+    if (_phMaxScroll >= 50) _phFireEngaged();
+  }, { passive: true });
+})();
+</script>
