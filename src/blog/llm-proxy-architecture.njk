@@ -1,0 +1,433 @@
+---
+layout: layouts/blog-post.njk
+title: "The Architecture Behind LLM Proxies: What Happens to Your API Request in 47ms"
+description: "How LLM proxies route, cache, and optimize every API request in under 50ms. A full technical breakdown of the 7 layers your request passes through before reaching OpenAI."
+ogTitle: "The Architecture Behind LLM Proxies: What Happens to Your API Request in 47ms"
+ogDescription: "A full technical breakdown of the 7 layers your LLM API request passes through — auth, rate limiting, caching, routing, fallback, logging, and response. Every millisecond accounted for."
+ogImage: /blog/llm-proxy-architecture/og-llm-proxy-architecture.png
+date: 2026-03-24
+dateModified: 2026-03-24
+articleTag: Technical Deep Dive
+readTime: 11 min read
+posthogSlug: llm-proxy-architecture
+permalink: /blog/llm-proxy-architecture/
+faqItems:
+  - q: "What is an LLM proxy?"
+    a: "An LLM proxy is a middleware service that sits between your application and LLM provider APIs (OpenAI, Anthropic, etc.). It intercepts every API request, adding authentication, rate limiting, caching, cost tracking, and automatic failover — typically in under 50ms of overhead. Think of it as an API gateway specifically designed for AI traffic."
+  - q: "How much latency does an LLM proxy add?"
+    a: "It depends on the implementation. Rust-based proxies add 1-5ms P95. Go-based proxies add roughly 11 microseconds at 5,000 RPS. Python-based proxies add 3-50ms depending on load. For context, the LLM itself takes 500ms-5s to respond, so even a 50ms proxy overhead is under 3% of total latency."
+  - q: "Should I build or buy an LLM proxy?"
+    a: "Building a production-grade LLM proxy costs $450K-$700K in engineering time during the first year. Buy if LLM routing is not your core differentiator and you want to ship AI features this month. Build if you have unique compliance requirements or your LLM infrastructure is your product."
+  - q: "What's the difference between an LLM proxy and an AI gateway?"
+    a: "An LLM proxy is a lightweight middleware focused on request forwarding and basic routing. An AI gateway is a production-grade infrastructure layer that adds security policies, analytics dashboards, multi-model orchestration, guardrails, and compliance controls on top. In practice, the terms are used interchangeably — the distinction is about maturity and feature scope."
+  - q: "Does an LLM proxy create a single point of failure?"
+    a: "A synchronous proxy sits in the request path, so it can become one. The mitigation: deploy it as a horizontally scaled service behind a load balancer, with health checks and automatic instance replacement. Keep a direct-to-provider fallback for critical paths. Alternatively, use an async/sidecar pattern where the proxy observes traffic after the fact — zero latency impact, zero failure risk, but no caching or routing."
+breadcrumbText: "LLM Proxy Architecture"
+pageCSS: |
+  .layer-name { color: var(--white); font-weight: 500; }
+  .time-fast { color: var(--accent); font-weight: 600; font-family: var(--mono); font-size: 13px; }
+  .time-mid { color: var(--gray-light); font-family: var(--mono); font-size: 13px; }
+
+  /* ─── LAYER CARDS ─── */
+  .layer-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 16px;
+    margin: 28px 0;
+  }
+
+  .layer-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    position: relative;
+  }
+
+  .layer-card .layer-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: rgba(0,212,170,0.15);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 700;
+    font-family: var(--mono);
+    margin-bottom: 12px;
+  }
+
+  .layer-card h4 {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--white);
+    margin-bottom: 4px;
+  }
+
+  .layer-card .layer-time {
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--accent);
+    margin-bottom: 12px;
+  }
+
+  .layer-card p {
+    font-size: 15px;
+    color: var(--gray-light);
+    margin-bottom: 0;
+    line-height: 1.65;
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<!-- ─── ARTICLE BODY ─── -->
+<article class="article-body">
+  <div class="container">
+
+    <p>Your LLM API request passes through 7 layers before it reaches OpenAI. Authentication. Rate limiting. Cache lookup. Model routing. The upstream call itself. Fallback logic. Logging and cost attribution. Most teams have no idea what happens in between — or that the entire round trip adds less than 50 milliseconds.</p>
+
+    <p>This post breaks down every layer of an LLM proxy, what each one costs in latency, and why those 47 milliseconds determine whether your AI infrastructure scales — or quietly bankrupts you.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> An LLM proxy intercepts your API request and passes it through 7 processing layers in under 50ms — adding auth, caching, routing, failover, and cost tracking that the provider API doesn't give you.<br>
+      <strong>2.</strong> Proxy overhead (3-50ms) is under 3% of total request time. The cost of <em>not</em> having a proxy — untracked spend, zero failover, no per-feature attribution — is far higher.<br>
+      <strong>3.</strong> Preto.ai captures cost data at the proxy layer and attributes it by team, feature, and model — so you see where every dollar goes.</p>
+    </div>
+
+    <h2>What Is an LLM Proxy (and Why Should a CTO Care)?</h2>
+
+    <p>An LLM proxy sits between your application code and the LLM provider. Your app sends requests to the proxy URL instead of directly to <code>api.openai.com</code>. The proxy handles everything else: authentication, routing, caching, logging, failover.</p>
+
+    <p>Think of it as an API gateway — but AI-aware. Traditional gateways (Kong, Nginx) understand HTTP. An LLM proxy understands tokens, models, prompt structure, and cost-per-request. It can make routing decisions based on task complexity, enforce per-team budget limits, and detect that 30% of your requests are semantically identical and cacheable.</p>
+
+    <p>The setup is one line of code:</p>
+
+<pre><code># Before
+client = OpenAI(api_key="sk-...")
+
+# After — same SDK, same code, different base URL
+client = OpenAI(
+    api_key="sk-...",
+    base_url="https://proxy.your-company.com/v1"
+)</code></pre>
+
+    <p>Everything downstream — your prompts, your response handling, your error handling — stays the same. The proxy is transparent to your application code.</p>
+
+    <h2>The 7 Layers Your Request Passes Through</h2>
+
+    <p>Here's what happens in those 47 milliseconds, layer by layer. Timing data comes from published benchmarks across LiteLLM, Helicone, Portkey, and Bifrost — with the caveat that every vendor benchmarks their own product under ideal conditions.</p>
+
+    <div class="layer-grid">
+      <div class="layer-card">
+        <div class="layer-number">1</div>
+        <h4>Ingress and Authentication</h4>
+        <div class="layer-time">~2-5ms</div>
+        <p>The proxy receives your HTTP request and validates the API key. But unlike a direct OpenAI call, the key maps to an internal identity: a team, a project, a budget. Your upstream provider keys are never exposed to application code. One leaked key doesn't compromise your entire OpenAI account — it compromises one team's allocation with a hard spending cap.</p>
+      </div>
+
+      <div class="layer-card">
+        <div class="layer-number">2</div>
+        <h4>Rate Limiting and Budget Enforcement</h4>
+        <div class="layer-time">~1-3ms</div>
+        <p>Before the request goes anywhere, the proxy checks two things: Is this user within their rate limit? Is their team within its budget? Smart proxies enforce <em>token-level</em> rate limits, not just request-level — because one 100K-context request is not the same as one 500-token classification. Budget checks happen in-memory (synced with Redis every ~10ms) so they don't block the request path.</p>
+      </div>
+
+      <div class="layer-card">
+        <div class="layer-number">3</div>
+        <h4>Cache Lookup</h4>
+        <div class="layer-time">~1-8ms (hit returns in &lt;5ms, saving 500ms-5s)</div>
+        <p>The proxy checks whether it has seen this request — or one semantically similar — before. <strong>Exact caching</strong> hashes the prompt and returns an identical response. <strong>Semantic caching</strong> generates an embedding, computes cosine similarity against recent requests, and returns a cached response if similarity exceeds a threshold. A cache hit skips the LLM entirely: response in under 5ms instead of 2-5 seconds. In production, hit rates range from 20% to 45% depending on the use case — even 20% is a meaningful cost reduction.</p>
+      </div>
+
+      <div class="layer-card">
+        <div class="layer-number">4</div>
+        <h4>Routing and Model Selection</h4>
+        <div class="layer-time">~1-3ms</div>
+        <p>If the request isn't cached, the proxy decides where to send it. Simple routing forwards to the model specified in the request. Advanced routing makes a decision: load balance across multiple Azure OpenAI deployments, select a cheaper model for simple tasks, or route based on headers or request patterns. Cost-based routing — sending classification tasks to GPT-5 Mini instead of GPT-5 — can cut 80% of cost on affected requests with no accuracy loss.</p>
+      </div>
+
+      <div class="layer-card">
+        <div class="layer-number">5</div>
+        <h4>Upstream Call + Streaming</h4>
+        <div class="layer-time">~500ms-5,000ms (the LLM itself)</div>
+        <p>The proxy forwards the request to the selected provider with the upstream API key. For streaming responses (<code>stream: true</code>), the proxy pipes tokens back to your application as they arrive — the client starts receiving output before the full response is generated. The proxy also enforces request timeouts, killing requests that exceed a duration threshold before they waste tokens.</p>
+      </div>
+
+      <div class="layer-card">
+        <div class="layer-number">6</div>
+        <h4>Fallback and Retry</h4>
+        <div class="layer-time">~0ms (unless triggered: then 100-500ms)</div>
+        <p>If the primary provider returns a 429 (rate limit), 503 (service unavailable), or times out, the proxy retries with exponential backoff — then falls back to the next provider in the chain. GPT-5 fails? Route to Claude Sonnet. Claude is down? Try Gemini Pro. Circuit breakers monitor error rates per provider: when a provider crosses a failure threshold, it's automatically removed from the rotation and re-tested after a cooldown period. Teams running this report 99.97% effective uptime despite individual provider outages, with failover in milliseconds instead of the 5+ minutes it takes to update a hard-coded API key.</p>
+      </div>
+
+      <div class="layer-card">
+        <div class="layer-number">7</div>
+        <h4>Logging, Cost Attribution, and Response</h4>
+        <div class="layer-time">~2-5ms (async, doesn't block response)</div>
+        <p>As the response streams back, the proxy calculates cost (input tokens &times; input price + output tokens &times; output price), tags the request with team/feature/environment metadata, and ships the log to your observability backend. This happens asynchronously — the client gets the response immediately. The log includes: model used, tokens consumed, cost, latency, cache hit/miss, which feature triggered it, and whether the request fell back to a secondary provider.</p>
+      </div>
+    </div>
+
+    <h2>47ms in Context: Why Proxy Overhead Doesn't Matter (and When It Does)</h2>
+
+    <p>The proxy adds 7-25ms to a request that takes 500ms-5,000ms from the LLM itself. That's 0.5-3% overhead. For most teams, this is noise.</p>
+
+    <p>But context matters. Here's where the overhead calculation changes:</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Scenario</th>
+            <th>LLM Latency</th>
+            <th>Proxy Overhead</th>
+            <th>% Impact</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="layer-name">Standard completion (GPT-5, 500 tokens out)</td>
+            <td class="time-mid">~2,000ms</td>
+            <td class="time-fast">~20ms</td>
+            <td class="time-fast">1.0%</td>
+          </tr>
+          <tr>
+            <td class="layer-name">Streaming first token (TTFT)</td>
+            <td class="time-mid">~300ms</td>
+            <td class="time-fast">~20ms</td>
+            <td class="time-mid">6.7%</td>
+          </tr>
+          <tr>
+            <td class="layer-name">Cache hit (semantic match)</td>
+            <td class="time-fast">&lt;5ms</td>
+            <td class="time-fast">~8ms</td>
+            <td class="time-mid">160%*</td>
+          </tr>
+          <tr>
+            <td class="layer-name">Long-form generation (2K tokens)</td>
+            <td class="time-mid">~8,000ms</td>
+            <td class="time-fast">~20ms</td>
+            <td class="time-fast">0.25%</td>
+          </tr>
+          <tr>
+            <td class="layer-name">Mini model classification</td>
+            <td class="time-mid">~400ms</td>
+            <td class="time-fast">~20ms</td>
+            <td class="time-mid">5.0%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>*The cache hit row looks alarming — 160% overhead? — but the total response time is 13ms instead of 2,000ms. The proxy "overhead" includes delivering a cached response that skipped the LLM entirely. Your user got a response 150x faster.</p>
+
+    <p>The only scenario where proxy latency is a real concern: <strong>real-time applications with sub-100ms requirements</strong> and no caching benefit. Voice AI, game NPCs, live translation. For these, a Rust or Go proxy (under 1ms overhead) or a sidecar architecture is the right choice. For everything else, the 20ms is the best trade in your stack.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Curious what your proxy overhead looks like in production?</strong></p>
+      <p>Preto shows latency breakdown per request — proxy time vs. provider time vs. total. See exactly where your milliseconds go.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Your Costs Free — 10K Requests Included</a>
+      <p class="cta-micro">No credit card required. Works with OpenAI, Anthropic, and more.</p>
+    </div>
+
+    <h2>Proxy Architecture Patterns: Forward, Reverse, and Sidecar</h2>
+
+    <p>Not all proxies work the same way. The architecture pattern determines your failure modes, your latency profile, and what features you can use.</p>
+
+    <h3>Forward Proxy (Client-Side Integration)</h3>
+
+    <p>Your application points at the proxy URL. The proxy forwards requests to the provider. This is the most common pattern (Portkey, LiteLLM, Preto). You get the full feature set: caching, routing, failover, cost tracking. The trade-off: the proxy is in the critical path. If it goes down, your LLM calls fail.</p>
+
+    <h3>Reverse Proxy (Edge-Deployed)</h3>
+
+    <p>The proxy runs at the edge (e.g., Cloudflare Workers), intercepting requests globally with minimal latency. Helicone uses this pattern. Benefits: low latency from geographic proximity, inherits edge network reliability. Trade-off: limited by what you can run in an edge function (no heavy computation, limited state).</p>
+
+    <h3>Sidecar / Async Observer</h3>
+
+    <p>The proxy doesn't sit in the request path at all. Instead, it observes traffic after the fact — through SDK hooks, log tailing, or provider API polling. Langfuse advocates this approach. Benefits: zero latency impact, no single point of failure. Trade-off: you lose caching, real-time routing, and failover — the features that save the most money and prevent outages.</p>
+
+    <div class="callout warn-border">
+      <div class="callout-label warn">The honest trade-off</div>
+      <p>A synchronous proxy creates a dependency. If you deploy it poorly — single instance, no health checks, no fallback path — it becomes a single point of failure. The mitigation: run it as a horizontally scaled service behind a load balancer, with health checks and automatic instance replacement. Keep a direct-to-provider fallback for critical paths. This is standard infrastructure — the same way you'd deploy any API gateway.</p>
+    </div>
+
+    <h2>What Proxy Overhead Actually Costs in Dollars</h2>
+
+    <p>The proxy adds latency. It also saves money. Here's how the math works for a team running 100,000 LLM requests per day on GPT-5 ($1.25/1M input, $5.00/1M output) with an average of 500 input + 300 output tokens per request.</p>
+
+    <p><strong>Monthly LLM spend without a proxy:</strong> $6,450/month</p>
+
+    <p><strong>What the proxy saves:</strong></p>
+
+    <ul>
+      <li><strong>Semantic caching (30% hit rate):</strong> -$1,935/month</li>
+      <li><strong>Cost-based routing (40% of requests downgraded to GPT-5 Mini):</strong> -$1,548/month</li>
+      <li><strong>Budget enforcement (prevents 2 runaway features/quarter):</strong> -$800-2,000/quarter</li>
+      <li><strong>Automatic failover (avoids 3 provider outages/quarter):</strong> prevents 4-12 hours of downtime</li>
+    </ul>
+
+    <p><strong>Net result:</strong> $3,483/month in direct savings, plus avoided downtime that would otherwise take your AI features offline for hours. The proxy pays for itself in the first week.</p>
+
+    <h2>The Real Cost of Not Having a Proxy</h2>
+
+    <p>The 47ms overhead gets all the scrutiny. What doesn't get scrutiny: the cost of flying blind.</p>
+
+    <p>Without a proxy, you have:</p>
+
+    <ul>
+      <li><strong>No per-feature cost attribution.</strong> OpenAI gives you two fields for attribution: <code>user</code> and <code>project</code>. That's it. You can't see which feature is responsible for 60% of your bill, which team is overspending, or which endpoints are sending requests to GPT-5 that a mini model handles.</li>
+      <li><strong>No automatic failover.</strong> When OpenAI goes down — and it does, multiple times per quarter — every AI feature in your product goes down with it. Manual failover takes 5+ minutes if someone is watching. At 3am, nobody is watching.</li>
+      <li><strong>No caching layer.</strong> Identical requests hit the LLM every time. The average production app sends 15-30% duplicate or near-duplicate requests.</li>
+      <li><strong>No budget enforcement.</strong> A new feature ships with a prompt that generates 2,000 output tokens per request instead of 300. Nobody notices until the monthly bill arrives 3x higher than expected.</li>
+    </ul>
+
+    <p>At Preto, we use SHA-256 prompt hashing combined with model and parameter matching to detect exact duplicates, and vector embeddings for semantic similarity. The average production app we onboard discovers that 18% of its requests are cacheable on day one.</p>
+
+    <h2>Build vs. Buy: The 12-Question Decision Framework</h2>
+
+    <p>Building a production-grade LLM proxy is a 6-12 month engineering effort. Based on published estimates, the first-year cost breaks down roughly as:</p>
+
+    <ul>
+      <li><strong>Core gateway (routing, auth, failover):</strong> $200K-$300K in engineering time</li>
+      <li><strong>Observability (logging, dashboards, alerting):</strong> $100K-$150K</li>
+      <li><strong>Prompt management UI:</strong> $100K-$150K</li>
+      <li><strong>Compliance and security (SOC 2, HIPAA, audit trails):</strong> $50K-$100K/year ongoing</li>
+    </ul>
+
+    <p>Total first-year investment: <strong>$450K-$700K</strong>, plus 12-18 months before your AI features ship with production-grade infrastructure.</p>
+
+    <p>One real case study: a team replaced their custom LLM manager with a managed proxy and <strong>removed 11,005 lines of code</strong> across 112 files. Faster onboarding, lower maintenance, higher shipping velocity.</p>
+
+    <p><strong>Build if:</strong> LLM routing is your core product differentiator, you have unique compliance requirements that no vendor meets, or your scale requires custom optimizations that off-the-shelf solutions can't provide.</p>
+
+    <p><strong>Buy if:</strong> You want to ship AI features this month instead of next year, your engineering team should be building product — not infrastructure, and your LLM spend is between $1K and $100K/month (the sweet spot where proxy savings are real but don't justify a dedicated infrastructure team).</p>
+
+    <h2>Latency Benchmarks by Implementation Language</h2>
+
+    <p>Your proxy's language choice determines its performance ceiling. Here's what the published benchmarks show — keeping in mind that every vendor benchmarks under conditions that favor their product.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Proxy</th>
+            <th>Language</th>
+            <th>Overhead</th>
+            <th>Throughput</th>
+            <th>Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="layer-name">Bifrost</td>
+            <td>Go</td>
+            <td class="time-fast">~11&mu;s at 5K RPS</td>
+            <td class="time-fast">5,000+ RPS</td>
+            <td>Pure routing, no observability platform</td>
+          </tr>
+          <tr>
+            <td class="layer-name">TensorZero</td>
+            <td>Rust</td>
+            <td class="time-fast">&lt;1ms P99</td>
+            <td class="time-fast">10,000 QPS</td>
+            <td>Built-in A/B testing and experimentation</td>
+          </tr>
+          <tr>
+            <td class="layer-name">Helicone</td>
+            <td>Rust</td>
+            <td class="time-fast">~1-5ms P95</td>
+            <td class="time-fast">~10,000 RPS</td>
+            <td>Edge-deployed on Cloudflare Workers</td>
+          </tr>
+          <tr>
+            <td class="layer-name">Portkey</td>
+            <td>N/A (managed)</td>
+            <td class="time-mid">&lt;10ms</td>
+            <td class="time-mid">1,000 RPS</td>
+            <td>Full-featured: guardrails, prompt mgmt, analytics</td>
+          </tr>
+          <tr>
+            <td class="layer-name">LiteLLM</td>
+            <td>Python</td>
+            <td class="time-mid">3-50ms</td>
+            <td class="time-mid">1,000 QPS</td>
+            <td>Most flexible (100+ providers), limited by Python GIL</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>The pattern is clear: Rust and Go proxies handle 5-10x more throughput with 10-100x less overhead than Python. But LiteLLM has the largest provider coverage and the most flexible configuration. Performance vs. flexibility — the eternal trade-off.</p>
+
+    <p>For most teams under 1,000 requests per second, the language doesn't matter. At 5,000+ RPS, it's the first thing that matters.</p>
+
+    <h2>When You Don't Need a Proxy</h2>
+
+    <p>Not every team needs one. Skip the proxy if:</p>
+
+    <ul>
+      <li><strong>You're calling one model, from one service, at low volume.</strong> A direct SDK call is simpler and has zero overhead.</li>
+      <li><strong>Your LLM spend is under $500/month.</strong> The optimization headroom doesn't justify the infrastructure.</li>
+      <li><strong>You need observability but not routing.</strong> An async observer (Langfuse, Helicone async mode) gives you logging and cost tracking without the proxy dependency.</li>
+      <li><strong>You're still prototyping.</strong> Add the proxy when you have production traffic and a real cost problem — not before.</li>
+    </ul>
+
+    <p>A proxy earns its place when you have multiple models, multiple teams, real money at stake, and no visibility into where it's going.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What is an LLM proxy?</summary>
+        <div class="faq-answer">
+          An LLM proxy is a middleware service that sits between your application and LLM provider APIs (OpenAI, Anthropic, etc.). It intercepts every API request, adding authentication, rate limiting, caching, cost tracking, and automatic failover — typically in under 50ms of overhead. Think of it as an API gateway specifically designed for AI traffic.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How much latency does an LLM proxy add?</summary>
+        <div class="faq-answer">
+          It depends on the implementation. Rust-based proxies add 1-5ms P95. Go-based proxies add roughly 11 microseconds at 5,000 RPS. Python-based proxies add 3-50ms depending on load. For context, the LLM itself takes 500ms-5s to respond, so even a 50ms proxy overhead is under 3% of total latency.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Should I build or buy an LLM proxy?</summary>
+        <div class="faq-answer">
+          Building a production-grade LLM proxy costs $450K-$700K in engineering time during the first year. Buy if LLM routing is not your core differentiator and you want to ship AI features this month. Build if you have unique compliance requirements or your LLM infrastructure is your product.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Does an LLM proxy create a single point of failure?</summary>
+        <div class="faq-answer">
+          A synchronous proxy sits in the request path, so it can become one. The mitigation: deploy it as a horizontally scaled service behind a load balancer, with health checks and automatic instance replacement. Keep a direct-to-provider fallback for critical paths. Alternatively, use an async/sidecar pattern where the proxy observes traffic after the fact — zero latency impact, zero failure risk, but no caching or routing.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What's the difference between an LLM proxy and an AI gateway?</summary>
+        <div class="faq-answer">
+          An LLM proxy is a lightweight middleware focused on request forwarding and basic routing. An AI gateway is a production-grade infrastructure layer that adds security policies, analytics dashboards, multi-model orchestration, guardrails, and compliance controls on top. In practice, the terms are used interchangeably — the distinction is about maturity and feature scope.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>See what's happening inside your LLM request path.</h3>
+      <p>Preto.ai sits between your app and your LLM provider — one URL change. Every request logged with cost, latency, and the feature that triggered it. See your proxy overhead, cache hit rate, and per-team spend in real time.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Your LLM Costs Free — Start in 5 Minutes</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    <!-- ─── AUTHOR BIO ─── -->
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

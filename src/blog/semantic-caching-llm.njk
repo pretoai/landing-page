@@ -1,0 +1,412 @@
+---
+layout: layouts/blog-post.njk
+title: "Semantic Caching for LLM APIs: Architecture and Real-World Hit Rates"
+description: "Semantic caching promises 90%+ cost savings on LLM APIs. Production data shows hit rates of 20-45%, not 95%. Here's what actually works and what doesn't."
+ogTitle: "Semantic Caching for LLM APIs: Architecture and Real-World Hit Rates"
+ogDescription: "Everyone claims 95% cache hit rates for LLM APIs. Production data tells a very different story. A technical breakdown of what works and what doesn't."
+ogImage: /blog/semantic-caching-llm/og-semantic-caching-llm.png
+date: 2026-04-01
+dateModified: 2026-04-01
+articleTag: Technical Deep Dive
+readTime: 8 min read
+posthogSlug: semantic-caching-llm
+permalink: /blog/semantic-caching-llm/
+faqItems:
+  - q: "What is semantic caching for LLM APIs?"
+    a: "Semantic caching stores LLM responses and retrieves them when a new request is semantically similar to a previous one — even if the wording is different. It generates vector embeddings of prompts and uses cosine similarity to find matches above a configured threshold. A cache hit returns in under 5ms, skipping the LLM entirely."
+  - q: "What are realistic cache hit rates for LLM APIs?"
+    a: "Published production data shows 20-45%, not the 90-95% often claimed. Portkey reports ~20% for RAG use cases. EdTech platforms see ~45%. The variance depends on use case: classification tasks cache well (40-60%), while open-ended chat caches poorly (10-20%). The '95%' figure almost always refers to match accuracy, not hit frequency."
+  - q: "How much does semantic caching save on LLM costs?"
+    a: "For a team spending $5,000/month: a 20% hit rate saves ~$1,000/month, 30% saves ~$1,500/month, and 45% saves ~$2,250/month. Cache infrastructure costs (embedding generation + vector storage) are typically under 5% of the savings."
+  - q: "What's the difference between exact and semantic caching?"
+    a: "Exact caching hashes the full prompt and matches only identical requests. It's fast, has zero false positives, and catches 15-30% of production traffic. Semantic caching generates embeddings and matches similar (not identical) prompts. It catches rephrased duplicates but introduces false positive risk and requires threshold tuning."
+  - q: "When does semantic caching fail?"
+    a: "Five main failure modes: (1) Context-dependent queries that look similar but need different answers. (2) Time-sensitive queries returning stale cached responses. (3) Embedding model updates invalidating all cached embeddings. (4) Cache poisoning from hallucinated LLM responses. (5) Streaming response caching that breaks the streaming contract clients expect."
+breadcrumbText: "Semantic Caching"
+pageCSS: |
+  .use-case { color: var(--white); font-weight: 500; }
+  .rate-high { color: var(--accent); font-weight: 600; font-family: var(--mono); font-size: 13px; }
+  .rate-mid { color: var(--gray-light); font-family: var(--mono); font-size: 13px; }
+  .rate-low { color: #F87171; font-family: var(--mono); font-size: 13px; }
+
+  /* ─── SAVINGS GRID ─── */
+  .savings-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    margin: 28px 0;
+  }
+
+  .savings-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+  }
+
+  .savings-card .hit-rate {
+    font-size: 13px;
+    color: var(--gray);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+  }
+
+  .savings-card .savings-amount {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent);
+    font-family: var(--mono);
+    margin-bottom: 4px;
+  }
+
+  .savings-card .savings-note {
+    font-size: 12px;
+    color: var(--gray);
+  }
+
+  @media (max-width: 640px) {
+    .savings-grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  @media (max-width: 400px) {
+    .savings-grid { grid-template-columns: 1fr; }
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<!-- ─── ARTICLE BODY ─── -->
+<article class="article-body">
+  <div class="container">
+
+    <p>You opened your OpenAI dashboard this morning and felt that familiar pit in your stomach. The number was higher than last month. Again. Somebody mentioned semantic caching — "just cache the responses, cut costs by 90%." So you looked into it.</p>
+
+    <p>The vendor pages all say the same thing: 95% cache hit rates, 90% cost reduction, millisecond responses. Then you ran the numbers on your own traffic and the reality was different. Much different.</p>
+
+    <p>This post breaks down how semantic caching actually works, what the published production hit rates are (not the marketing numbers), and which use cases benefit — and which don't.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Published production hit rates range from 20-45%, not 90-95%. The 95% number refers to <em>accuracy</em> of cache matches, not frequency of hits.<br>
+      <strong>2.</strong> Even a 20% hit rate saves real money — $1,000/month on a $5K LLM bill — while cutting latency from 2-5s to under 5ms on cached requests.<br>
+      <strong>3.</strong> Preto detects cacheable prompts automatically and shows your duplicate rate before you change anything.</p>
+    </div>
+
+    <!-- Internal link to pillar post -->
+    <a href="/blog/llm-proxy-architecture/" class="related-post">
+      <span class="related-post-label">Pillar</span>
+      <span class="related-post-title">The Architecture Behind LLM Proxies: What Happens to Your API Request in 47ms</span>
+    </a>
+
+    <h2>Exact Caching vs. Semantic Caching: Two Different Problems</h2>
+
+    <p>Before diving into architecture, the distinction matters because most teams should start with exact caching and only add semantic caching if exact caching alone doesn't cover enough.</p>
+
+    <h3>Exact caching</h3>
+
+    <p>Hash the full prompt (including model name, temperature, and other parameters) with SHA-256. If the hash matches a stored request, return the cached response. Zero ambiguity — the prompt is identical, so the response is valid.</p>
+
+<pre><code>cache_key = sha256(model + prompt + str(temperature) + str(max_tokens))
+cached = redis.get(cache_key)
+if cached:
+    return cached  # &lt;5ms, zero LLM cost
+response = call_llm(prompt)
+redis.set(cache_key, response, ttl=3600)
+return response</code></pre>
+
+    <p><strong>Pros:</strong> Zero false positives. Sub-millisecond lookup. Trivial to implement.<br>
+    <strong>Cons:</strong> Misses rephrased duplicates. "How do I reset my password?" and "password reset help" are different hashes.</p>
+
+    <p>Exact caching alone catches more traffic than you'd expect. The average production app sends <strong>15-30% identical requests</strong> — automated pipelines, retries, and users asking the same FAQ.</p>
+
+    <h3>Semantic caching</h3>
+
+    <p>Generate a vector embedding of the prompt, compare it via cosine similarity to stored embeddings, and return a cached response if the similarity exceeds a threshold. This catches rephrased duplicates.</p>
+
+<pre><code>embedding = embed_model.encode(prompt)  # ~2-5ms
+matches = vector_db.search(embedding, threshold=0.92)
+if matches:
+    return matches[0].response  # &lt;5ms total
+response = call_llm(prompt)
+vector_db.upsert(embedding, response, ttl=3600)
+return response</code></pre>
+
+    <p><strong>Pros:</strong> Catches semantically similar requests with different wording.<br>
+    <strong>Cons:</strong> Embedding generation adds 2-5ms. False positives are possible. Threshold tuning is critical and use-case dependent.</p>
+
+    <h2>The 95% Myth: What the Numbers Actually Say</h2>
+
+    <p>The "95% cache hit rate" claim circulates across vendor marketing pages. Here's what the published data actually shows:</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Source</th>
+            <th>Hit Rate</th>
+            <th>Context</th>
+            <th>Type</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="use-case">Portkey (production)</td>
+            <td class="rate-low">~20%</td>
+            <td>RAG use cases, 99% match accuracy</td>
+            <td>Vendor data</td>
+          </tr>
+          <tr>
+            <td class="use-case">EdTech platform (production)</td>
+            <td class="rate-mid">~45%</td>
+            <td>Student Q&A — high repetition</td>
+            <td>Case study</td>
+          </tr>
+          <tr>
+            <td class="use-case">GPT Semantic Cache (academic)</td>
+            <td class="rate-high">61-69%</td>
+            <td>Controlled benchmark, curated dataset</td>
+            <td>Research paper</td>
+          </tr>
+          <tr>
+            <td class="use-case">General production estimate</td>
+            <td class="rate-mid">30-40%</td>
+            <td>Mixed traffic across use cases</td>
+            <td>Industry average</td>
+          </tr>
+          <tr>
+            <td class="use-case">Open-ended chat (production)</td>
+            <td class="rate-low">10-20%</td>
+            <td>Unique conversations, low repetition</td>
+            <td>Observed range</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>The 95% number, when you trace it back, almost always refers to <strong>match accuracy</strong> — meaning 95% of the time a cache returns a response, that response is correct for the query. Not that 95% of queries hit the cache. These are fundamentally different metrics.</p>
+
+    <p>The honest range for production semantic caching: <strong>20-45% hit rate</strong>, depending heavily on use case.</p>
+
+    <div class="callout warn-border">
+      <div class="callout-label warn">Why academic benchmarks are misleading</div>
+      <p>Academic benchmarks test against curated datasets where similar questions are intentionally grouped. Production traffic is messier — 60-70% of real queries are genuinely unique. The 61-69% hit rates from research papers don't survive contact with production diversity.</p>
+    </div>
+
+    <h2>Hit Rates by Use Case: Where Caching Works (and Doesn't)</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Use Case</th>
+            <th>Expected Hit Rate</th>
+            <th>Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="use-case">FAQ / customer support</td>
+            <td class="rate-high">40-60%</td>
+            <td>Users ask the same questions in slightly different ways. High repetition, bounded answer space.</td>
+          </tr>
+          <tr>
+            <td class="use-case">Classification / labeling</td>
+            <td class="rate-high">50-70%</td>
+            <td>Automated pipelines often send identical or near-identical inputs. Exact caching alone captures most of this.</td>
+          </tr>
+          <tr>
+            <td class="use-case">Internal knowledge base Q&A</td>
+            <td class="rate-mid">30-45%</td>
+            <td>Employees ask similar questions about policies, processes, docs. Moderate repetition.</td>
+          </tr>
+          <tr>
+            <td class="use-case">RAG with document retrieval</td>
+            <td class="rate-low">15-25%</td>
+            <td>Context varies per query even if questions are similar. The retrieved documents change the prompt.</td>
+          </tr>
+          <tr>
+            <td class="use-case">Open-ended chat</td>
+            <td class="rate-low">10-20%</td>
+            <td>Conversations are unique. Multi-turn context makes each request different even if the user message is similar.</td>
+          </tr>
+          <tr>
+            <td class="use-case">Code generation</td>
+            <td class="rate-low">5-15%</td>
+            <td>High specificity per request. Users want varied outputs. Caching risks returning wrong code for a different context.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>The pattern: <strong>bounded answer spaces with repetitive inputs cache well. Open-ended, context-dependent, or creative tasks don't.</strong></p>
+
+    <h2>The Threshold Problem: 0.85 vs. 0.92 vs. 0.98</h2>
+
+    <p>The cosine similarity threshold is the most important — and most under-discussed — configuration in semantic caching. It's the knob that determines whether your cache is useful or dangerous.</p>
+
+    <ul>
+      <li><strong>Threshold 0.85 (aggressive):</strong> More cache hits, but higher false positive rate. "How to reset my password" might match "How to change my email" — similar intent, wrong answer. Good for FAQ-style use cases where a slightly imprecise answer is acceptable.</li>
+      <li><strong>Threshold 0.92 (balanced):</strong> The sweet spot for most production use cases. Catches clear rephrasings while rejecting distinct-but-similar queries. This is where most teams start.</li>
+      <li><strong>Threshold 0.98 (conservative):</strong> Almost-exact matching. Very few false positives, but you're catching only the most obvious rephrasings. At this point, exact caching captures nearly as much with zero false positive risk.</li>
+    </ul>
+
+    <p>There is no universal correct threshold. It depends on the cost of a wrong answer in your application. A customer support bot returning a slightly wrong FAQ answer is tolerable. A medical advice application returning a cached answer for a different condition is dangerous.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>What's your duplicate rate?</strong></p>
+      <p>Preto detects cacheable prompts automatically — exact matches and semantic duplicates — and shows your cache potential before you enable caching.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">Find Your Duplicate Requests &mdash; Free</a>
+      <p class="cta-micro">Preto detects cacheable prompts automatically. See yours in 5 minutes.</p>
+    </div>
+
+    <h2>Five Failure Modes Nobody Warns You About</h2>
+
+    <h3>1. Context-dependent queries that look identical</h3>
+
+    <p>"What's the status?" asked by User A about Order #4521 and User B about Order #7893 will have near-identical embeddings. Without user-scoped or session-scoped cache keys, User B gets User A's order status. Cache keys must include relevant context — not just the prompt text.</p>
+
+    <h3>2. Time-sensitive queries returning stale answers</h3>
+
+    <p>"What's the latest pricing for GPT-5?" cached last week is wrong this week if OpenAI changed prices. TTL (time-to-live) helps, but the right TTL varies by query type. Pricing questions need TTLs of hours. FAQ answers can cache for days. One-size-fits-all TTL is a guarantee of either stale answers or low hit rates.</p>
+
+    <h3>3. Embedding model drift</h3>
+
+    <p>If you update your embedding model, all previously cached embeddings become invalid. The similarity scores between old and new embeddings are meaningless. You need a cache invalidation strategy tied to your embedding model version. Most teams learn this the hard way after a model update causes a spike in incorrect cache responses.</p>
+
+    <h3>4. Cache poisoning from bad responses</h3>
+
+    <p>If the LLM returns a hallucinated or incorrect response and you cache it, every similar future query gets that same bad answer. The cache amplifies the error. Mitigation: add quality checks before caching (confidence scores, length validation, format checks), or let users flag cached responses as incorrect to trigger cache eviction.</p>
+
+    <h3>5. Streaming response caching complexity</h3>
+
+    <p>Most LLM calls use streaming (<code>stream: true</code>). You can't cache a streaming response mid-stream — you need to buffer the full response, then store it. On cache hit, you either return the full response instantly (breaking the streaming contract your client expects) or simulate streaming by chunking the cached response with artificial delays. Both are engineering overhead that vendors rarely mention.</p>
+
+    <h2>The Dollar Math: What Caching Actually Saves</h2>
+
+    <p>For a team spending <strong>$5,000/month</strong> on LLM APIs:</p>
+
+    <div class="savings-grid">
+      <div class="savings-card">
+        <div class="hit-rate">10% hits</div>
+        <div class="savings-amount">$500</div>
+        <div class="savings-note">saved/month</div>
+      </div>
+      <div class="savings-card">
+        <div class="hit-rate">20% hits</div>
+        <div class="savings-amount">$1,000</div>
+        <div class="savings-note">saved/month</div>
+      </div>
+      <div class="savings-card">
+        <div class="hit-rate">30% hits</div>
+        <div class="savings-amount">$1,500</div>
+        <div class="savings-note">saved/month</div>
+      </div>
+      <div class="savings-card">
+        <div class="hit-rate">45% hits</div>
+        <div class="savings-amount">$2,250</div>
+        <div class="savings-note">saved/month</div>
+      </div>
+    </div>
+
+    <p>The savings come from two places: <strong>avoided LLM calls</strong> (the obvious one) and <strong>reduced latency</strong> (the hidden one). A cache hit returns in under 5ms instead of 2-5 seconds. For customer-facing applications, that latency improvement often matters more than the dollar savings.</p>
+
+    <p>The cost of running the cache itself is minimal. Embedding generation uses a small model (text-embedding-3-small at $0.02/1M tokens). Vector storage in Redis or a dedicated vector DB adds $50-200/month depending on cache size. The infrastructure cost is under 5% of the savings at even a 10% hit rate.</p>
+
+    <h2>The Right Architecture: Layer Exact and Semantic Caching</h2>
+
+    <p>The best approach is a two-layer cache that checks exact matches first (fast, zero risk) and falls back to semantic matching only when needed:</p>
+
+<pre><code># Layer 1: Exact cache (sub-ms, zero false positives)
+exact_key = sha256(model + prompt + params)
+if exact_hit := cache.get(exact_key):
+    return exact_hit
+
+# Layer 2: Semantic cache (2-5ms, threshold-gated)
+embedding = embed(prompt)
+semantic_hit = vector_db.search(embedding, threshold=0.92)
+if semantic_hit:
+    return semantic_hit.response
+
+# Cache miss: call the LLM
+response = call_llm(prompt)
+
+# Write to both layers
+cache.set(exact_key, response, ttl=3600)
+vector_db.upsert(embedding, response, ttl=3600)
+
+return response</code></pre>
+
+    <p>At Preto, we use this two-layer approach with SHA-256 hashing for the exact layer and configurable cosine similarity thresholds for the semantic layer. The average app we onboard discovers that <strong>18% of requests are exact duplicates</strong> on day one — before semantic matching even kicks in.</p>
+
+    <p>Cache backends matter less than you'd think. In-memory works for single-instance proxies. Redis works for distributed deployments. Dedicated vector databases (Qdrant, Pinecone) are worth it only if your cache exceeds 1M entries — below that, Redis with vector search is sufficient and simpler to operate.</p>
+
+    <h2>Start With Measurement, Not Implementation</h2>
+
+    <p>The most common mistake: building a caching layer before understanding what your traffic looks like. You might spend two weeks implementing semantic caching only to discover that your traffic is 90% unique, context-dependent queries with a 12% hit rate ceiling.</p>
+
+    <p>Measure first:</p>
+
+    <ol>
+      <li><strong>Log all prompts for a week.</strong> Hash them. Count exact duplicates. That's your floor.</li>
+      <li><strong>Sample 1,000 requests.</strong> Generate embeddings. Cluster them. Count how many fall within a 0.92 similarity threshold. That's your ceiling.</li>
+      <li><strong>Estimate savings.</strong> Floor hit rate &times; monthly LLM spend = guaranteed savings. Ceiling hit rate &times; monthly spend = maximum possible savings. If both numbers are under $200/month, caching isn't worth the engineering effort.</li>
+    </ol>
+
+    <p>If both numbers justify the effort, start with exact caching only. Run it for two weeks. Then add semantic caching on top and compare the marginal improvement. If semantic caching only adds 5-8 percentage points over exact caching, the false positive risk may not justify the complexity.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What is semantic caching for LLM APIs?</summary>
+        <div class="faq-answer">
+          Semantic caching stores LLM responses and retrieves them when a new request is semantically similar to a previous one — even if the wording is different. It generates vector embeddings of prompts and uses cosine similarity to find matches above a configured threshold. A cache hit returns in under 5ms, skipping the LLM entirely.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What are realistic cache hit rates for LLM APIs?</summary>
+        <div class="faq-answer">
+          Published production data shows 20-45%, not the 90-95% often claimed. Portkey reports ~20% for RAG use cases. EdTech platforms see ~45%. The variance depends on use case: classification tasks cache well (40-60%), while open-ended chat caches poorly (10-20%). The "95%" figure almost always refers to match accuracy, not hit frequency.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How much does semantic caching save on LLM costs?</summary>
+        <div class="faq-answer">
+          For a team spending $5,000/month: a 20% hit rate saves ~$1,000/month, 30% saves ~$1,500/month, and 45% saves ~$2,250/month. Cache infrastructure costs (embedding generation + vector storage) are typically under 5% of the savings.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What's the difference between exact and semantic caching?</summary>
+        <div class="faq-answer">
+          Exact caching hashes the full prompt and matches only identical requests. It's fast, has zero false positives, and catches 15-30% of production traffic. Semantic caching generates embeddings and matches similar (not identical) prompts. It catches rephrased duplicates but introduces false positive risk and requires threshold tuning.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>When does semantic caching fail?</summary>
+        <div class="faq-answer">
+          Five main failure modes: (1) Context-dependent queries that look similar but need different answers. (2) Time-sensitive queries returning stale cached responses. (3) Embedding model updates invalidating all cached embeddings. (4) Cache poisoning from hallucinated LLM responses. (5) Streaming response caching that breaks the streaming contract clients expect.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Find out how much of your LLM traffic is cacheable.</h3>
+      <p>Preto detects exact duplicates and semantically similar requests across your LLM traffic. See your cache potential — and projected savings — before you build anything.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">Find Your Duplicate Requests &mdash; Free</a>
+      <p class="cta-trust">Preto detects cacheable prompts automatically. See yours in 5 minutes.</p>
+    </div>
+
+    <!-- ─── AUTHOR BIO ─── -->
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

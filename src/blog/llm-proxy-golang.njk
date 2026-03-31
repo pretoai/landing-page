@@ -1,0 +1,274 @@
+---
+layout: layouts/blog-post.njk
+title: "Building an LLM Proxy in Go: Why We Chose Go Over Rust and Python"
+description: "We evaluated Go, Rust, and Python to build our LLM proxy. Go won — and not for the reason you'd expect. Here's the engineering trade-off breakdown."
+ogTitle: "Building an LLM Proxy in Go: Why We Chose Go Over Rust and Python"
+ogDescription: "We evaluated Go, Rust, and Python for our LLM proxy. Go won — and not for the reason you'd expect. The full engineering trade-off breakdown."
+ogImage: /blog/llm-proxy-golang/og-llm-proxy-golang.png
+date: 2026-03-31
+dateModified: 2026-03-31
+articleTag: Technical Deep Dive
+readTime: 6 min read
+posthogSlug: llm-proxy-golang
+permalink: /blog/llm-proxy-golang/
+faqItems:
+  - q: "Why use Go for an LLM proxy instead of Rust?"
+    a: "Go offers the best balance of performance and development velocity for LLM proxies. While Rust is faster in raw benchmarks (sub-1ms P99 vs Go's ~11 microseconds at 5K RPS), Go's goroutine-based concurrency model handles thousands of concurrent streaming connections with minimal code complexity. For most teams processing under 5,000 requests per second, Go's performance is indistinguishable from Rust — and the development velocity is 2-3x faster."
+  - q: "How fast is a Go-based LLM proxy?"
+    a: "Benchmarks from Bifrost (an open-source Go LLM proxy) show 11 microseconds of overhead at 5,000 requests per second, with 54x faster P99 latency than Python-based alternatives like LiteLLM. Go-based proxies typically handle 5,000+ RPS on a single instance with sub-millisecond overhead — more than enough for most production workloads."
+  - q: "Why not use Python for an LLM proxy?"
+    a: "Python's Global Interpreter Lock (GIL) limits true parallelism for CPU-bound operations. LiteLLM, the most popular Python-based proxy, handles ~1,000 QPS before hitting performance walls — memory usage climbs to 8GB+ and request timeouts increase. Python is excellent for prototyping and has the largest provider ecosystem, but it hits a ceiling for high-throughput proxy workloads."
+breadcrumbText: "LLM Proxy in Go"
+pageCSS: |
+  .lang-name { color: var(--white); font-weight: 500; }
+  .val-good { color: var(--accent); font-weight: 600; font-family: var(--mono); font-size: 13px; }
+  .val-mid { color: var(--gray-light); font-family: var(--mono); font-size: 13px; }
+  .val-bad { color: #F87171; font-family: var(--mono); font-size: 13px; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<!-- ─── ARTICLE BODY ─── -->
+<article class="article-body">
+  <div class="container">
+
+    <p>We built our LLM proxy in Go. Not Rust. Not Python. Here's the engineering trade-off nobody talks about: the language that's fastest in benchmarks isn't always the language that ships the fastest product.</p>
+
+    <p>This post covers why we evaluated all three, what the actual performance differences are at proxy-relevant scale, and the one factor that made the decision obvious.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Go handles 5,000+ RPS with ~11 microseconds of overhead per request — more than enough for 99% of LLM proxy workloads.<br>
+      <strong>2.</strong> Rust is faster (sub-1ms P99 at 10K QPS), but the development velocity trade-off isn't worth it unless you're building for hyperscale.<br>
+      <strong>3.</strong> Python (LiteLLM) hits a wall at ~1,000 QPS due to the GIL — fine for prototyping, problematic for production traffic.</p>
+    </div>
+
+    <!-- Internal link to pillar post -->
+    <a href="/blog/llm-proxy-architecture/" class="related-post">
+      <span class="related-post-label">Related</span>
+      <span class="related-post-title">The Architecture Behind LLM Proxies: What Happens to Your API Request in 47ms</span>
+    </a>
+
+    <h2>The Three Contenders</h2>
+
+    <p>When we started building Preto's proxy layer, we had three options on the table. Each one had a strong case.</p>
+
+    <p><strong>Python</strong> was the obvious first choice. The LLM ecosystem lives in Python. LiteLLM — the most popular open-source proxy — is Python. Every provider SDK is Python-first. We could ship a working proxy in a weekend.</p>
+
+    <p><strong>Rust</strong> was the performance choice. TensorZero and Helicone both use Rust. Sub-millisecond P99 latency at 10,000 QPS. Memory safety guarantees. If we wanted to claim "the fastest proxy," Rust was the path.</p>
+
+    <p><strong>Go</strong> was the pragmatic choice. Bifrost (the open-source proxy that benchmarks 50x faster than LiteLLM) is written in Go. Goroutines make concurrent streaming connections trivial. The standard library includes a production-grade HTTP server. And we could hire for it.</p>
+
+    <h2>The Benchmark That Settled the Python Question</h2>
+
+    <p>We ran Python off the list first. Not because it's slow in theory — because it's slow in practice at our target scale.</p>
+
+    <p>LiteLLM's own published benchmarks tell the story:</p>
+
+    <ul>
+      <li><strong>At 500 RPS:</strong> Stable. ~40ms overhead. Acceptable.</li>
+      <li><strong>At 1,000 RPS:</strong> Memory climbs to 4GB+. Latency variance increases.</li>
+      <li><strong>At 2,000 RPS:</strong> Timeouts start. Memory hits 8GB+. Requests fail.</li>
+    </ul>
+
+    <p>The culprit is Python's Global Interpreter Lock. An LLM proxy is fundamentally a concurrent I/O problem — you're holding thousands of open streaming connections simultaneously. Python's async primitives (<code>asyncio</code>) help, but the GIL still serializes CPU-bound work: JSON parsing, token counting, cost calculation, log serialization. Under load, these add up.</p>
+
+    <p>LiteLLM's team knows this. They've announced a Rust sidecar to handle the hot path. That's telling — even the most popular Python proxy is moving critical code out of Python.</p>
+
+    <div class="callout warn-border">
+      <div class="callout-label warn">Python isn't wrong — it's wrong for this</div>
+      <p>If your LLM traffic is under 500 RPS and you need maximum provider coverage, LiteLLM is a solid choice. It supports 100+ providers with battle-tested adapters. The performance ceiling only matters if you're going to hit it.</p>
+    </div>
+
+    <h2>Go vs. Rust: Where the Decision Gets Interesting</h2>
+
+    <p>With Python out, the real comparison begins. Here's what we measured and researched:</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Dimension</th>
+            <th>Go</th>
+            <th>Rust</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="lang-name">Proxy overhead</td>
+            <td class="val-good">~11&mu;s at 5K RPS</td>
+            <td class="val-good">&lt;1ms P99 at 10K QPS</td>
+          </tr>
+          <tr>
+            <td class="lang-name">Max throughput (single instance)</td>
+            <td class="val-good">5,000+ RPS</td>
+            <td class="val-good">10,000+ QPS</td>
+          </tr>
+          <tr>
+            <td class="lang-name">Memory under load</td>
+            <td class="val-good">~200MB at 5K RPS</td>
+            <td class="val-good">~50MB at 10K QPS</td>
+          </tr>
+          <tr>
+            <td class="lang-name">Concurrency model</td>
+            <td class="val-good">Goroutines (lightweight)</td>
+            <td class="val-mid">async/await (Tokio)</td>
+          </tr>
+          <tr>
+            <td class="lang-name">Streaming HTTP support</td>
+            <td class="val-good">stdlib net/http</td>
+            <td class="val-mid">hyper/axum (good, more code)</td>
+          </tr>
+          <tr>
+            <td class="lang-name">Time to implement proxy MVP</td>
+            <td class="val-good">~2 weeks</td>
+            <td class="val-mid">~5-6 weeks</td>
+          </tr>
+          <tr>
+            <td class="lang-name">Hiring pool</td>
+            <td class="val-good">Large (DevOps, backend)</td>
+            <td class="val-bad">Small (systems specialists)</td>
+          </tr>
+          <tr>
+            <td class="lang-name">Compile times</td>
+            <td class="val-good">~5 seconds</td>
+            <td class="val-bad">~2-5 minutes</td>
+          </tr>
+          <tr>
+            <td class="lang-name">Binary size</td>
+            <td class="val-mid">~15MB</td>
+            <td class="val-good">~8MB</td>
+          </tr>
+          <tr>
+            <td class="lang-name">Ecosystem for LLM tooling</td>
+            <td class="val-mid">Growing</td>
+            <td class="val-mid">Growing</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>The performance numbers are close enough to not matter for our use case. The development velocity numbers are not.</p>
+
+    <h2>The Factor That Made It Obvious: Goroutines and Streaming</h2>
+
+    <p>An LLM proxy's core job is holding thousands of concurrent HTTP connections open while streaming tokens back to clients. This is where Go's goroutine model shines.</p>
+
+    <p>In Go, every incoming request gets its own goroutine. Streaming the response is straightforward:</p>
+
+<pre><code>func proxyHandler(w http.ResponseWriter, r *http.Request) {
+    // Forward to upstream LLM provider
+    resp, err := http.DefaultClient.Do(upstreamReq)
+    if err != nil {
+        handleFallback(w, r) // try next provider
+        return
+    }
+    defer resp.Body.Close()
+
+    // Stream tokens back as they arrive
+    flusher, _ := w.(http.Flusher)
+    buf := make([]byte, 4096)
+    for {
+        n, err := resp.Body.Read(buf)
+        if n > 0 {
+            w.Write(buf[:n])
+            flusher.Flush() // send immediately
+            trackTokens(buf[:n]) // async cost tracking
+        }
+        if err != nil {
+            break
+        }
+    }
+}</code></pre>
+
+    <p>That's the core loop. In Rust, the equivalent code involves <code>async/await</code>, <code>Pin&lt;Box&lt;dyn Stream&gt;&gt;</code>, lifetime annotations, and careful ownership management. It's not harder conceptually — it's harder in practice, every time you refactor or add a new feature.</p>
+
+    <p>When your proxy needs to add a new middleware layer — say, budget enforcement before routing — the Go version is a new function in the chain. The Rust version often requires restructuring lifetimes and trait bounds across multiple files.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>See how our Go proxy tracks your LLM spend</strong></p>
+      <p>Preto captures cost per request, per feature, per team — with under 20ms of overhead. One URL change to set up.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See What Your LLM Spend Looks Like</a>
+      <p class="cta-micro">Free forever for up to 10K requests. No credit card.</p>
+    </div>
+
+    <h2>What We'd Choose Rust For</h2>
+
+    <p>This isn't a "Go is better than Rust" argument. It's a "Go is better for our constraints" argument. We'd choose Rust if:</p>
+
+    <ul>
+      <li><strong>We needed to handle 10,000+ QPS on a single instance.</strong> At that scale, Rust's zero-cost abstractions and lack of garbage collection pauses become meaningful.</li>
+      <li><strong>Memory was a hard constraint.</strong> Rust's 50MB footprint vs. Go's 200MB matters if you're running on edge nodes or embedded devices.</li>
+      <li><strong>The proxy was the entire product.</strong> If our company was an LLM proxy company (like Bifrost or TensorZero), spending 3x longer on the core engine is justified. Our proxy is infrastructure — the product is cost intelligence built on top.</li>
+    </ul>
+
+    <p>TensorZero made the right call choosing Rust — their proxy IS the product, they need built-in A/B testing at wire speed, and they're targeting the highest-throughput tier. Helicone made the right call choosing Rust — they run on Cloudflare Workers at the edge, where memory and cold start time matter.</p>
+
+    <p>For a cost intelligence platform where the proxy is the data collection layer? Go is the right tool.</p>
+
+    <h2>The Real-World Request Lifecycle in Our Go Proxy</h2>
+
+    <p>Here's how a request flows through our stack, with timing at each stage:</p>
+
+    <ol>
+      <li><strong>TLS termination + HTTP parse</strong> — handled by Go's <code>net/http</code> server. ~1ms.</li>
+      <li><strong>API key lookup + team resolution</strong> — in-memory map with Redis sync every 10ms. ~0.5ms.</li>
+      <li><strong>Rate limit check</strong> — token-bucket algorithm in goroutine-safe map. ~0.1ms.</li>
+      <li><strong>Budget enforcement</strong> — check team's monthly spend against cap. ~0.2ms.</li>
+      <li><strong>Cache probe</strong> — SHA-256 hash of prompt + model + params, checked against local cache with Redis fallback. ~1-3ms.</li>
+      <li><strong>Route selection</strong> — match model to upstream endpoint, apply load balancing weights. ~0.1ms.</li>
+      <li><strong>Upstream call + streaming</strong> — goroutine holds connection, pipes <code>data:</code> chunks back. 500ms-5,000ms (the LLM).</li>
+      <li><strong>Async logging</strong> — cost calculation and log entry shipped to ClickHouse via buffered channel. ~0ms on the request path (fires in background goroutine).</li>
+    </ol>
+
+    <p><strong>Total proxy overhead: ~5-8ms.</strong> The LLM takes 500-5,000ms. Our proxy is under 1% of total request time.</p>
+
+    <h2>Lessons From 6 Months in Production</h2>
+
+    <p>Three things surprised us after shipping:</p>
+
+    <p><strong>1. Garbage collection pauses are a non-issue.</strong> Go's GC has improved dramatically. At 3,000 RPS, our P99 GC pause is under 500 microseconds. We were prepared to tune <code>GOGC</code> — we never needed to.</p>
+
+    <p><strong>2. The standard library HTTP server is production-ready.</strong> We started with Go's <code>net/http</code> and never moved to a framework. It handles keep-alive, connection pooling, graceful shutdown, and HTTP/2 out of the box. One less dependency.</p>
+
+    <p><strong>3. Goroutine leaks are the real danger.</strong> Early on, we had a bug where failed upstream connections weren't properly closed, leaking goroutines. Go's <code>runtime.NumGoroutine()</code> metric caught it — but only after goroutine count climbed from 200 to 45,000 over a weekend. We now monitor goroutine count as a first-class metric. If you build a Go proxy, do this from day one.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Why use Go for an LLM proxy instead of Rust?</summary>
+        <div class="faq-answer">
+          Go offers the best balance of performance and development velocity. While Rust is faster in raw benchmarks, Go's goroutine model handles thousands of concurrent streaming connections with minimal code. For most teams under 5,000 RPS, Go's performance is equivalent — and development speed is 2-3x faster.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How fast is a Go-based LLM proxy?</summary>
+        <div class="faq-answer">
+          Benchmarks from Bifrost show 11 microseconds of overhead at 5,000 RPS, with 54x faster P99 latency than Python-based alternatives. Our own production proxy runs at ~5-8ms total overhead including auth, caching, routing, and logging.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Why not use Python for an LLM proxy?</summary>
+        <div class="faq-answer">
+          Python's GIL limits true parallelism for concurrent I/O workloads. LiteLLM handles ~1,000 QPS before hitting performance walls — memory climbs to 8GB+ and timeouts increase. Python is excellent for prototyping and has the largest provider ecosystem, but it struggles at production-scale proxy throughput.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>See what your LLM traffic looks like through a proxy.</h3>
+      <p>Preto's Go-powered proxy captures cost, latency, and usage data per request — with under 20ms overhead. One URL change. Full visibility in 5 minutes.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See What Your LLM Spend Looks Like</a>
+      <p class="cta-trust">Free forever for up to 10K requests. No credit card.</p>
+    </div>
+
+    <!-- ─── AUTHOR BIO ─── -->
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

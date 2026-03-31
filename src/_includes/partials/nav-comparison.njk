@@ -1,0 +1,17 @@
+<nav>
+  <div class="container">
+    <a href="/" class="logo">
+      <img src="/icon.png" alt="Preto.ai icon" class="logo-icon">
+      <span class="logo-name">Preto<span class="accent">.ai</span></span>
+    </a>
+    <div class="nav-links">
+      <a href="/#features">Features</a>
+      <a href="/#pricing">Pricing</a>
+      <a href="/alternatives.html"{% if navAltActive %} class="active"{% endif %}>Alternatives</a>
+    </div>
+    <a href="{{ site.signupUrl }}" class="cta-nav">Book a Demo</a>
+    <button class="nav-hamburger" aria-label="Toggle menu" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</nav>

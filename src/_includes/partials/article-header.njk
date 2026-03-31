@@ -1,0 +1,20 @@
+<header class="article-header">
+  <div class="container">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Preto.ai</a>
+      <span>&rsaquo;</span>
+      <a href="/blog/">Blog</a>
+      <span>&rsaquo;</span>
+      {{ breadcrumbText }}
+    </nav>
+    <div class="article-tag">{{ articleTag }}</div>
+    <h1>{{ title }}</h1>
+    <div class="article-meta">
+      <span>By <strong>{{ site.author.name }}</strong></span>
+      <span>&middot;</span>
+      <span><time datetime="{{ date | htmlDateString }}">{{ date | readableDate }}</time></span>
+      <span>&middot;</span>
+      <span>{{ readTime }}</span>
+    </div>
+  </div>
+</header>

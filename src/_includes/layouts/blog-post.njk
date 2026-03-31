@@ -1,0 +1,16 @@
+---
+layout: layouts/base.njk
+ogType: article
+posthogEvent: viewed_blog_post
+headExtra: '<link rel="stylesheet" href="/css/blog-post.css">'
+---
+{% include "partials/json-ld-org.njk" %}
+{% include "partials/json-ld-article.njk" %}
+{% include "partials/json-ld-faq.njk" %}
+
+{% include "partials/nav-site.njk" %}
+
+{{ content | safe }}
+
+{% include "partials/footer-blog.njk" %}
+{% include "partials/posthog-blog-tracking.njk" %}
