@@ -1,0 +1,105 @@
+---
+permalink: /about/
+layout: layouts/base.njk
+fullTitle: true
+title: "About Gaurav Dagade — Founder, Preto.ai"
+description: "Gaurav Dagade is a software engineer with 11 years of engineering leadership experience. He built Preto.ai after seeing teams repeatedly waste 40–60% of their LLM spend on model choices they never revisited."
+ogTitle: "About — Preto.ai"
+ogDescription: "Preto.ai is built by Gaurav Dagade, an engineer with 11 years of experience who got tired of seeing teams waste money on AI infrastructure."
+ogType: website
+ogImage: /og-image.png
+headExtra: |
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Person",
+    "name": "Gaurav Dagade",
+    "jobTitle": "Founder & CEO",
+    "worksFor": {
+      "@type": "Organization",
+      "name": "Preto.ai",
+      "url": "https://preto.ai"
+    },
+    "url": "https://preto.ai/about/",
+    "image": "https://preto.ai/gaurav.png",
+    "sameAs": [
+      "https://linkedin.com/in/gauravdagdev",
+      "https://twitter.com/gauravdagde",
+      "https://github.com/pretoai"
+    ],
+    "description": "Software engineer with 11 years of engineering leadership. Built Preto.ai to help AI product teams cut LLM costs by 40–60%."
+  }
+  </script>
+pageCSS: |
+  .container { max-width: 740px; margin: 0 auto; padding: 0 24px; }
+  nav .container { max-width: 1100px; }
+  .about-header { padding: 120px 0 48px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .about-header-inner { display: flex; gap: 32px; align-items: flex-start; }
+  .about-avatar { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(0,212,170,0.3); flex-shrink: 0; }
+  .about-header h1 { font-size: 32px; font-weight: 700; margin-bottom: 6px; }
+  .about-header .role { font-size: 16px; color: var(--accent); font-weight: 500; margin-bottom: 12px; }
+  .about-header .bio-short { font-size: 16px; color: var(--gray-light); line-height: 1.65; }
+  .about-links { display: flex; gap: 16px; margin-top: 16px; flex-wrap: wrap; }
+  .about-links a { font-size: 13px; color: var(--gray); text-decoration: none; border: 1px solid rgba(255,255,255,0.1); padding: 6px 14px; border-radius: 6px; transition: border-color 0.2s, color 0.2s; }
+  .about-links a:hover { color: var(--accent); border-color: rgba(0,212,170,0.3); }
+  .about-body { padding: 48px 0 80px; color: var(--gray-light); line-height: 1.75; font-size: 16px; }
+  .about-body h2 { font-size: 22px; font-weight: 700; color: var(--white); margin: 40px 0 14px; }
+  .about-body p { margin-bottom: 16px; }
+  .about-body a { color: var(--accent); }
+  .about-body strong { color: var(--white); }
+  .about-stat-row { display: flex; gap: 32px; flex-wrap: wrap; margin: 24px 0; }
+  .about-stat { text-align: left; }
+  .about-stat .num { font-size: 28px; font-weight: 700; color: var(--accent); }
+  .about-stat .label { font-size: 13px; color: var(--gray); margin-top: 2px; }
+  @media (max-width: 600px) {
+    .about-header-inner { flex-direction: column; }
+    .about-stat-row { gap: 20px; }
+  }
+---
+
+{% include "partials/nav-site.njk" %}
+
+<div class="about-header">
+  <div class="container">
+    <div class="about-header-inner">
+      <img src="/gaurav.png" alt="Gaurav Dagade, Founder of Preto.ai" class="about-avatar" onerror="this.style.display='none'">
+      <div>
+        <h1>Gaurav Dagade</h1>
+        <div class="role">Founder & CEO, Preto.ai</div>
+        <p class="bio-short">Software engineer with 11 years of engineering leadership. I built Preto.ai after watching teams repeatedly waste 40–60% of their LLM budget on model choices they never audited.</p>
+        <div class="about-links">
+          <a href="https://linkedin.com/in/gauravdagdev" target="_blank" rel="noopener">LinkedIn</a>
+          <a href="https://twitter.com/gauravdagde" target="_blank" rel="noopener">Twitter / X</a>
+          <a href="https://github.com/pretoai" target="_blank" rel="noopener">GitHub</a>
+          <a href="mailto:gaurav@preto.ai">Email</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="about-body">
+  <div class="container">
+    <div class="about-stat-row">
+      <div class="about-stat"><div class="num">11</div><div class="label">Years engineering leadership</div></div>
+      <div class="about-stat"><div class="num">40–60%</div><div class="label">Avg LLM cost savings for Preto users</div></div>
+      <div class="about-stat"><div class="num">5,000+</div><div class="label">Requests/sec proxy throughput</div></div>
+    </div>
+
+    <h2>Why I built Preto.ai</h2>
+    <p>I kept seeing the same pattern: a team ships an AI feature using GPT-4. The first month's bill comes in and it's fine. By month three, costs have tripled and nobody knows why. The OpenAI dashboard shows total spend — not <em>which feature</em>, not <em>which user</em>, not <em>which call</em> is driving it.</p>
+    <p>So the team sends a Slack message: <em>"Hey everyone, be mindful of LLM usage."</em> Nothing changes. The CFO asks again next quarter.</p>
+    <p>The actual fix is usually simple: a GPT-4 call costing $0.06 could run on GPT-4o mini for $0.002 — same quality, 97% cheaper. But nobody makes that change because nobody can prove it's safe without data. <strong>Preto generates that data and ranks the changes by projected dollar impact</strong>, so teams can act on evidence rather than guessing.</p>
+
+    <h2>Technical background</h2>
+    <p>I've spent most of my career building infrastructure: distributed systems, data pipelines, and API platforms at scale. Preto.ai is built on Go and ClickHouse — chosen specifically for sub-millisecond proxy overhead and petabyte-scale cost analytics. The proxy adds less than 50ms at p95, which is under 3% of a typical LLM call's total latency.</p>
+    <p>If you want the engineering details, I write about it on the <a href="/blog/">Preto blog</a>: <a href="/blog/llm-proxy-architecture/">how the proxy architecture works</a>, <a href="/blog/llm-proxy-golang/">why we chose Go over Rust and Python</a>, and <a href="/blog/semantic-caching-llm/">what semantic caching actually does in production</a>.</p>
+
+    <h2>Get in touch</h2>
+    <p>I answer every email personally. If you're evaluating Preto, want to discuss your team's LLM cost situation, or just want to talk infrastructure — email me at <a href="mailto:gaurav@preto.ai">gaurav@preto.ai</a>.</p>
+    <p>If you'd rather dive straight in: <a href="https://app.preto.ai/signup">start with the free tier</a> — 10,000 requests, no credit card, first recommendation in 24 hours.</p>
+  </div>
+</div>
+
+{% include "partials/footer-site.njk" %}
+{% include "partials/mobile-nav-toggle.njk" %}

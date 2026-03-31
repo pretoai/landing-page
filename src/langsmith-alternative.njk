@@ -1,0 +1,652 @@
+---
+permalink: /langsmith-alternative/
+footerAltLink: true
+layout: layouts/base.njk
+fullTitle: true
+ogType: website
+title: "Best LangSmith Alternative in 2026 — Preto.ai"
+description: "Looking for a LangSmith alternative that actually reduces your LLM costs? Preto.ai needs zero SDK changes, works via proxy, and gives you ranked cost recommendations with dollar estimates. Free to start."
+ogTitle: "Best LangSmith Alternative — Preto.ai"
+ogDescription: "LangSmith traces your LLM chains. Preto reduces your LLM bill — ranked recommendations, dollar estimates per finding, budget enforcement at the proxy. No SDK required."
+ogImage: /og-image.png
+headExtra: |
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "Is Preto.ai a good alternative to LangSmith?",
+        "acceptedAnswer": {"@type": "Answer", "text": "Yes — depending on your goal. If you need LLM chain tracing and evaluation, LangSmith is purpose-built for that. If you need to reduce your LLM API bill, Preto is the better tool. Preto works via a one-line proxy change (no SDK), and generates ranked cost recommendations with projected dollar savings per finding. It also enforces hard budget limits at the proxy level — something LangSmith doesn't offer."}
+      },
+      {
+        "@type": "Question",
+        "name": "How does Preto.ai differ from LangSmith?",
+        "acceptedAnswer": {"@type": "Answer", "text": "LangSmith is a LangChain product focused on tracing, debugging, and evaluating LLM chains and agents. It requires SDK integration. Preto is a cost-reduction tool that works via proxy (one URL change, no SDK). Preto analyzes your request patterns and surfaces ranked savings opportunities — e.g., 'switch this call to GPT-4o-mini, save $847/month'. LangSmith doesn't have this functionality."}
+      },
+      {
+        "@type": "Question",
+        "name": "Does switching to Preto require me to remove LangChain or LangSmith?",
+        "acceptedAnswer": {"@type": "Answer", "text": "No. Preto works at the HTTP proxy layer, not the SDK layer. You can keep LangChain and still route your LLM calls through Preto's proxy. The integration is a single base_url change in your OpenAI client — nothing in your LangChain setup needs to change."}
+      },
+      {
+        "@type": "Question",
+        "name": "Can I use Preto.ai with LangChain applications?",
+        "acceptedAnswer": {"@type": "Answer", "text": "Yes. Preto works by intercepting the HTTP calls your LangChain app makes to OpenAI. Change the base_url in your ChatOpenAI or OpenAI client and all LangChain traffic routes through Preto automatically. Your chains, agents, and tools work exactly as before."}
+      },
+      {
+        "@type": "Question",
+        "name": "Does Preto.ai offer trace-level debugging like LangSmith?",
+        "acceptedAnswer": {"@type": "Answer", "text": "Preto focuses on cost analysis, not chain tracing. You get per-request cost breakdowns, feature-level attribution, and ranked recommendations. If trace-level step debugging for LangChain agents is a core requirement, LangSmith is better suited. Many teams use both: Preto for cost, LangSmith for debugging."}
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "Preto.ai",
+    "alternateName": "Preto AI",
+    "url": "https://preto.ai",
+    "logo": "https://preto.ai/icon.png",
+    "email": "gaurav@preto.ai",
+    "sameAs": ["https://github.com/pretoai"]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {"@type": "ListItem", "position": 1, "name": "Home", "item": "https://preto.ai"},
+      {"@type": "ListItem", "position": 2, "name": "Alternatives", "item": "https://preto.ai/alternatives/"},
+      {"@type": "ListItem", "position": 3, "name": "LangSmith Alternative", "item": "https://preto.ai/langsmith-alternative/"}
+    ]
+  }
+  </script>
+pageCSS: |
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 24px;
+    position: relative;
+    z-index: 1;
+  }
+
+  section { padding: 80px 0; }
+
+  /* ─── BUTTONS ─── */
+  .btn-primary {
+    padding: 14px 32px;
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    border-radius: 10px;
+    font-family: var(--font);
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.25s;
+    cursor: pointer;
+  }
+  .btn-primary:hover { background: var(--accent-dim); transform: translateY(-1px); box-shadow: 0 8px 30px rgba(0,212,170,0.25); }
+
+  .btn-secondary {
+    padding: 14px 32px;
+    background: transparent;
+    color: var(--gray-light);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    font-family: var(--font);
+    font-size: 15px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: all 0.25s;
+  }
+  .btn-secondary:hover { border-color: rgba(255,255,255,0.25); color: var(--white); }
+
+  /* ─── HERO ─── */
+  .alt-hero { padding-top: 140px; padding-bottom: 60px; }
+
+  .breadcrumb { font-size: 13px; color: var(--gray); margin-bottom: 24px; }
+  .breadcrumb a { color: var(--gray); text-decoration: none; transition: color 0.2s; }
+  .breadcrumb a:hover { color: var(--accent); }
+  .breadcrumb span { margin: 0 8px; opacity: 0.4; }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 16px;
+    background: rgba(0,212,170,0.08);
+    border: 1px solid rgba(0,212,170,0.2);
+    border-radius: 100px;
+    font-size: 13px;
+    color: var(--accent);
+    font-weight: 500;
+    margin-bottom: 28px;
+  }
+
+  .alt-hero h1 {
+    font-size: clamp(36px, 5vw, 56px);
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    margin-bottom: 20px;
+  }
+  .alt-hero h1 .accent { color: var(--accent); }
+
+  .alt-hero .subtitle {
+    font-size: 18px;
+    color: var(--gray);
+    max-width: 600px;
+    line-height: 1.7;
+    margin-bottom: 36px;
+  }
+
+  .hero-ctas { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  .trust-line { font-size: 13px; color: var(--gray); }
+
+  /* ─── SECTION LABELS ─── */
+  .section-label { font-size: 12px; color: var(--accent); text-transform: uppercase; letter-spacing: 3px; font-weight: 600; margin-bottom: 16px; }
+  .section-title { font-size: clamp(26px, 3.5vw, 38px); font-weight: 700; letter-spacing: -0.02em; margin-bottom: 20px; line-height: 1.2; }
+  .section-intro { font-size: 16px; color: var(--gray-light); max-width: 640px; line-height: 1.7; margin-bottom: 48px; }
+
+  /* ─── PAIN CARDS ─── */
+  .pain-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-top: 48px; }
+  .pain-card { background: var(--bg-card); border: 1px solid rgba(255,255,255,0.04); border-radius: 14px; padding: 32px 28px; }
+  .pain-card .card-icon { font-size: 28px; display: block; margin-bottom: 16px; }
+  .pain-card h3 { font-size: 17px; font-weight: 600; margin-bottom: 12px; line-height: 1.3; }
+  .pain-card p { font-size: 14px; color: var(--gray); line-height: 1.65; }
+
+  /* ─── SPLIT COMPARE ─── */
+  .split-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 48px; }
+  .split-card { background: var(--bg-card); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 32px; }
+  .split-card.preto-card { border-color: rgba(0,212,170,0.3); background: linear-gradient(145deg, var(--bg-card) 0%, rgba(0,212,170,0.03) 100%); }
+  .split-card .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .split-card .card-name { font-size: 20px; font-weight: 700; }
+  .split-card.preto-card .card-name { color: var(--accent); }
+  .split-card .card-tag { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; padding: 4px 10px; border-radius: 100px; background: rgba(255,255,255,0.07); color: var(--gray); text-transform: uppercase; }
+  .split-card.preto-card .card-tag { background: rgba(0,212,170,0.1); color: var(--accent); }
+  .split-card .card-desc { font-size: 14px; color: var(--gray-light); line-height: 1.65; margin-bottom: 24px; }
+  .split-card .strengths-label { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; color: var(--gray); text-transform: uppercase; margin-bottom: 12px; }
+  .split-card ul { list-style: none; margin-bottom: 24px; }
+  .split-card ul li { font-size: 14px; color: var(--gray-light); padding: 7px 0; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .split-card ul li:last-child { border-bottom: none; }
+  .split-card ul li::before { content: '✓'; color: var(--gray); font-weight: 700; font-size: 13px; flex-shrink: 0; }
+  .split-card.preto-card ul li::before { color: var(--accent); }
+  .split-card .best-for { font-size: 13px; color: var(--gray); padding-top: 16px; border-top: 1px solid rgba(255,255,255,0.06); }
+  .split-card .best-for strong { color: var(--gray-light); }
+
+  /* ─── COMPARISON TABLE ─── */
+  .alt-comp-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 20px; }
+  .alt-comp-table thead tr { border-bottom: 1px solid rgba(255,255,255,0.08); }
+  .alt-comp-table th { padding: 12px 20px; text-align: left; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gray); }
+  .alt-comp-table th:first-child { padding-left: 0; }
+  .alt-comp-table th.col-preto { color: var(--accent); }
+  .alt-comp-table tbody tr { border-bottom: 1px solid rgba(255,255,255,0.04); transition: background 0.15s; }
+  .alt-comp-table tbody tr:hover { background: rgba(255,255,255,0.02); }
+  .alt-comp-table td { padding: 13px 20px; color: var(--gray-light); vertical-align: middle; }
+  .alt-comp-table td:first-child { padding-left: 0; color: var(--white); font-weight: 500; }
+  .alt-comp-table td.col-preto { color: var(--accent); font-weight: 600; }
+  .check-yes { color: var(--accent); font-weight: 700; }
+  .check-no { color: #4A5568; }
+  .check-partial { color: var(--orange); }
+  .check-soon { color: var(--purple); font-size: 12px; font-weight: 600; }
+  .table-note { font-size: 14px; color: var(--gray); line-height: 1.65; padding: 16px 20px; background: rgba(255,255,255,0.02); border-left: 3px solid rgba(255,255,255,0.08); border-radius: 4px; }
+
+  /* ─── DEEP DIVE ─── */
+  .deep-dive-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 48px; margin-bottom: 48px; }
+  .deep-dive-item h3 { font-size: 19px; font-weight: 700; margin-bottom: 12px; line-height: 1.3; }
+  .deep-dive-item p { font-size: 15px; color: var(--gray-light); line-height: 1.7; }
+
+  .rec-demo { background: var(--bg-card); border: 1px solid rgba(0,212,170,0.2); border-radius: 14px; padding: 28px 32px; max-width: 620px; position: relative; overflow: hidden; }
+  .rec-demo::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--accent), var(--purple)); }
+  .rec-badge-demo { display: inline-flex; align-items: center; gap: 6px; background: rgba(0,212,170,0.1); border: 1px solid rgba(0,212,170,0.2); padding: 4px 12px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--accent); margin-bottom: 14px; }
+  .rec-title { font-size: 17px; font-weight: 600; margin-bottom: 10px; }
+  .rec-body-text { font-size: 14px; color: var(--gray-light); line-height: 1.65; margin-bottom: 16px; }
+  .rec-savings-bar { display: flex; align-items: baseline; gap: 8px; padding: 14px 18px; background: rgba(0,212,170,0.06); border-radius: 10px; }
+  .savings-amount { font-size: 28px; font-weight: 700; color: var(--accent); font-family: var(--mono); }
+  .savings-label { font-size: 13px; color: var(--gray); }
+  .rec-demo-note { margin-top: 16px; font-size: 13px; color: var(--gray); font-style: italic; line-height: 1.6; }
+
+  /* ─── WHO CARDS ─── */
+  .who-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 48px; }
+  .who-card { background: var(--bg-card); border: 1px solid rgba(255,255,255,0.06); border-radius: 14px; padding: 32px; }
+  .who-card.switch-card { border-color: rgba(0,212,170,0.25); background: linear-gradient(145deg, var(--bg-card) 0%, rgba(0,212,170,0.04) 100%); }
+  .who-card h3 { font-size: 18px; font-weight: 700; margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .who-card.switch-card h3 { color: var(--accent); }
+  .who-card ul { list-style: none; }
+  .who-card ul li { font-size: 15px; color: var(--gray-light); padding: 9px 0; display: flex; align-items: flex-start; gap: 12px; border-bottom: 1px solid rgba(255,255,255,0.04); line-height: 1.5; }
+  .who-card ul li:last-child { border-bottom: none; }
+  .who-card ul li::before { content: '—'; color: var(--gray); flex-shrink: 0; margin-top: 1px; }
+  .who-card.switch-card ul li::before { content: '✓'; color: var(--accent); font-weight: 700; }
+
+  /* ─── MIGRATION ─── */
+  .migration-intro { font-size: 16px; color: var(--gray-light); max-width: 580px; line-height: 1.65; margin-bottom: 36px; }
+  .code-block { background: #070D1C; border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; overflow: hidden; margin-bottom: 36px; max-width: 680px; }
+  .code-block-header { background: rgba(255,255,255,0.03); padding: 12px 20px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .code-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .code-dot-red { background: #FF5F56; }
+  .code-dot-yellow { background: #FFBD2E; }
+  .code-dot-green { background: #27C93F; }
+  .code-block-body { padding: 20px 24px; display: flex; flex-direction: column; gap: 12px; }
+  .code-line-row { font-family: var(--mono); font-size: 13.5px; line-height: 1.6; display: flex; align-items: baseline; gap: 14px; }
+  .line-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 4px; letter-spacing: 0.06em; flex-shrink: 0; font-family: var(--font); text-transform: uppercase; }
+  .line-badge-before { background: rgba(255,107,107,0.15); color: var(--red); }
+  .line-badge-after { background: rgba(0,212,170,0.12); color: var(--accent); }
+  .line-code-before { color: rgba(240,244,248,0.4); font-family: var(--mono); }
+  .line-code-after { color: var(--white); font-family: var(--mono); }
+  .migration-steps { display: flex; gap: 0; flex-wrap: wrap; margin-bottom: 24px; }
+  .migration-step { display: flex; align-items: flex-start; gap: 14px; flex: 1; min-width: 180px; padding-right: 24px; padding-bottom: 4px; }
+  .step-num { width: 30px; height: 30px; border-radius: 50%; background: rgba(0,212,170,0.1); border: 1px solid rgba(0,212,170,0.25); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; color: var(--accent); flex-shrink: 0; }
+  .step-text { font-size: 14px; color: var(--gray-light); line-height: 1.5; padding-top: 4px; }
+  .migration-note { font-size: 14px; color: var(--gray); font-style: italic; }
+
+  /* ─── QUOTE CARDS ─── */
+  .quote-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 48px; margin-bottom: 20px; }
+  .quote-card { background: var(--bg-card); border: 1px solid rgba(255,255,255,0.06); border-left: 3px solid var(--accent); border-radius: 0 14px 14px 0; padding: 28px; }
+  .quote-card .quote-text { font-size: 15px; color: var(--gray-light); line-height: 1.7; font-style: italic; margin-bottom: 16px; }
+  .quote-card .quote-attr { font-size: 13px; color: var(--gray); }
+  .quote-card .quote-attr strong { color: var(--gray-light); }
+  .social-note { font-size: 13px; color: var(--gray); }
+
+  /* ─── FAQ ─── */
+  .faq-list { max-width: 740px; display: flex; flex-direction: column; gap: 8px; margin-top: 48px; }
+  details.faq-item { background: var(--bg-card); border: 1px solid rgba(255,255,255,0.06); border-radius: 12px; overflow: hidden; transition: border-color 0.2s; }
+  details.faq-item[open] { border-color: rgba(0,212,170,0.25); }
+  details.faq-item summary { padding: 20px 24px; font-size: 16px; font-weight: 600; cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 16px; color: var(--white); user-select: none; transition: color 0.2s; }
+  details.faq-item summary::-webkit-details-marker { display: none; }
+  details.faq-item summary::after { content: '+'; color: var(--accent); font-size: 22px; font-weight: 300; flex-shrink: 0; line-height: 1; }
+  details.faq-item[open] summary::after { content: '−'; }
+  details.faq-item summary:hover { color: var(--accent); }
+  .faq-answer { padding: 16px 24px 24px; font-size: 15px; color: var(--gray-light); line-height: 1.75; border-top: 1px solid rgba(255,255,255,0.04); }
+
+  /* ─── CTA ─── */
+  .final-cta { padding: 80px 0 100px; text-align: center; }
+  .final-cta h2 { font-size: clamp(28px, 4vw, 42px); font-weight: 700; letter-spacing: -0.03em; margin-bottom: 16px; line-height: 1.2; }
+  .final-cta p { font-size: 17px; color: var(--gray); max-width: 480px; margin: 0 auto 32px; line-height: 1.65; }
+  .cta-email-note { margin-top: 16px; font-size: 13px; color: var(--gray); }
+  .cta-email-note a { color: var(--accent); text-decoration: none; }
+  .cta-email-note a:hover { text-decoration: underline; }
+
+  /* ─── RESPONSIVE ─── */
+  .alt-comp-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+  @media (max-width: 768px) {
+    section { padding: 60px 0; }
+    .alt-hero { padding-top: 120px; }
+    .pain-cards { grid-template-columns: 1fr; }
+    .split-compare { grid-template-columns: 1fr; }
+    .who-cards { grid-template-columns: 1fr; }
+    .quote-cards { grid-template-columns: 1fr; }
+    .deep-dive-grid { grid-template-columns: 1fr; gap: 28px; }
+    .migration-steps { flex-direction: column; gap: 16px; }
+    .hero-ctas { flex-direction: column; align-items: stretch; }
+    .hero-ctas .btn-primary, .hero-ctas .btn-alt { text-align: center; }
+    .alt-comp-table { min-width: 500px; }
+  }
+
+  @media (max-width: 480px) {
+    .container { padding: 0 16px; }
+    section { padding: 44px 0; }
+    .section-title { font-size: clamp(22px, 7vw, 30px); }
+    .alt-hero h1 { font-size: clamp(26px, 8vw, 36px); }
+    .pain-card, .who-card { padding: 24px 18px; }
+    .faq-item summary { font-size: 14px; }
+    .hero-ctas { gap: 10px; }
+  }
+---
+
+<!-- ─── NAV ─── -->
+{% include "partials/nav-site.njk" %}
+
+<!-- ─── HERO ─── -->
+<section class="alt-hero">
+  <div class="container">
+    <div class="breadcrumb">
+      <a href="/">Preto.ai</a><span>›</span>LangSmith Alternative
+    </div>
+    <div class="hero-badge">LangSmith Alternative</div>
+    <h1>The LangSmith alternative that<br><span class="accent">reduces costs, not just traces them.</span></h1>
+    <p class="subtitle">
+      LangSmith traces your LangChain runs. Preto tells you what to change to cut the bill — ranked recommendations, dollar estimates per finding, and budget enforcement at the proxy level. No SDK changes required.
+    </p>
+    <div class="hero-ctas">
+      <a href="{{ site.signupUrl }}" class="btn-primary">Book a Demo →</a>
+      <a href="#comparison" class="btn-secondary">See the Comparison</a>
+    </div>
+    <p class="trust-line">No credit card. No SDK. Works with your existing LangChain code.</p>
+  </div>
+</section>
+
+<!-- ─── PAIN ─── -->
+<section id="why">
+  <div class="container">
+    <div class="section-label">Why Teams Look for Alternatives</div>
+    <h2 class="section-title">LangSmith is excellent at tracing. That's also where it stops.</h2>
+    <p class="section-intro">LangSmith is the standard tool for debugging and evaluating LangChain applications. If you're building agents and need step-level visibility, it's genuinely great. Teams that look for alternatives have already solved the debugging problem — now they need to actually reduce the LLM bill.</p>
+    <div class="pain-cards">
+      <div class="pain-card">
+        <span class="card-icon">🔗</span>
+        <h3>SDK-first means code changes, not URL changes.</h3>
+        <p>LangSmith requires the LangChain SDK to instrument your code. If you're not using LangChain — or want monitoring without a framework dependency — you need something that works at the HTTP layer instead. Preto is a proxy: one URL change, works with any OpenAI-compatible client.</p>
+      </div>
+      <div class="pain-card">
+        <span class="card-icon">📈</span>
+        <h3>Traces show steps. They don't rank savings opportunities.</h3>
+        <p>LangSmith gives you granular execution traces. What it doesn't give you is a ranked list of "change this call to GPT-4o-mini and save $847/month." Preto analyzes traffic patterns automatically and surfaces the highest-dollar optimizations first — no trace spelunking required.</p>
+      </div>
+      <div class="pain-card">
+        <span class="card-icon">💰</span>
+        <h3>No budget enforcement. Only observation.</h3>
+        <p>LangSmith is an observation tool. When spend spikes, it shows you the traces — it doesn't stop the spend. Preto enforces hard budget limits at the proxy level: when a threshold is hit, requests are blocked before they reach OpenAI. No runaway cost surprises.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── QUICK COMPARE ─── -->
+<section>
+  <div class="container">
+    <div class="section-label">Quick Comparison</div>
+    <h2 class="section-title">Two very different tools for the LLM stack.</h2>
+    <div class="split-compare">
+      <div class="split-card">
+        <div class="card-header">
+          <span class="card-name">LangSmith</span>
+          <span class="card-tag">Tracing & Evals</span>
+        </div>
+        <p class="card-desc">Built for debugging and evaluating LangChain applications. Deep visibility into chains, agents, and tool calls. Requires LangChain SDK. Best for teams focused on quality and correctness.</p>
+        <div class="strengths-label">Strengths</div>
+        <ul>
+          <li>Step-level chain tracing</li>
+          <li>LLM evaluation frameworks</li>
+          <li>Prompt versioning + management</li>
+          <li>Human feedback collection</li>
+          <li>LangChain native integration</li>
+        </ul>
+        <div class="best-for"><strong>Best for:</strong> Teams debugging LangChain agents and evaluating output quality</div>
+      </div>
+      <div class="split-card preto-card">
+        <div class="card-header">
+          <span class="card-name">Preto.ai</span>
+          <span class="card-tag">Cost Reduction</span>
+        </div>
+        <p class="card-desc">Built for LLM cost reduction. Works as an HTTP proxy — no SDK required. Tells you what to change, estimates savings before you act, and enforces spend limits at the proxy level.</p>
+        <div class="strengths-label">Strengths</div>
+        <ul>
+          <li>Cost tracking per request</li>
+          <li>AI recommendations + dollar estimates</li>
+          <li>Savings dashboard (money recovered)</li>
+          <li>Budget enforcement (hard-block)</li>
+          <li>1-line proxy integration, any framework</li>
+        </ul>
+        <div class="best-for"><strong>Best for:</strong> Teams under pressure to reduce AI API spend</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── FEATURE TABLE ─── -->
+<section id="comparison">
+  <div class="container">
+    <div class="section-label">Feature Comparison</div>
+    <h2 class="section-title">What you get with each tool</h2>
+    <div class="alt-comp-table-wrap"><table class="alt-comp-table">
+      <thead>
+        <tr>
+          <th>Feature</th>
+          <th>LangSmith</th>
+          <th class="col-preto">Preto.ai</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Proxy-based integration (no SDK)</td>
+          <td><span class="check-no">✗</span></td>
+          <td class="col-preto"><span class="check-yes">✓</span></td>
+        </tr>
+        <tr>
+          <td>Cost tracking per request</td>
+          <td><span class="check-partial">Partial</span></td>
+          <td class="col-preto"><span class="check-yes">✓</span></td>
+        </tr>
+        <tr>
+          <td>Chain + agent tracing</td>
+          <td><span class="check-yes">✓</span></td>
+          <td><span class="check-no">✗</span> <span style="font-size:12px;color:var(--gray);margin-left:4px;">not our focus</span></td>
+        </tr>
+        <tr>
+          <td>LLM evaluation + evals</td>
+          <td><span class="check-yes">✓</span></td>
+          <td><span class="check-no">✗</span></td>
+        </tr>
+        <tr>
+          <td>AI cost recommendations</td>
+          <td><span class="check-no">✗</span></td>
+          <td class="col-preto"><span class="check-yes">✓</span></td>
+        </tr>
+        <tr>
+          <td>Dollar savings estimates per finding</td>
+          <td><span class="check-no">✗</span></td>
+          <td class="col-preto"><span class="check-yes">✓</span></td>
+        </tr>
+        <tr>
+          <td>Savings dashboard</td>
+          <td><span class="check-no">✗</span></td>
+          <td class="col-preto"><span class="check-yes">✓</span></td>
+        </tr>
+        <tr>
+          <td>Budget enforcement (hard-block)</td>
+          <td><span class="check-no">✗</span></td>
+          <td class="col-preto"><span class="check-yes">✓</span></td>
+        </tr>
+        <tr>
+          <td>Works without LangChain SDK</td>
+          <td><span class="check-no">✗</span></td>
+          <td class="col-preto"><span class="check-yes">✓</span></td>
+        </tr>
+        <tr>
+          <td>Prompt management</td>
+          <td><span class="check-yes">✓</span></td>
+          <td><span class="check-no">✗</span></td>
+        </tr>
+      </tbody>
+    </table></div>
+    <div class="table-note">LangSmith and Preto solve different problems. Many teams use both: LangSmith for debugging and evals, Preto for cost reduction and budget control.</div>
+  </div>
+</section>
+
+<!-- ─── DEEP DIVE ─── -->
+<section>
+  <div class="container">
+    <div class="section-label">The Real Difference</div>
+    <h2 class="section-title">Tracing vs. reducing.</h2>
+    <div class="deep-dive-grid">
+      <div class="deep-dive-item">
+        <h3>LangSmith answers: what happened in my chain?</h3>
+        <p>LangSmith is purpose-built for LangChain observability. Every step of your chain is traced — tool calls, retrieval steps, model calls, outputs. For teams building complex agents and needing to understand failure modes or improve quality, this trace data is invaluable. It's exactly the right tool for that job.</p>
+      </div>
+      <div class="deep-dive-item">
+        <h3>Preto answers: what should we change, and how much will it save?</h3>
+        <p>Preto works at the HTTP layer — every LLM API call flows through the proxy regardless of which framework made it. It analyzes your traffic patterns with five AI analysis rules and surfaces the highest-dollar optimization opportunities. Each finding includes a projected monthly savings figure so you can prioritize without guessing.</p>
+      </div>
+    </div>
+
+    <div class="rec-demo">
+      <div class="rec-badge-demo">💡 Model Downgrade</div>
+      <div class="rec-title">Switch summarization chain to GPT-4o-mini</div>
+      <div class="rec-body-text">You're running <strong>1,800 summarization requests/day</strong> through GPT-4 in your LangChain pipeline. GPT-4o-mini handles summarization at comparable quality at 97% lower cost per token.</div>
+      <div class="rec-savings-bar">
+        <span class="savings-amount">$1,240</span>
+        <span class="savings-label">estimated savings / month</span>
+      </div>
+    </div>
+    <p class="rec-demo-note">LangSmith would show you this chain's execution trace. Preto surfaces the cost finding automatically, estimates the savings, and tracks when you implement it.</p>
+  </div>
+</section>
+
+<!-- ─── WHO ─── -->
+<section id="who">
+  <div class="container">
+    <div class="section-label">Honest Assessment</div>
+    <h2 class="section-title">Who should use which. Who should use both.</h2>
+    <div class="who-cards">
+      <div class="who-card">
+        <h3>Stay with LangSmith if...</h3>
+        <ul>
+          <li>Your primary need is debugging complex LangChain chains and agents</li>
+          <li>You need step-level execution traces for LLM quality work</li>
+          <li>You're running evaluations and need LangSmith's eval framework</li>
+          <li>Cost reduction isn't your current priority</li>
+        </ul>
+      </div>
+      <div class="who-card switch-card">
+        <h3>Add Preto if...</h3>
+        <ul>
+          <li>Your CFO is asking questions about the AI API bill</li>
+          <li>You have significant LLM costs but don't know which chains are driving them</li>
+          <li>You need budget caps that actually block spend, not just log after</li>
+          <li>You want cost reduction that works across your whole stack, not just LangChain</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ─── MIGRATION ─── -->
+<section id="migration">
+  <div class="container">
+    <div class="section-label">Integration</div>
+    <h2 class="section-title">Add Preto to your LangChain app in one line.</h2>
+    <p class="migration-intro">Preto works at the HTTP layer. Your LangChain code doesn't change — just the base_url your OpenAI client points to. LangSmith can keep running alongside it if you want both.</p>
+
+    <div class="code-block">
+      <div class="code-block-header">
+        <div class="code-dot code-dot-red"></div>
+        <div class="code-dot code-dot-yellow"></div>
+        <div class="code-dot code-dot-green"></div>
+      </div>
+      <div class="code-block-body">
+        <div class="code-line-row">
+          <span class="line-badge line-badge-before">Before</span>
+          <span class="line-code-before">llm = ChatOpenAI(model="gpt-4")</span>
+        </div>
+        <div class="code-line-row">
+          <span class="line-badge line-badge-after">After</span>
+          <span class="line-code-after">llm = ChatOpenAI(model="gpt-4", base_url="https://proxy.preto.ai/v1/openai")</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="migration-steps">
+      <div class="migration-step">
+        <div class="step-num">1</div>
+        <div class="step-text">Add base_url to your ChatOpenAI client</div>
+      </div>
+      <div class="migration-step">
+        <div class="step-num">2</div>
+        <div class="step-text">See your first cost breakdown within minutes</div>
+      </div>
+      <div class="migration-step">
+        <div class="step-num">3</div>
+        <div class="step-text">Get AI recommendations within 24–48 hours</div>
+      </div>
+    </div>
+    <p class="migration-note">No changes to your chains, agents, or tools. No SDK to remove. LangSmith keeps working if you still want traces.</p>
+  </div>
+</section>
+
+<!-- ─── SOCIAL PROOF ─── -->
+<section id="social">
+  <div class="container">
+    <div class="section-label">From Teams Who Added Preto</div>
+    <h2 class="section-title">What they said after switching.</h2>
+    <div class="quote-cards">
+      <div class="quote-card">
+        <p class="quote-text">[Your quote from a team using LangChain + Preto will go here.]</p>
+        <p class="quote-attr"><strong>[Name]</strong>, [Role] at [Company]</p>
+      </div>
+      <div class="quote-card">
+        <p class="quote-text">[Your quote from a team using LangChain + Preto will go here.]</p>
+        <p class="quote-attr"><strong>[Name]</strong>, [Role] at [Company]</p>
+      </div>
+    </div>
+    <p class="social-note">We're in private beta. Quotes coming soon — <a href="mailto:{{ site.author.email }}" style="color:var(--accent);text-decoration:none;">reach out</a> if you want to be first.</p>
+  </div>
+</section>
+
+<!-- ─── FAQ ─── -->
+<section id="faq">
+  <div class="container">
+    <div class="section-label">FAQ</div>
+    <h2 class="section-title">Common questions about LangSmith vs. Preto.ai</h2>
+    <div class="faq-list">
+      <details class="faq-item">
+        <summary>Can I use Preto alongside LangSmith?</summary>
+        <div class="faq-answer">Yes. Preto operates at the HTTP proxy layer, LangSmith at the SDK layer. They don't interfere. Many teams use both: LangSmith for chain tracing and quality evals, Preto for cost reduction and budget enforcement. You keep your LangSmith setup, and just add Preto's base_url to your OpenAI client.</div>
+      </details>
+      <details class="faq-item">
+        <summary>Does Preto require LangChain?</summary>
+        <div class="faq-answer">No. Preto works with any code that makes HTTP calls to OpenAI's API. LangChain, LlamaIndex, raw OpenAI SDK, custom HTTP clients — all work identically. If your code sends requests to OpenAI, Preto can proxy them.</div>
+      </details>
+      <details class="faq-item">
+        <summary>Does Preto.ai work with Anthropic, Gemini, and other providers?</summary>
+        <div class="faq-answer">Preto works with OpenAI, Anthropic, NVIDIA, ElevenLabs, and Deepgram out of the box. That includes Azure OpenAI and any provider using the OpenAI API format. Email {{ site.author.email }} if you need a provider not listed here.</div>
+      </details>
+      <details class="faq-item">
+        <summary>How is Preto.ai pricing compared to LangSmith?</summary>
+        <div class="faq-answer">Preto starts free at 10,000 requests/month. Paid plans start at $99/month (Pro) and $399/month (Business). LangSmith has a free tier and paid plans starting at $39/user/month. The comparison that matters: Preto's recommendations typically surface $2,000–10,000/month in savings within the first week, making the subscription cost insignificant.</div>
+      </details>
+      <details class="faq-item">
+        <summary>Does Preto store my prompt and response content?</summary>
+        <div class="faq-answer">No. By default, Preto logs request metadata only: model name, token counts, latency, cost, and any metadata headers you send (e.g., feature name, user ID). Prompt and response content is never stored. This is a core design principle — see our Privacy Policy for details.</div>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- ─── CTA ─── -->
+<section class="final-cta">
+  <div class="container">
+    <h2>Ready to go from tracing costs<br>to reducing them?</h2>
+    <p>Book a 30-minute demo. We'll show you what your OpenAI spend looks like through Preto — and what we'd recommend cutting first.</p>
+    <a href="{{ site.signupUrl }}" class="btn-primary">Book a Demo →</a>
+    <p class="cta-email-note">Or email <a href="mailto:{{ site.author.email }}">{{ site.author.email }}</a></p>
+  </div>
+</section>
+
+<!-- ─── FOOTER ─── -->
+{% include "partials/footer-site.njk" %}
+
+<script>
+{% include "partials/mobile-nav-toggle.njk" %}
+
+// ─── PostHog Tracking — langsmith-alternative ───
+(function() {
+  if (typeof posthog === 'undefined') return;
+  posthog.capture('competitor_page_viewed', { competitor: 'langsmith', page: 'langsmith-alternative', url: window.location.href });
+  posthog.capture('viewed_alternative_page', { competitor: 'langsmith' });
+  sessionStorage.setItem('_ph_visited_competitor', 'langsmith');
+  document.querySelectorAll('.btn-primary, .btn-secondary').forEach(function(el) {
+    el.addEventListener('click', function() {
+      posthog.capture('cta_clicked', { page: 'langsmith-alternative', label: el.textContent.trim(), href: el.getAttribute('href') || '' });
+    });
+  });
+})();
+</script>

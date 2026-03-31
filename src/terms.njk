@@ -1,0 +1,68 @@
+---
+permalink: /terms/
+layout: layouts/base.njk
+fullTitle: true
+title: "Terms of Service — Preto.ai"
+description: "Preto.ai terms of service. Rules and conditions for using the Preto.ai proxy and dashboard."
+ogType: website
+ogImage: /og-image.png
+pageCSS: |
+  .container { max-width: 740px; margin: 0 auto; padding: 0 24px; }
+  nav .container { max-width: 1100px; }
+  .legal-header { padding: 120px 0 40px; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .legal-header h1 { font-size: 36px; font-weight: 700; margin-bottom: 8px; }
+  .legal-header p { font-size: 14px; color: var(--gray); }
+  .legal-body { padding: 48px 0 80px; color: var(--gray-light); line-height: 1.75; font-size: 16px; }
+  .legal-body h2 { font-size: 20px; font-weight: 700; color: var(--white); margin: 36px 0 12px; }
+  .legal-body p { margin-bottom: 16px; }
+  .legal-body ul { margin: 0 0 16px 20px; }
+  .legal-body li { margin-bottom: 6px; }
+  .legal-body a { color: var(--accent); }
+---
+
+{% include "partials/nav-site.njk" %}
+
+<div class="legal-header">
+  <div class="container">
+    <h1>Terms of Service</h1>
+    <p>Last updated: April 1, 2026</p>
+  </div>
+</div>
+
+<div class="legal-body">
+  <div class="container">
+    <h2>Acceptance</h2>
+    <p>By creating an account or using Preto.ai, you agree to these Terms. If you do not agree, do not use the service.</p>
+
+    <h2>The Service</h2>
+    <p>Preto.ai provides an LLM proxy and cost optimization dashboard. You route your LLM API requests through our proxy endpoint; we log request metadata, generate cost analysis, and surface savings recommendations. We do not modify your requests or store prompt/response content by default.</p>
+
+    <h2>Your Responsibilities</h2>
+    <ul>
+      <li>You are responsible for keeping your Preto.ai API keys and workspace credentials secure.</li>
+      <li>You may not use Preto.ai to proxy requests for illegal content or to circumvent rate limits in ways that violate your LLM provider's terms.</li>
+      <li>You may not resell or sublicense access to the Preto.ai proxy without written permission.</li>
+    </ul>
+
+    <h2>Billing</h2>
+    <p>Paid plans are billed monthly or annually via Stripe. Cancellations take effect at the end of the current billing period. We do not offer refunds for partial months, but we do offer a 14-day trial on Pro and Business plans with no charge if you cancel within 14 days.</p>
+
+    <h2>Uptime and SLA</h2>
+    <p>We target 99.9% proxy uptime. In the event of downtime, your application falls back to direct LLM provider requests (you are never hard-blocked from the LLM during an outage on our side). Business and Scale plans include SLA commitments — contact us for details.</p>
+
+    <h2>Data</h2>
+    <p>You own your data. See our <a href="/privacy/">Privacy Policy</a> for details on how we handle it. On account deletion, your data is purged within 30 days.</p>
+
+    <h2>Limitation of Liability</h2>
+    <p>Preto.ai is provided "as is". We are not liable for any indirect, incidental, or consequential damages arising from use of the service. Our maximum liability is limited to the amount you paid us in the 3 months preceding the claim.</p>
+
+    <h2>Changes</h2>
+    <p>We may update these Terms. We'll notify you by email at least 14 days before material changes take effect.</p>
+
+    <h2>Contact</h2>
+    <p>Questions? Email <a href="mailto:gaurav@preto.ai">gaurav@preto.ai</a>.</p>
+  </div>
+</div>
+
+{% include "partials/footer-site.njk" %}
+{% include "partials/mobile-nav-toggle.njk" %}
