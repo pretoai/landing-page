@@ -1244,25 +1244,7 @@ pageCSS: |
 ---
 
 <!-- ─── NAV ─── -->
-<nav>
-  <div class="container">
-    <a href="#" class="logo">
-      <img src="/icon.png" alt="Preto.ai icon" class="logo-icon">
-      <span class="logo-name">Preto<span class="accent">.ai</span></span>
-    </a>
-    <div class="nav-links">
-      <a href="#features">Features</a>
-      <a href="#pricing">Pricing</a>
-      <a href="#how">How It Works</a>
-      <a href="/alternatives.html">Alternatives</a>
-      <a href="/blog/">Blog</a>
-    </div>
-    <a href="{{ site.signupUrl }}" class="cta-nav">Start Free</a>
-    <button class="nav-hamburger" aria-label="Toggle menu" aria-expanded="false">
-      <span></span><span></span><span></span>
-    </button>
-  </div>
-</nav>
+{% include "partials/nav-site.njk" %}
 
 <!-- ─── HERO ─── -->
 <section class="hero" id="hero">
@@ -1300,7 +1282,7 @@ pageCSS: |
 <section class="social-proof">
   <div class="container">
     <div class="founder-note">
-      <img src="gaurav.jpg" alt="Gaurav Dagade" class="founder-avatar" onerror="this.style.display='none'">
+      <img src="/gaurav.png" alt="Gaurav Dagade" class="founder-avatar" onerror="this.style.display='none'">
       <div>
         <blockquote>
           "I kept seeing teams waste 40–60% of their LLM spend on model choices they never revisited. A GPT-4 call that costs $0.06 could run on GPT-5 Mini for $0.002 — same quality. One URL change shouldn't be this hard to justify. So I built Preto to make the ROI obvious in under an hour."

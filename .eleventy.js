@@ -17,8 +17,8 @@ export default function(eleventyConfig) {
     return new Date(dateObj).toISOString().slice(0, 10);
   });
 
-  // Pass through all static assets unchanged
-  eleventyConfig.addPassthroughCopy("public");
+  // Pass through all static assets — copy public/ contents to _site/ root
+  eleventyConfig.addPassthroughCopy({ "public": "." });
 
   // Blog posts collection sorted newest-first (requires articleTag to exclude index/feed pages)
   eleventyConfig.addCollection("blogPosts", (api) =>
