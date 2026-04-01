@@ -1,5 +1,6 @@
 import rss from "@11ty/eleventy-plugin-rss";
 import navigation from "@11ty/eleventy-navigation";
+
 export default function(eleventyConfig) {
   eleventyConfig.addPlugin(rss);
   eleventyConfig.addPlugin(navigation);
