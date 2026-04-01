@@ -89,6 +89,10 @@ pageCSS: |
   /* Skip link */
   .skip-link { position: absolute; top: -100%; left: 16px; background: var(--accent); color: var(--bg); padding: 8px 16px; border-radius: 6px; font-size: 14px; font-weight: 600; z-index: 200; }
   .skip-link:focus { top: 12px; }
+  .breadcrumb { font-size: 13px; color: var(--gray); padding: 20px 0 0; }
+  .breadcrumb a { color: var(--gray); text-decoration: none; transition: color 0.2s; }
+  .breadcrumb a:hover { color: var(--accent); }
+  .breadcrumb span { margin: 0 8px; opacity: 0.4; }
   
   /* Hero */
   .calc-hero { padding: 64px 0 40px; text-align: center; }
@@ -304,6 +308,12 @@ pageCSS: |
 <a href="#main" class="skip-link">Skip to content</a>
 
 {% include "partials/nav-site.njk" %}
+
+<div class="container">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/">Preto.ai</a><span>›</span><a href="/tools/">Tools</a><span>›</span>LLM Cost Calculator
+  </nav>
+</div>
 
 <header class="calc-hero">
   <div class="container">

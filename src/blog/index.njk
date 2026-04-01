@@ -8,6 +8,32 @@ ogImage: /blog/llm-api-pricing-2026/og-llm-pricing-2026.png
 posthogEvent: viewed_blog_index
 permalink: /blog/
 rssFeed: true
+headExtra: |
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Blog",
+    "name": "Preto.ai — LLM Cost Optimization Blog",
+    "description": "LLM cost optimization guides, API pricing breakdowns, and practical advice for teams managing AI infrastructure spend.",
+    "url": "https://preto.ai/blog/",
+    "publisher": {
+      "@type": "Organization",
+      "name": "Preto.ai",
+      "url": "https://preto.ai",
+      "logo": { "@type": "ImageObject", "url": "https://preto.ai/icon.png" }
+    }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://preto.ai/" },
+      { "@type": "ListItem", "position": 2, "name": "Blog", "item": "https://preto.ai/blog/" }
+    ]
+  }
+  </script>
 pageCSS: |
   body { color: var(--gray-light); }
   a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
@@ -18,7 +44,11 @@ pageCSS: |
   .nav-hamburger[aria-expanded="true"] span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
   .nav-hamburger[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
   .nav-hamburger[aria-expanded="true"] span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
-  .blog-header { padding: 120px 0 48px; border-bottom: 1px solid var(--border); }
+  .breadcrumb { font-size: 13px; color: var(--gray); padding: 100px 0 0; }
+  .breadcrumb a { color: var(--gray); text-decoration: none; transition: color 0.2s; }
+  .breadcrumb a:hover { color: var(--accent); }
+  .breadcrumb span { margin: 0 8px; opacity: 0.4; }
+  .blog-header { padding: 32px 0 48px; border-bottom: 1px solid var(--border); }
   .blog-header h1 { font-size: 36px; font-weight: 700; color: var(--white); margin-bottom: 12px; }
   .blog-header p { font-size: 17px; color: var(--gray); max-width: 480px; }
   .proof-line { margin-top: 20px; font-size: 13px; color: var(--gray); letter-spacing: 0.3px; }
@@ -79,6 +109,12 @@ pageCSS: |
 
 {% set navActive = 'blog' %}
 {% include "partials/nav-site.njk" %}
+
+<div class="container">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/">Preto.ai</a><span>›</span>Blog
+  </nav>
+</div>
 
 <header class="blog-header">
   <div class="container">
