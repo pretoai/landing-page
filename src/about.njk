@@ -30,9 +30,23 @@ headExtra: |
     "description": "Software engineer with 11 years of engineering leadership. Built Preto.ai to help AI product teams cut LLM costs by 40–60%."
   }
   </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://preto.ai/" },
+      { "@type": "ListItem", "position": 2, "name": "About", "item": "https://preto.ai/about/" }
+    ]
+  }
+  </script>
 pageCSS: |
   .container { max-width: 740px; margin: 0 auto; padding: 0 24px; }
   nav .container { max-width: 1100px; }
+  .breadcrumb { font-size: 13px; color: var(--gray); padding: 100px 0 0; }
+  .breadcrumb a { color: var(--gray); text-decoration: none; transition: color 0.2s; }
+  .breadcrumb a:hover { color: var(--accent); }
+  .breadcrumb span { margin: 0 8px; opacity: 0.4; }
   .about-header { padding: 120px 0 48px; border-bottom: 1px solid rgba(255,255,255,0.06); }
   .about-header-inner { display: flex; gap: 32px; align-items: flex-start; }
   .about-avatar { width: 80px; height: 80px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(0,212,170,0.3); flex-shrink: 0; }
@@ -58,6 +72,12 @@ pageCSS: |
 ---
 
 {% include "partials/nav-site.njk" %}
+
+<div class="container">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/">Preto.ai</a><span>›</span>About
+  </nav>
+</div>
 
 <div class="about-header">
   <div class="container">

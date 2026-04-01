@@ -2,3 +2,22 @@ User-agent: *
 Allow: /
 
 Sitemap: https://preto.ai/sitemap.xml
+
+# AI Crawlers
+User-agent: GPTBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+# llms.txt for AI language models
+# https://preto.ai/llms.txt
