@@ -357,6 +357,8 @@ return response</code></pre>
 
     <p>If both numbers justify the effort, start with exact caching only. Run it for two weeks. Then add semantic caching on top and compare the marginal improvement. If semantic caching only adds 5-8 percentage points over exact caching, the false positive risk may not justify the complexity.</p>
 
+    <p>Before you build, it's worth knowing what your current duplicate rate actually is. Preto's proxy detects exact and near-duplicate requests automatically — use the <a href="/tools/llm-cost-calculator/">LLM cost calculator</a> to estimate savings, or see how Preto compares to tools like <a href="/helicone-alternative/">Helicone</a> and <a href="/langfuse-alternative/">Langfuse</a> that don't include caching detection.</p>
+
     <!-- ─── FAQ ─── -->
     <section class="faq-section">
       <h2>Frequently Asked Questions</h2>
