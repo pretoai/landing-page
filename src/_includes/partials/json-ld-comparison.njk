@@ -5,6 +5,8 @@
   "headline": {{ (ogTitle or title) | dump | safe }},
   "description": {{ description | dump | safe }},
   "image": "{{ site.url }}{{ ogImage }}",
+  {% if date %}"datePublished": "{{ date | dateToRfc3339 }}",{% endif %}
+  {% if dateModified %}"dateModified": "{{ dateModified | dateToRfc3339 }}",{% elif date %}"dateModified": "{{ date | dateToRfc3339 }}",{% endif %}
   "author": {
     "@type": "Person",
     "name": "{{ site.author.name }}",
