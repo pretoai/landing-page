@@ -1259,7 +1259,7 @@ pageCSS: |
         See Your Savings in 5 Minutes
         <span>→</span>
       </a>
-      <a href="#how" class="btn-secondary" id="hero-cta-secondary">See How It Works</a>
+      <button class="btn-secondary" id="hero-cta-demo" onclick="Calendly.initPopupWidget({url:'https://calendly.com/gaurav-preto/15min?hide_event_type_details=1&hide_gdpr_banner=1&primary_color=00d4aa'});return false;">Book a Demo</button>
     </div>
     <p class="hero-trust">10K requests free. No credit card. No SDK required.</p>
   </div>
@@ -1672,6 +1672,7 @@ pageCSS: |
       <a href="{{ site.signupUrl }}" class="btn-primary" id="final-cta-signup" style="font-size: 17px; padding: 16px 40px;">
         Create Free Account →
       </a>
+      <button class="btn-secondary" id="final-cta-demo" style="font-size: 17px; padding: 16px 40px;" onclick="Calendly.initPopupWidget({url:'https://calendly.com/gaurav-preto/15min?hide_event_type_details=1&hide_gdpr_banner=1&primary_color=00d4aa'});return false;">Book a Demo</button>
     </div>
     <p class="hero-trust" style="margin-bottom: 16px;">No credit card. Free up to 10K requests. If Pro doesn't find 2x its cost in savings within 30 days, cancel free.</p>
     <p class="cta-fallback">Want me to set it up for you? Reply to <a href="mailto:{{ site.author.email }}">{{ site.author.email }}</a> with your provider and I'll configure the proxy in 2 minutes.</p>
@@ -1749,6 +1750,20 @@ document.addEventListener('DOMContentLoaded', function () {
     heroSecondary.addEventListener('click', function () {
       posthog.capture('cta_clicked', { location: 'hero', label: 'See How It Works' });
       _phCheckPricingCta();
+    });
+  }
+
+  var heroDemo = document.getElementById('hero-cta-demo');
+  if (heroDemo) {
+    heroDemo.addEventListener('click', function () {
+      posthog.capture('cta_clicked', { location: 'hero', label: 'Book a Demo' });
+    });
+  }
+
+  var finalDemo = document.getElementById('final-cta-demo');
+  if (finalDemo) {
+    finalDemo.addEventListener('click', function () {
+      posthog.capture('cta_clicked', { location: 'final_cta', label: 'Book a Demo' });
     });
   }
 
@@ -1872,3 +1887,7 @@ document.addEventListener('DOMContentLoaded', function () {
 </script>
 
 <!-- Waitlist form removed — direct signup flow via app.preto.ai -->
+
+<!-- Calendly popup widget -->
+<link href="https://assets.calendly.com/assets/external/widget.css" rel="stylesheet">
+<script src="https://assets.calendly.com/assets/external/widget.js" async></script>
