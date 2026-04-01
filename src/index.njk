@@ -1259,7 +1259,7 @@ pageCSS: |
         See Your Savings in 5 Minutes
         <span>→</span>
       </a>
-      <button class="btn-secondary" id="hero-cta-demo" onclick="Calendly.initPopupWidget({url:'https://calendly.com/gaurav-preto/15min?hide_event_type_details=1&hide_gdpr_banner=1&primary_color=00d4aa'});return false;">Book a Demo</button>
+      <button class="btn-secondary" id="hero-cta-demo">Book a Demo</button>
     </div>
     <p class="hero-trust">10K requests free. No credit card. No SDK required.</p>
   </div>
@@ -1672,7 +1672,7 @@ pageCSS: |
       <a href="{{ site.signupUrl }}" class="btn-primary" id="final-cta-signup" style="font-size: 17px; padding: 16px 40px;">
         Create Free Account →
       </a>
-      <button class="btn-secondary" id="final-cta-demo" style="font-size: 17px; padding: 16px 40px;" onclick="Calendly.initPopupWidget({url:'https://calendly.com/gaurav-preto/15min?hide_event_type_details=1&hide_gdpr_banner=1&primary_color=00d4aa'});return false;">Book a Demo</button>
+      <button class="btn-secondary" id="final-cta-demo" style="font-size: 17px; padding: 16px 40px;">Book a Demo</button>
     </div>
     <p class="hero-trust" style="margin-bottom: 16px;">No credit card. Free up to 10K requests. If Pro doesn't find 2x its cost in savings within 30 days, cancel free.</p>
     <p class="cta-fallback">Want me to set it up for you? Reply to <a href="mailto:{{ site.author.email }}">{{ site.author.email }}</a> with your provider and I'll configure the proxy in 2 minutes.</p>
@@ -1888,6 +1888,36 @@ document.addEventListener('DOMContentLoaded', function () {
 
 <!-- Waitlist form removed — direct signup flow via app.preto.ai -->
 
-<!-- Calendly popup widget -->
-<link href="https://assets.calendly.com/assets/external/widget.css" rel="stylesheet">
-<script src="https://assets.calendly.com/assets/external/widget.js" async></script>
+<!-- Calendly popup — lazy loaded on first demo click -->
+<script>
+(function() {
+  var CALENDLY_URL = 'https://calendly.com/gaurav-preto/15min?hide_event_type_details=1&hide_gdpr_banner=1&primary_color=00d4aa';
+  var loaded = false;
+
+  function loadCalendly(cb) {
+    if (loaded) { cb(); return; }
+    var css = document.createElement('link');
+    css.rel = 'stylesheet';
+    css.href = 'https://assets.calendly.com/assets/external/widget.css';
+    document.head.appendChild(css);
+    var js = document.createElement('script');
+    js.src = 'https://assets.calendly.com/assets/external/widget.js';
+    js.onload = function() { loaded = true; cb(); };
+    document.head.appendChild(js);
+  }
+
+  function openCalendly() {
+    loadCalendly(function() {
+      Calendly.initPopupWidget({ url: CALENDLY_URL });
+    });
+  }
+
+  ['hero-cta-demo', 'final-cta-demo'].forEach(function(id) {
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('click', function(e) {
+      e.preventDefault();
+      openCalendly();
+    });
+  });
+})();
+</script>
