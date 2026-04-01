@@ -135,10 +135,8 @@ pageCSS: |
 </footer>
 
 <script>
-// ── Loops newsletter signup ──
+// ── Newsletter signup ──
 (function() {
-  var LOOPS_KEY = 'c0833bc7119fdc19a4d43778af5a86c9';
-
   var emailForm = document.getElementById('blog-email-form');
   if (!emailForm) return;
 
@@ -152,48 +150,31 @@ pageCSS: |
     submitBtn.disabled = true;
     submitBtn.textContent = 'Sending…';
 
-    fetch('https://app.loops.so/api/v1/contacts/create', {
+    fetch('/api/subscribe', {
       method: 'POST',
-      headers: {
-        'Authorization': 'Bearer ' + LOOPS_KEY,
-        'Content-Type': 'application/json'
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         email: email,
         source: 'llm-cheat-sheet-cta',
-        userGroup: 'newsletter'
+        userGroup: 'newsletter',
+        transactionalId: 'cmnf5vjx100kz0iyk8a547957'
       })
     })
     .then(function(res) { return res.json(); })
     .then(function(data) {
-      if (data.success || data.id) {
-        return fetch('https://app.loops.so/api/v1/transactional', {
-          method: 'POST',
-          headers: {
-            'Authorization': 'Bearer ' + LOOPS_KEY,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            transactionalId: 'cmnf5vjx100kz0iyk8a547957',
-            email: email
-          })
-        });
+      if (data.success) {
+        emailForm.innerHTML = '<p style="color:var(--accent);font-weight:600;padding:12px 0;">Check your inbox — it\'s on the way.</p>';
+        if (typeof posthog !== 'undefined') {
+          posthog.capture('blog_email_captured', { source: 'cheat_sheet_cta', email: email });
+          posthog.identify(email);
+        }
       } else {
         submitBtn.disabled = false;
         submitBtn.textContent = 'Send it free';
-        var msg = data.message || 'Something went wrong. Please try again.';
+        var msg = data.error || 'Something went wrong. Please try again.';
         emailInput.setCustomValidity(msg);
         emailInput.reportValidity();
         emailInput.setCustomValidity('');
-        return null;
-      }
-    })
-    .then(function(res) {
-      if (!res) return;
-      emailForm.innerHTML = '<p style="color:var(--accent);font-weight:600;padding:12px 0;">Check your inbox — it\'s on the way.</p>';
-      if (typeof posthog !== 'undefined') {
-        posthog.capture('blog_email_captured', { source: 'cheat_sheet_cta', email: email });
-        posthog.identify(email);
       }
     })
     .catch(function() {
