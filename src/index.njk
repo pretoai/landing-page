@@ -18,11 +18,45 @@ headExtra: |
     "description": "LLM cost optimization proxy that tracks OpenAI, Anthropic, and NVIDIA API costs, surfaces savings recommendations, and enforces spend budgets.",
     "applicationCategory": "BusinessApplication",
     "operatingSystem": "Web",
+    "image": "https://preto.ai/og-image.png",
+    "brand": {"@type": "Brand", "name": "Preto.ai"},
     "offers": [
-      {"@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD", "availability": "https://schema.org/InStock"},
-      {"@type": "Offer", "name": "Pro", "price": "99", "priceCurrency": "USD", "billingIncrement": "month", "availability": "https://schema.org/InStock"},
-      {"@type": "Offer", "name": "Business", "price": "399", "priceCurrency": "USD", "billingIncrement": "month", "availability": "https://schema.org/InStock"},
-      {"@type": "Offer", "name": "Scale", "price": "999", "priceCurrency": "USD", "billingIncrement": "month", "availability": "https://schema.org/InStock"}
+      {
+        "@type": "Offer",
+        "name": "Free",
+        "price": "0",
+        "priceCurrency": "USD",
+        "availability": "https://schema.org/InStock",
+        "hasMerchantReturnPolicy": {"@type": "MerchantReturnPolicy", "applicableCountry": "US", "returnPolicyCategory": "https://schema.org/MerchantReturnNotPermitted"},
+        "shippingDetails": {"@type": "OfferShippingDetails", "shippingRate": {"@type": "MonetaryAmount", "value": "0", "currency": "USD"}, "deliveryTime": {"@type": "ShippingDeliveryTime", "handlingTime": {"@type": "QuantitativeValue", "minValue": 0, "maxValue": 0, "unitCode": "DAY"}, "transitTime": {"@type": "QuantitativeValue", "minValue": 0, "maxValue": 0, "unitCode": "DAY"}}, "shippingDestination": {"@type": "DefinedRegion", "addressCountry": "US"}}
+      },
+      {
+        "@type": "Offer",
+        "name": "Pro",
+        "price": "99",
+        "priceCurrency": "USD",
+        "availability": "https://schema.org/InStock",
+        "hasMerchantReturnPolicy": {"@type": "MerchantReturnPolicy", "applicableCountry": "US", "returnPolicyCategory": "https://schema.org/MerchantReturnNotPermitted"},
+        "shippingDetails": {"@type": "OfferShippingDetails", "shippingRate": {"@type": "MonetaryAmount", "value": "0", "currency": "USD"}, "deliveryTime": {"@type": "ShippingDeliveryTime", "handlingTime": {"@type": "QuantitativeValue", "minValue": 0, "maxValue": 0, "unitCode": "DAY"}, "transitTime": {"@type": "QuantitativeValue", "minValue": 0, "maxValue": 0, "unitCode": "DAY"}}, "shippingDestination": {"@type": "DefinedRegion", "addressCountry": "US"}}
+      },
+      {
+        "@type": "Offer",
+        "name": "Business",
+        "price": "399",
+        "priceCurrency": "USD",
+        "availability": "https://schema.org/InStock",
+        "hasMerchantReturnPolicy": {"@type": "MerchantReturnPolicy", "applicableCountry": "US", "returnPolicyCategory": "https://schema.org/MerchantReturnNotPermitted"},
+        "shippingDetails": {"@type": "OfferShippingDetails", "shippingRate": {"@type": "MonetaryAmount", "value": "0", "currency": "USD"}, "deliveryTime": {"@type": "ShippingDeliveryTime", "handlingTime": {"@type": "QuantitativeValue", "minValue": 0, "maxValue": 0, "unitCode": "DAY"}, "transitTime": {"@type": "QuantitativeValue", "minValue": 0, "maxValue": 0, "unitCode": "DAY"}}, "shippingDestination": {"@type": "DefinedRegion", "addressCountry": "US"}}
+      },
+      {
+        "@type": "Offer",
+        "name": "Scale",
+        "price": "999",
+        "priceCurrency": "USD",
+        "availability": "https://schema.org/InStock",
+        "hasMerchantReturnPolicy": {"@type": "MerchantReturnPolicy", "applicableCountry": "US", "returnPolicyCategory": "https://schema.org/MerchantReturnNotPermitted"},
+        "shippingDetails": {"@type": "OfferShippingDetails", "shippingRate": {"@type": "MonetaryAmount", "value": "0", "currency": "USD"}, "deliveryTime": {"@type": "ShippingDeliveryTime", "handlingTime": {"@type": "QuantitativeValue", "minValue": 0, "maxValue": 0, "unitCode": "DAY"}, "transitTime": {"@type": "QuantitativeValue", "minValue": 0, "maxValue": 0, "unitCode": "DAY"}}, "shippingDestination": {"@type": "DefinedRegion", "addressCountry": "US"}}
+      }
     ],
     "url": "https://preto.ai"
   }
