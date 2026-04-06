@@ -8,7 +8,7 @@ export default {
   author: {
     name: "Gaurav Dagade",
     email: "gaurav@preto.ai",
-    linkedin: "https://linkedin.com/in/gauravdagdev",
+    linkedin: "https://linkedin.com/in/gauravdagde",
     twitter: "https://twitter.com/gauravdagde",
   },
   description: "LLM cost optimization & OpenAI cost tracking",

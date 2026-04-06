@@ -1,0 +1,104 @@
+---
+permalink: /tools/
+layout: layouts/base.njk
+fullTitle: true
+ogType: website
+title: "Free LLM Tools — Cost Calculator & Pricing Cheat Sheet | Preto.ai"
+description: "Free tools for LLM cost estimation and model pricing comparison. Calculate your monthly AI API spend and compare every major model's price per 1K tokens."
+ogTitle: "Free LLM Tools — Preto.ai"
+ogDescription: "Free tools for LLM cost estimation and model pricing comparison."
+ogImage: /og-image.png
+pageCSS: |
+  body { color: var(--gray-light); }
+  .container { max-width: 860px; margin: 0 auto; padding: 0 24px; }
+  nav .container { max-width: 1100px; }
+  .breadcrumb { position: static; font-size: 13px; color: var(--gray); padding: calc(72px + 20px) 0 0; }
+  .breadcrumb a { color: var(--gray); text-decoration: none; transition: color 0.2s; }
+  .breadcrumb a:hover { color: var(--accent); }
+  .breadcrumb span { margin: 0 8px; opacity: 0.4; }
+  .tools-hero { padding: 32px 0 48px; border-bottom: 1px solid var(--border); }
+  .tools-hero h1 { font-size: 36px; font-weight: 700; color: var(--white); margin-bottom: 12px; }
+  .tools-hero p { font-size: 17px; color: var(--gray); max-width: 480px; }
+  .tools-grid { padding: 48px 0; display: flex; flex-direction: column; gap: 16px; }
+  .tool-card { display: block; padding: 28px 24px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-card); text-decoration: none; transition: border-color 0.2s; }
+  .tool-card:hover { border-color: var(--accent); }
+  .tool-card:hover .tool-title { color: var(--accent); }
+  .tool-tag { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+  .tool-title { font-size: 20px; font-weight: 700; color: var(--white); margin-bottom: 8px; transition: color 0.2s; }
+  .tool-desc { font-size: 15px; color: var(--gray); line-height: 1.6; }
+  footer { border-top: 1px solid var(--border); padding: 32px 0; margin-top: 40px; }
+  footer .container { max-width: 1100px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  .copy { font-size: 13px; color: var(--gray); }
+  .links { display: flex; gap: 20px; }
+  .links a { font-size: 13px; color: var(--gray); padding: 4px 0; }
+  .links a:hover { color: var(--white); }
+  @media (max-width: 768px) {
+    .tools-hero h1 { font-size: 28px; }
+    .tools-hero p { font-size: 15px; }
+  }
+  @media (max-width: 480px) {
+    .container { padding: 0 16px; }
+  }
+---
+
+{% set navActive = 'calculator' %}
+{% include "partials/nav-site.njk" %}
+
+<div class="container">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/">Preto.ai</a><span>›</span>Tools
+  </nav>
+</div>
+
+<header class="tools-hero">
+  <div class="container">
+    <h1>Free LLM Tools</h1>
+    <p>Calculators and reference sheets for teams managing LLM API costs.</p>
+  </div>
+</header>
+
+<main id="main">
+  <div class="container">
+    <div class="tools-grid">
+
+      <a href="/tools/llm-cost-calculator/" class="tool-card">
+        <div class="tool-tag">Calculator</div>
+        <div class="tool-title">LLM Cost Calculator</div>
+        <p class="tool-desc">Estimate your monthly AI API spend in 60 seconds. Compare models, enter your usage, and find where you're overspending.</p>
+      </a>
+
+      <a href="/tools/llm-cost-cheat-sheet/" class="tool-card">
+        <div class="tool-tag">Reference</div>
+        <div class="tool-title">LLM Cost Cheat Sheet</div>
+        <p class="tool-desc">Every major model's price per 1K tokens — GPT-4o, Claude, Gemini, DeepSeek, Llama. Input & output pricing, context windows. Updated monthly.</p>
+      </a>
+
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="container">
+    <div class="copy">&copy; {{ site.copyrightYear }} Preto.ai</div>
+    <div class="links">
+      <a href="/">Home</a>
+      <a href="/blog/">Blog</a>
+      <a href="mailto:{{ site.author.email }}">Contact</a>
+      <a href="/privacy">Privacy</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function() {
+  var hamburger = document.querySelector('.nav-hamburger');
+  var menu = document.getElementById('nav-menu');
+  if (hamburger && menu) {
+    hamburger.addEventListener('click', function() {
+      var expanded = hamburger.getAttribute('aria-expanded') === 'true';
+      hamburger.setAttribute('aria-expanded', String(!expanded));
+      menu.classList.toggle('open');
+    });
+  }
+})();
+</script>
