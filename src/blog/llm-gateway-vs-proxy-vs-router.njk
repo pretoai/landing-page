@@ -168,10 +168,10 @@ func (r *Router) Route(req *ChatRequest) RoutingDecision {
   switch {
   case complexity < 0.3:
     // Short, simple: classification, extraction, boolean questions
-    return RoutingDecision{Model: "gpt-4o-mini", Provider: "openai"}
+    return RoutingDecision{Model: "gpt-4.1-nano", Provider: "openai"}
   case complexity < 0.7:
     // Medium: summarization, translation, structured output
-    return RoutingDecision{Model: "gpt-4o", Provider: "openai"}
+    return RoutingDecision{Model: "gpt-4.1", Provider: "openai"}
   default:
     // Complex: multi-step reasoning, code generation, analysis
     return RoutingDecision{Model: "claude-opus-4-6", Provider: "anthropic"}
@@ -192,9 +192,9 @@ func (r *Router) estimateComplexity(req *ChatRequest) float64 {
     <p><strong>Failover routing</strong> — fall back when the primary provider is unavailable:</p>
 
 <pre><code>var providerChain = []RoutingDecision{
-  {Model: "gpt-4o",          Provider: "openai"},
+  {Model: "gpt-4.1",           Provider: "openai"},
   {Model: "claude-sonnet-4-6", Provider: "anthropic"},
-  {Model: "gemini-1.5-pro",  Provider: "google"},
+  {Model: "gemini-2.5-pro",    Provider: "google"},
 }
 
 func (r *Router) RouteWithFailover(req *ChatRequest) RoutingDecision {
@@ -211,11 +211,11 @@ func (r *Router) RouteWithFailover(req *ChatRequest) RoutingDecision {
 <pre><code>func (r *Router) RouteByTag(req *ChatRequest, headers http.Header) RoutingDecision {
   switch headers.Get("X-Preto-Feature") {
   case "support-bot":
-    return RoutingDecision{Model: "gpt-4o-mini", Provider: "openai"}
+    return RoutingDecision{Model: "gpt-4.1-nano", Provider: "openai"}
   case "code-review":
     return RoutingDecision{Model: "claude-sonnet-4-6", Provider: "anthropic"}
   case "report-generation":
-    return RoutingDecision{Model: "gpt-4o", Provider: "openai"}
+    return RoutingDecision{Model: "gpt-4.1", Provider: "openai"}
   default:
     return r.Route(req) // fall back to complexity-based routing
   }

@@ -100,7 +100,7 @@ pageCSS: |
     <p>The hash key must include everything that deterministically affects the output:</p>
 
     <ul>
-      <li><strong>Model name</strong> — <code>gpt-4o</code> and <code>gpt-4o-mini</code> are different requests</li>
+      <li><strong>Model name</strong> — <code>gpt-4.1</code> and <code>gpt-4.1-nano</code> are different requests</li>
       <li><strong>Full messages array</strong> — role and content for every message, including system prompt</li>
       <li><strong>Temperature</strong> — technically, any temperature &gt; 0 makes responses non-deterministic. In practice, temperatures below 0.3 are stable enough to cache safely.</li>
       <li><strong>max_tokens, top_p, frequency_penalty, presence_penalty</strong> — if you set them, include them</li>

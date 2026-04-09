@@ -169,7 +169,7 @@ func scanSSEEvents(data []byte, atEOF bool) (advance int, token []byte, err erro
 
     <p>This is the most expensive failure mode. When a client closes the connection mid-stream — browser tab closed, mobile app backgrounded, network timeout — a naive proxy keeps the upstream request to OpenAI running. OpenAI finishes generating the full completion. You're billed for every token.</p>
 
-    <p>At 1,000 req/s with a 5% disconnect rate and 500 average output tokens: that's 25,000 wasted tokens per second — hundreds of dollars per day at GPT-4o-mini pricing, more at GPT-4o.</p>
+    <p>At 1,000 req/s with a 5% disconnect rate and 500 average output tokens: that's 25,000 wasted tokens per second — hundreds of dollars per day at GPT-4.1-nano pricing, more at GPT-4.1.</p>
 
     <p>The fix is Go context propagation. Pass the client's request context to the upstream HTTP call. When the client disconnects, Go's <code>net/http</code> server cancels the request context, which cascades to the upstream call:</p>
 
@@ -205,7 +205,7 @@ func scanSSEEvents(data []byte, atEOF bool) (advance int, token []byte, err erro
 
     <h2>Failure 3: Backpressure and Unbounded Buffering</h2>
 
-    <p>OpenAI streams tokens at roughly 50–100 tokens per second for GPT-4o. A client on a fast connection reads faster than that — no problem. A client on a slow connection, or one that's processing each chunk before reading the next, can fall behind.</p>
+    <p>OpenAI streams tokens at roughly 50–100 tokens per second for GPT-4.1. A client on a fast connection reads faster than that — no problem. A client on a slow connection, or one that's processing each chunk before reading the next, can fall behind.</p>
 
     <p>If your proxy writes to the client's <code>ResponseWriter</code> synchronously, Go's HTTP server buffers unread data in kernel socket buffers. Those buffers are bounded (typically 64KB–256KB per connection). When they fill, the <code>Write()</code> call blocks — which blocks your upstream reader — which causes the upstream TCP window to fill — which causes OpenAI's server to pause sending. The stream stalls.</p>
 
