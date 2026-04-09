@@ -386,6 +386,19 @@ pageCSS: |
     color: var(--accent);
   }
   
+  .inception-badge-wrap {
+    display: flex;
+    justify-content: center;
+    margin-top: 32px;
+    opacity: 0.85;
+    transition: opacity 0.2s;
+  }
+  .inception-badge-wrap:hover { opacity: 1; }
+  .inception-badge {
+    width: 160px;
+    height: auto;
+  }
+
   @media (max-width: 768px) {
     .founder-note {
       flex-direction: column;
@@ -395,6 +408,7 @@ pageCSS: |
     .tech-badges {
       gap: 20px;
     }
+    .inception-badge { width: 130px; }
   }
   
   /* ─── PROBLEM SECTION ─── */
@@ -1283,7 +1297,7 @@ pageCSS: |
 <!-- ─── HERO ─── -->
 <section class="hero" id="hero">
   <div class="container">
-    <div class="hero-badge">Teams save 40–60% on LLM costs · Free to Start</div>
+    <div class="hero-badge">Teams save 40–60% on LLM costs · Free to Start · NVIDIA Inception Member</div>
     <h1>Stop losing money on AI.<br><span class="accent">Most teams cut costs 40–60%</span><br>in the first 30 days.</h1>
     <p class="subtitle">
       Preto sits between your app and your LLM provider. It finds which calls use the wrong model, which users are unprofitable, and exactly what to change — each recommendation with a projected dollar savings. The OpenAI dashboard shows you spend. Preto shows you waste.
@@ -1339,6 +1353,16 @@ pageCSS: |
         <div class="badge-label">Performance</div>
         <div class="badge-values"><span class="accent">&lt;50ms</span> p95 · 5,000+ req/s</div>
       </div>
+    </div>
+    <div class="inception-badge-wrap">
+      <img
+        src="/images/nvidea-inception/nvidia-inception-program-badge-rgb-for-screen.svg"
+        alt="NVIDIA Inception Program Member"
+        class="inception-badge"
+        width="160"
+        height="auto"
+        loading="lazy"
+      />
     </div>
   </div>
 </section>
