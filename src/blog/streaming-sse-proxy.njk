@@ -1,0 +1,345 @@
+---
+layout: layouts/blog-post.njk
+title: "Streaming SSE Proxying for LLM APIs: The Hard Parts"
+description: "SSE proxying looks simple until you hit production. Here are the four failure modes — chunk corruption, token leaks on disconnect, backpressure, and mid-stream errors — and the Go patterns that fix them."
+ogTitle: "Streaming SSE Proxying for LLM APIs: The Hard Parts"
+ogDescription: "A naive io.Copy works in development. In production it leaks tokens on disconnect, corrupts chunks under load, and can't recover from mid-stream errors. The Go patterns that fix all four."
+ogImage: /blog/streaming-sse-proxy/og-streaming-sse-proxy.png
+date: 2026-04-09
+dateModified: 2026-04-09
+articleTag: Technical Deep Dive
+readTime: 9 min read
+posthogSlug: streaming-sse-proxy
+permalink: /blog/streaming-sse-proxy/
+faqItems:
+  - q: "What is SSE (Server-Sent Events) in the context of LLM APIs?"
+    a: "Server-Sent Events is the streaming protocol OpenAI, Anthropic, and other LLM providers use to stream tokens back to the client as they're generated. Instead of waiting for the full response, the client receives a series of newline-delimited JSON chunks prefixed with 'data: ', each containing a partial completion. The stream ends with a 'data: [DONE]' sentinel. SSE uses a standard HTTP response with Content-Type: text/event-stream — no WebSocket required."
+  - q: "Why does LLM SSE proxying cause token leaks?"
+    a: "When a client disconnects mid-stream, a naive proxy keeps the upstream connection to OpenAI open. OpenAI continues generating tokens until the full completion is done — tokens you're billed for but that no client ever receives. The fix: wire the client's request context to the upstream request. When the client disconnects, Go's context cancellation propagates to the upstream HTTP call and terminates it."
+  - q: "How do you handle errors mid-stream in an SSE proxy?"
+    a: "Once you've sent HTTP 200 and the response headers, you can't change the status code. If OpenAI returns an error mid-stream, you need to signal it in-band: send a final SSE event with an error payload (data: {\"error\": \"...\"}) and close the connection. Clients that handle streaming responses should check for this error event in addition to the HTTP status code."
+  - q: "How do you track token costs on streaming LLM responses?"
+    a: "Add stream_options: {include_usage: true} to the OpenAI request body. OpenAI sends a final chunk with the full usage stats (prompt_tokens, completion_tokens) before the [DONE] sentinel. Your proxy captures this final chunk, records the usage, and passes it through to the client. This adds zero latency — the usage chunk arrives after all content tokens have already streamed."
+  - q: "What is backpressure in SSE proxying?"
+    a: "Backpressure happens when the client reads slower than the upstream LLM sends. If your proxy buffers naively, memory grows unboundedly under slow clients. The fix: use a bounded channel between the upstream reader and the downstream writer. If the buffer fills, you have two options — drop events (acceptable for some use cases) or close the connection and let the client retry."
+breadcrumbText: "SSE Proxy: The Hard Parts"
+pageCSS: |
+  .failure-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 28px 0;
+  }
+  .failure-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .failure-card .failure-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: #FF6B6B;
+    margin-bottom: 8px;
+    font-family: var(--mono);
+  }
+  .failure-card h4 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--white);
+    margin-bottom: 8px;
+  }
+  .failure-card p {
+    font-size: 14px;
+    color: var(--gray-light);
+    margin: 0;
+    line-height: 1.6;
+  }
+  @media (max-width: 640px) {
+    .failure-grid { grid-template-columns: 1fr; }
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<!-- ─── ARTICLE BODY ─── -->
+<article class="article-body">
+  <div class="container">
+
+    <p>OpenAI streaming looks simple from the outside. Set <code>stream: true</code>, iterate the response, pipe it to the client. One afternoon of work.</p>
+
+    <p>Then you ship it. A client disconnects mid-generation and you eat 2,000 tokens nobody received. A slow mobile client causes your proxy's memory to climb. An OpenAI rate limit hits after you've already sent a 200. Here's what actually happens when you proxy SSE at scale — and the patterns that fix each failure mode.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> There are four production failure modes in SSE proxying: chunk boundary corruption, token leaks on client disconnect, unbounded buffering under backpressure, and mid-stream errors after a 200 is already sent.<br>
+      <strong>2.</strong> Each has a clear fix — all implemented in ~50 lines of Go.<br>
+      <strong>3.</strong> Preto proxies 5,000+ streaming req/s at &lt;50ms p95 overhead. These are the patterns running in production.</p>
+    </div>
+
+    <h2>How LLM SSE Actually Works</h2>
+
+    <p>OpenAI's streaming response is plain HTTP with <code>Content-Type: text/event-stream</code>. The body is a sequence of newline-delimited frames:</p>
+
+<pre><code>data: {"id":"chatcmpl-...","choices":[{"delta":{"content":"Hello"},...}]}
+
+data: {"id":"chatcmpl-...","choices":[{"delta":{"content":" world"},...}]}
+
+data: [DONE]</code></pre>
+
+    <p>Each event is <code>data: {JSON}\n\n</code> — a line starting with <code>data: </code>, then a blank line as a separator. The stream ends with the literal <code>data: [DONE]\n\n</code> sentinel.</p>
+
+    <p>A proxy needs to read this upstream, optionally inspect or annotate the frames, and write them downstream to the client without adding latency or modifying the framing. That's the theory. Here's what breaks in practice.</p>
+
+    <div class="failure-grid">
+      <div class="failure-card">
+        <div class="failure-label">Failure Mode 1</div>
+        <h4>Chunk boundary corruption</h4>
+        <p>TCP delivers what it wants. A single SSE event may arrive split across multiple reads, or multiple events in one read.</p>
+      </div>
+      <div class="failure-card">
+        <div class="failure-label">Failure Mode 2</div>
+        <h4>Token leak on disconnect</h4>
+        <p>Client closes the connection. Your proxy keeps the upstream open. OpenAI generates 1,800 more tokens nobody receives. You pay for all of them.</p>
+      </div>
+      <div class="failure-card">
+        <div class="failure-label">Failure Mode 3</div>
+        <h4>Backpressure and OOM</h4>
+        <p>A slow client reads slower than OpenAI sends. Your buffer grows unboundedly. Under load, this kills the process.</p>
+      </div>
+      <div class="failure-card">
+        <div class="failure-label">Failure Mode 4</div>
+        <h4>Mid-stream errors</h4>
+        <p>OpenAI returns a 429 or 503 after you've already sent <code>HTTP 200</code> downstream. You can't send a new status code. The client sees a truncated stream with no explanation.</p>
+      </div>
+    </div>
+
+    <h2>Failure 1: The Chunk Boundary Problem</h2>
+
+    <p>If you only need to pass the stream through without inspecting it, <code>io.Copy</code> is fine — TCP handles reassembly. The problem comes when you need to inspect each SSE frame: to extract token counts, inject annotations, or filter events.</p>
+
+    <p>The wrong approach: read into a fixed buffer and parse what you get. A single <code>Read()</code> call may return half an event, two events, or anything in between.</p>
+
+    <p>The right approach: use Go's <code>bufio.Scanner</code> with a custom split function that understands SSE framing:</p>
+
+<pre><code>func proxySSE(upstream io.ReadCloser, w http.ResponseWriter, onEvent func([]byte)) {
+  scanner := bufio.NewScanner(upstream)
+  scanner.Split(scanSSEEvents) // custom split — see below
+
+  flusher := w.(http.Flusher)
+
+  for scanner.Scan() {
+    line := scanner.Bytes()
+    w.Write(line)
+    w.Write([]byte("\n\n"))
+    flusher.Flush() // push each event to the client immediately
+
+    if onEvent != nil && bytes.HasPrefix(line, []byte("data: ")) {
+      onEvent(line[6:]) // strip "data: " prefix before passing to handler
+    }
+  }
+}
+
+// scanSSEEvents splits on double-newline (SSE event boundary)
+func scanSSEEvents(data []byte, atEOF bool) (advance int, token []byte, err error) {
+  if atEOF && len(data) == 0 {
+    return 0, nil, nil
+  }
+  if i := bytes.Index(data, []byte("\n\n")); i >= 0 {
+    return i + 2, bytes.TrimRight(data[:i], "\n"), nil
+  }
+  if atEOF {
+    return len(data), bytes.TrimRight(data, "\n"), nil
+  }
+  return 0, nil, nil // request more data
+}</code></pre>
+
+    <p>The <code>Flusher</code> call on every event is critical. Without it, Go's <code>http.ResponseWriter</code> buffers writes and the client gets chunks in batches — defeating the purpose of streaming.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to see exactly how much overhead your streaming proxy adds?</strong></p>
+      <p>Preto tracks proxy overhead vs. provider TTFT per request. See where your milliseconds go.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Your LLM Costs Free — 10K Requests Included</a>
+      <p class="cta-micro">No credit card required. Works with OpenAI, Anthropic, and more.</p>
+    </div>
+
+    <h2>Failure 2: Token Leaks on Client Disconnect</h2>
+
+    <p>This is the most expensive failure mode. When a client closes the connection mid-stream — browser tab closed, mobile app backgrounded, network timeout — a naive proxy keeps the upstream request to OpenAI running. OpenAI finishes generating the full completion. You're billed for every token.</p>
+
+    <p>At 1,000 req/s with a 5% disconnect rate and 500 average output tokens: that's 25,000 wasted tokens per second — hundreds of dollars per day at GPT-4o-mini pricing, more at GPT-4o.</p>
+
+    <p>The fix is Go context propagation. Pass the client's request context to the upstream HTTP call. When the client disconnects, Go's <code>net/http</code> server cancels the request context, which cascades to the upstream call:</p>
+
+<pre><code>func (p *Proxy) handleStream(w http.ResponseWriter, r *http.Request) {
+  // r.Context() is cancelled automatically when the client disconnects
+  ctx := r.Context()
+
+  upstreamReq, err := http.NewRequestWithContext(ctx, "POST",
+    "https://api.openai.com/v1/chat/completions",
+    r.Body,
+  )
+  if err != nil {
+    http.Error(w, "upstream error", 502)
+    return
+  }
+  upstreamReq.Header = r.Header.Clone()
+
+  resp, err := p.client.Do(upstreamReq)
+  if err != nil {
+    if errors.Is(err, context.Canceled) {
+      // client disconnected — upstream cancelled, no token leak
+      return
+    }
+    http.Error(w, "upstream error", 502)
+    return
+  }
+  defer resp.Body.Close()
+
+  // ... proxy the stream
+}</code></pre>
+
+    <p>The key: <code>http.NewRequestWithContext(ctx, ...)</code> instead of <code>http.NewRequest</code>. When the client context is cancelled, Go's HTTP client aborts the upstream connection. OpenAI stops generating. You stop paying.</p>
+
+    <h2>Failure 3: Backpressure and Unbounded Buffering</h2>
+
+    <p>OpenAI streams tokens at roughly 50–100 tokens per second for GPT-4o. A client on a fast connection reads faster than that — no problem. A client on a slow connection, or one that's processing each chunk before reading the next, can fall behind.</p>
+
+    <p>If your proxy writes to the client's <code>ResponseWriter</code> synchronously, Go's HTTP server buffers unread data in kernel socket buffers. Those buffers are bounded (typically 64KB–256KB per connection). When they fill, the <code>Write()</code> call blocks — which blocks your upstream reader — which causes the upstream TCP window to fill — which causes OpenAI's server to pause sending. The stream stalls.</p>
+
+    <p>The dangerous alternative is an unbounded in-memory buffer between the upstream reader and the downstream writer. Under load with many slow clients, this causes OOM.</p>
+
+    <p>Our approach: a bounded channel between reader and writer goroutines, with a timeout on the write side:</p>
+
+<pre><code>func (p *Proxy) streamWithBackpressure(ctx context.Context,
+  upstream io.ReadCloser, w http.ResponseWriter) {
+
+  eventCh := make(chan []byte, 64) // bounded: 64 events max in-flight
+  flusher  := w.(http.Flusher)
+
+  // Reader goroutine: upstream → channel
+  go func() {
+    defer close(eventCh)
+    scanner := bufio.NewScanner(upstream)
+    scanner.Split(scanSSEEvents)
+    for scanner.Scan() {
+      select {
+      case eventCh <- append([]byte{}, scanner.Bytes()...):
+      case <-ctx.Done():
+        return
+      case <-time.After(5 * time.Second):
+        // client too slow — abort
+        return
+      }
+    }
+  }()
+
+  // Writer goroutine: channel → client
+  for event := range eventCh {
+    w.Write(event)
+    w.Write([]byte("\n\n"))
+    flusher.Flush()
+  }
+}</code></pre>
+
+    <p>The 5-second timeout on the channel send is the backpressure relief valve. If the downstream writer hasn't consumed the last event within 5 seconds, the reader goroutine exits — closing the channel — which causes the writer loop to exit cleanly. The upstream connection is cancelled via context.</p>
+
+    <h2>Failure 4: Mid-Stream Errors After HTTP 200</h2>
+
+    <p>HTTP status codes are sent in the response header — before the body. Once you've written <code>200 OK</code> and started streaming, you cannot send a <code>429 Too Many Requests</code> or <code>503</code> if something goes wrong upstream. The client already accepted the response as successful.</p>
+
+    <p>This happens in real production traffic. OpenAI sends a 200 header and begins streaming, then hits an internal rate limit or context overflow mid-generation. The stream ends abruptly. Without handling, the client sees a truncated response with no indication of what happened — and typically retries, paying for partial tokens twice.</p>
+
+    <p>The SSE spec has no built-in error channel. The convention (used by OpenAI themselves in their error handling) is to send a final event with an error payload before closing:</p>
+
+<pre><code>func writeSSEError(w http.ResponseWriter, code string, message string) {
+  flusher, ok := w.(http.Flusher)
+  if !ok {
+    return
+  }
+  errPayload := fmt.Sprintf(
+    `data: {"error":{"code":"%s","message":"%s"}}`+"\n\n",
+    code, message,
+  )
+  w.Write([]byte(errPayload))
+  flusher.Flush()
+}
+
+// In your stream handler, after the scanner loop:
+if err := scanner.Err(); err != nil {
+  if !errors.Is(err, context.Canceled) {
+    writeSSEError(w, "stream_error", "upstream stream interrupted")
+  }
+}</code></pre>
+
+    <p>Clients handling streaming responses should check every <code>data:</code> payload for an <code>error</code> key, not just the HTTP status. This is especially important for retry logic — a truncated stream with an in-band error should retry differently from a clean stream that completed normally.</p>
+
+    <h2>Cost Tracking Without Blocking the Stream</h2>
+
+    <p>One more wrinkle: you can't calculate output token cost until the stream completes. Without the final token count, you'd need to build your own token counter — and you'd still be estimating mid-stream.</p>
+
+    <p>The solution: pass <code>stream_options: {"include_usage": true}</code> in your OpenAI request body. OpenAI sends a final chunk before <code>[DONE]</code> with the exact usage stats:</p>
+
+<pre><code>data: {"id":"...","choices":[],"usage":{"prompt_tokens":142,"completion_tokens":387,"total_tokens":529}}
+
+data: [DONE]</code></pre>
+
+    <p>In your <code>onEvent</code> handler, parse each chunk and look for the <code>usage</code> field. When you find it, record the cost asynchronously (fire the log entry into your channel) and pass the chunk through to the client unmodified. Zero latency added — the usage chunk arrives after all content tokens have already streamed.</p>
+
+    <p>At Preto, we capture this usage chunk and attribute cost to the calling feature, team, and model — giving you per-feature cost breakdown that the OpenAI dashboard doesn't provide. See how we <a href="/blog/clickhouse-llm-logging/">store and aggregate those logs at scale</a>.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What is SSE in the context of LLM APIs?</summary>
+        <div class="faq-answer">
+          Server-Sent Events is the streaming protocol OpenAI, Anthropic, and other providers use to stream tokens as they're generated. Instead of waiting for the full response, the client receives a series of newline-delimited JSON chunks prefixed with <code>data: </code>. The stream ends with <code>data: [DONE]</code>. SSE uses standard HTTP with <code>Content-Type: text/event-stream</code> — no WebSocket required.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Why does LLM SSE proxying cause token leaks?</summary>
+        <div class="faq-answer">
+          When a client disconnects mid-stream, a naive proxy keeps the upstream OpenAI connection open. OpenAI continues generating — tokens you're billed for that no client receives. The fix: use <code>http.NewRequestWithContext(r.Context(), ...)</code> for the upstream call. When the client disconnects, Go cancels the request context, which propagates to the upstream HTTP call and terminates it.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do you handle errors mid-stream in an SSE proxy?</summary>
+        <div class="faq-answer">
+          Once you've sent HTTP 200 and started streaming, you can't change the status code. If OpenAI errors mid-stream, signal it in-band: send a final SSE event with an error payload (<code>data: {"error": {...}}</code>) and close the connection. Clients should check every <code>data:</code> payload for an <code>error</code> key, not just the HTTP status code.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do you track token costs on streaming responses?</summary>
+        <div class="faq-answer">
+          Add <code>stream_options: {"include_usage": true}</code> to the OpenAI request. OpenAI sends a final chunk with full usage stats before the <code>[DONE]</code> sentinel. Your proxy captures this chunk, records the cost asynchronously, and passes it through to the client — zero latency added.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is backpressure in SSE proxying?</summary>
+        <div class="faq-answer">
+          Backpressure occurs when a client reads slower than the upstream LLM sends. If your proxy buffers naively, memory grows unboundedly under slow clients. The fix: a bounded channel between the upstream reader goroutine and the downstream writer goroutine. If the buffer fills within a timeout, close the connection rather than letting it stall indefinitely.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>See what's happening inside your LLM request path.</h3>
+      <p>Preto proxies streaming LLM requests at &lt;50ms p95 overhead — logging cost, latency, and per-feature attribution without blocking a single token. One URL change to get started.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Your LLM Costs Free — Start in 5 Minutes</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    <!-- ─── AUTHOR BIO ─── -->
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

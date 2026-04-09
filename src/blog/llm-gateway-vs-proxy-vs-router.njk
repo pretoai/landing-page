@@ -1,0 +1,399 @@
+---
+layout: layouts/blog-post.njk
+title: "LLM Gateway vs LLM Proxy vs LLM Router: What's the Difference?"
+description: "Everyone calls their product a gateway now. Here's a precise technical definition of each term — proxy, router, gateway — with Go code examples for each layer, and what you actually need at your scale."
+ogTitle: "LLM Gateway vs LLM Proxy vs LLM Router: What's the Difference?"
+ogDescription: "LiteLLM calls itself a proxy and a gateway. Portkey is a gateway. The terms are used interchangeably — but they describe different layers. Precise definitions with code examples for each."
+ogImage: /blog/llm-gateway-vs-proxy-vs-router/og-llm-gateway-vs-proxy-vs-router.png
+date: 2026-04-09
+dateModified: 2026-04-09
+articleTag: Technical Deep Dive
+readTime: 8 min read
+posthogSlug: llm-gateway-vs-proxy-vs-router
+permalink: /blog/llm-gateway-vs-proxy-vs-router/
+faqItems:
+  - q: "What is an LLM proxy?"
+    a: "An LLM proxy is the transport layer between your application and an LLM provider. It intercepts HTTP requests, optionally inspects or modifies them, and forwards them to the provider. A proxy does not decide which model or provider handles the request — it handles how the request gets there. Changes to your app are minimal: update the base_url. Everything else stays the same."
+  - q: "What is an LLM router?"
+    a: "An LLM router is the decision layer that determines which model, provider, or endpoint handles a given request. Routing decisions can be based on task complexity, cost budget, provider availability, or custom rules. A router can be embedded in a proxy or implemented as standalone logic in your application. It decides where traffic goes; the proxy handles getting it there."
+  - q: "What is an LLM gateway?"
+    a: "An LLM gateway is the policy layer — the most feature-complete component. It includes proxy and routing functionality and adds: multi-tenant authentication and API key management, per-team rate limiting and budget enforcement, compliance controls (PII detection, audit logging, output filtering), and centralized policy enforcement across teams and models. Think API gateway (Kong, Nginx), but LLM-aware."
+  - q: "What's the difference between LiteLLM and Portkey?"
+    a: "LiteLLM is primarily a proxy and router — it normalizes the API across 100+ providers and handles model selection and fallback. Portkey is more gateway-oriented — it adds team management, access controls, compliance features, and enterprise audit trails on top of routing. The distinction isn't sharp; both products are expanding their feature sets, and the terminology in their own marketing is inconsistent."
+  - q: "Do I need an LLM gateway or just a proxy?"
+    a: "If you have one team, one model, and under $2K/month in LLM spend — a proxy with basic logging is enough. Add a router when you have multiple models or want cost-based routing. You need a gateway when you have multiple teams, compliance requirements, audit trail needs, or you're building a platform where different teams need isolated API key management and budget controls."
+breadcrumbText: "Gateway vs Proxy vs Router"
+pageCSS: |
+  .layer-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    margin: 28px 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .stack-layer {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: 120px 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  .stack-layer:last-child { border-bottom: none; }
+  .stack-layer.gateway { background: rgba(0,212,170,0.05); }
+  .stack-layer.router  { background: rgba(74,159,255,0.04); }
+  .stack-layer.proxy   { background: rgba(255,255,255,0.02); }
+  .stack-label {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    font-family: var(--mono);
+    padding: 4px 10px;
+    border-radius: 4px;
+    display: inline-block;
+    white-space: nowrap;
+  }
+  .stack-label.gateway { background: rgba(0,212,170,0.15); color: var(--accent); }
+  .stack-label.router  { background: rgba(74,159,255,0.15); color: #4A9FFF; }
+  .stack-label.proxy   { background: rgba(255,255,255,0.08); color: var(--gray-light); }
+  .stack-desc h4 {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--white);
+    margin-bottom: 4px;
+  }
+  .stack-desc p {
+    font-size: 14px;
+    color: var(--gray-light);
+    margin: 0;
+    line-height: 1.6;
+  }
+  .product-table td:first-child { font-weight: 500; color: var(--white); }
+  .check { color: var(--accent); }
+  .partial { color: #FFD93D; }
+  .cross { color: var(--gray); }
+---
+
+{% include "partials/article-header.njk" %}
+
+<!-- ─── ARTICLE BODY ─── -->
+<article class="article-body">
+  <div class="container">
+
+    <p>Everyone calls their product a "gateway" now. LiteLLM markets itself as both a proxy and a gateway. Portkey is a gateway. Kong has an LLM plugin. Helicone's docs use proxy and gateway interchangeably. There's a well-cited Medium post by Bijit Ghosh that ranks on Google for this comparison — it gives correct high-level definitions but stops before the implementation details that tell you what to actually choose and deploy.</p>
+
+    <p>Here's the precise version: three different layers, concrete code for each, and a decision framework based on team size and scale.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>Proxy</strong> = transport layer. Pipes requests from your app to the provider. Handles how traffic gets there.<br>
+      <strong>Router</strong> = decision layer. Chooses which model or provider handles the request. Handles where traffic goes.<br>
+      <strong>Gateway</strong> = policy layer. Auth, rate limiting, budget enforcement, compliance. Handles who can send traffic and under what rules.<br>
+      <strong>In practice:</strong> these aren't three separate products — they're three layers. Most "gateways" bundle all three. What you need depends on your scale.</p>
+    </div>
+
+    <div class="layer-stack">
+      <div class="stack-layer gateway">
+        <span class="stack-label gateway">Gateway</span>
+        <div class="stack-desc">
+          <h4>Policy Layer</h4>
+          <p>Auth, multi-tenant API key management, per-team rate limits, budget enforcement, compliance controls, audit logging. Governs who can send traffic and under what constraints.</p>
+        </div>
+      </div>
+      <div class="stack-layer router">
+        <span class="stack-label router">Router</span>
+        <div class="stack-desc">
+          <h4>Decision Layer</h4>
+          <p>Model selection, provider fallback, cost-based routing, load balancing. Decides where each request goes based on task complexity, budget, or availability.</p>
+        </div>
+      </div>
+      <div class="stack-layer proxy">
+        <span class="stack-label proxy">Proxy</span>
+        <div class="stack-desc">
+          <h4>Transport Layer</h4>
+          <p>HTTP forwarding, connection pooling, TLS, request/response capture, streaming passthrough. Gets the request from your app to the provider.</p>
+        </div>
+      </div>
+    </div>
+
+    <h2>The Proxy: Transport Layer</h2>
+
+    <p>A proxy is the simplest component. It intercepts your HTTP request and forwards it to the provider. Your application changes one thing: the <code>base_url</code>. Everything else stays the same.</p>
+
+<pre><code>// Before
+client := openai.NewClient(apiKey)
+
+// After — same client, same code, different URL
+client := openai.NewClient(
+    apiKey,
+    openai.WithBaseURL("https://proxy.your-company.com/v1"),
+)</code></pre>
+
+    <p>A minimal Go proxy handler:</p>
+
+<pre><code>func (p *Proxy) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+  // 1. Swap auth header: client key → upstream provider key
+  r.Header.Set("Authorization", "Bearer "+p.providerKey)
+
+  // 2. Forward to upstream
+  target, _ := url.Parse("https://api.openai.com")
+  proxy := httputil.NewSingleHostReverseProxy(target)
+  proxy.ServeHTTP(w, r)
+}</code></pre>
+
+    <p>That's the core. A proxy by itself doesn't decide anything — it doesn't choose GPT-4o over GPT-4o-mini, it doesn't enforce rate limits, it doesn't require auth beyond whatever the client presents. It pipes traffic. Everything else is built on top of this foundation.</p>
+
+    <p>Where a bare proxy earns its place: even without routing or policies, it captures every request for cost attribution and latency measurement — immediately, before you've written a line of routing logic.</p>
+
+    <h2>The Router: Decision Layer</h2>
+
+    <p>A router decides which model and provider handle each request. It doesn't touch transport — it returns a routing decision that the proxy executes.</p>
+
+    <p>There are three types of routing decisions. The type determines how much cost reduction you actually get:</p>
+
+    <p><strong>Cost-based routing</strong> — send simple tasks to cheaper models:</p>
+
+<pre><code>type RoutingDecision struct {
+  Model    string
+  Provider string
+}
+
+func (r *Router) Route(req *ChatRequest) RoutingDecision {
+  // Estimate task complexity from prompt length and system instruction
+  complexity := r.estimateComplexity(req)
+
+  switch {
+  case complexity < 0.3:
+    // Short, simple: classification, extraction, boolean questions
+    return RoutingDecision{Model: "gpt-4o-mini", Provider: "openai"}
+  case complexity < 0.7:
+    // Medium: summarization, translation, structured output
+    return RoutingDecision{Model: "gpt-4o", Provider: "openai"}
+  default:
+    // Complex: multi-step reasoning, code generation, analysis
+    return RoutingDecision{Model: "claude-opus-4-6", Provider: "anthropic"}
+  }
+}
+
+func (r *Router) estimateComplexity(req *ChatRequest) float64 {
+  totalTokens := estimateTokens(req.Messages)
+  hasSystemPrompt := req.Messages[0].Role == "system"
+  isMultiTurn := len(req.Messages) > 3
+
+  score := float64(totalTokens) / 2000.0
+  if hasSystemPrompt { score += 0.1 }
+  if isMultiTurn     { score += 0.2 }
+  return min(score, 1.0)
+}</code></pre>
+
+    <p><strong>Failover routing</strong> — fall back when the primary provider is unavailable:</p>
+
+<pre><code>var providerChain = []RoutingDecision{
+  {Model: "gpt-4o",          Provider: "openai"},
+  {Model: "claude-sonnet-4-6", Provider: "anthropic"},
+  {Model: "gemini-1.5-pro",  Provider: "google"},
+}
+
+func (r *Router) RouteWithFailover(req *ChatRequest) RoutingDecision {
+  for _, candidate := range providerChain {
+    if r.circuit.IsAvailable(candidate.Provider) {
+      return candidate
+    }
+  }
+  return providerChain[len(providerChain)-1] // last resort
+}</code></pre>
+
+    <p><strong>Metadata-based routing</strong> — route based on request headers or tags your app sets:</p>
+
+<pre><code>func (r *Router) RouteByTag(req *ChatRequest, headers http.Header) RoutingDecision {
+  switch headers.Get("X-Preto-Feature") {
+  case "support-bot":
+    return RoutingDecision{Model: "gpt-4o-mini", Provider: "openai"}
+  case "code-review":
+    return RoutingDecision{Model: "claude-sonnet-4-6", Provider: "anthropic"}
+  case "report-generation":
+    return RoutingDecision{Model: "gpt-4o", Provider: "openai"}
+  default:
+    return r.Route(req) // fall back to complexity-based routing
+  }
+}</code></pre>
+
+    <p>The router is pure business logic — no HTTP, no transport. This separation makes it testable independently of the proxy layer, and swappable — you can change routing logic without touching the proxy.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to see which requests are costing more than they should?</strong></p>
+      <p>Preto flags over-routed requests and projects the savings from routing them to cheaper models.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Your LLM Costs Free — 10K Requests Included</a>
+      <p class="cta-micro">No credit card required. Works with OpenAI, Anthropic, and more.</p>
+    </div>
+
+    <h2>The Gateway: Policy Layer</h2>
+
+    <p>A gateway sits above the router and proxy and adds one thing: policy enforcement. The defining characteristic is that the gateway doesn't just route traffic — it <em>governs</em> it. Who can send requests, how many, at what cost, with what audit trail.</p>
+
+    <p>In Go, a gateway is a middleware chain that wraps the proxy handler:</p>
+
+<pre><code>func BuildGateway(proxy http.Handler) http.Handler {
+  return chain(
+    AuthMiddleware,       // validate internal API key → map to tenant identity
+    RateLimitMiddleware,  // per-tenant request and token rate limits
+    BudgetMiddleware,     // per-team monthly budget enforcement
+    AuditMiddleware,      // log every request with identity + policy decision
+    proxy,                // finally: forward to the router + proxy
+  )
+}
+
+func AuthMiddleware(next http.Handler) http.Handler {
+  return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+    key := r.Header.Get("Authorization")
+    tenant, err := db.LookupTenant(key)
+    if err != nil {
+      http.Error(w, "unauthorized", 401)
+      return
+    }
+    // Inject tenant identity — replace client key with upstream provider key
+    r = r.WithContext(context.WithValue(r.Context(), tenantKey, tenant))
+    r.Header.Set("Authorization", "Bearer "+tenant.ProviderKey)
+    next.ServeHTTP(w, r)
+  })
+}
+
+func BudgetMiddleware(next http.Handler) http.Handler {
+  return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+    tenant := r.Context().Value(tenantKey).(*Tenant)
+    if tenant.MonthlySpend >= tenant.BudgetLimit {
+      http.Error(w, `{"error":"budget_exceeded"}`, 429)
+      return
+    }
+    next.ServeHTTP(w, r)
+  })
+}</code></pre>
+
+    <p>The key difference from a proxy: the gateway has a concept of <em>identity</em>. It knows which team or user is sending the request and makes policy decisions based on that. Which means you can charge teams back, enforce per-team budgets, and prove compliance — none of which is possible when you're flying blind on who sent what. A proxy is stateless with respect to the caller. A gateway is not.</p>
+
+    <h2>How Products Map to These Layers</h2>
+
+    <div class="table-wrap">
+      <table class="product-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Proxy</th>
+            <th>Router</th>
+            <th>Gateway</th>
+            <th>Cost Intelligence</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>LiteLLM</td>
+            <td class="check">✓</td>
+            <td class="check">✓ (100+ providers)</td>
+            <td class="partial">Partial (basic team mgmt)</td>
+            <td class="cross">—</td>
+          </tr>
+          <tr>
+            <td>Helicone</td>
+            <td class="check">✓</td>
+            <td class="cross">—</td>
+            <td class="partial">Partial (rate limits, no budget)</td>
+            <td class="partial">Basic</td>
+          </tr>
+          <tr>
+            <td>Portkey</td>
+            <td class="check">✓</td>
+            <td class="check">✓</td>
+            <td class="check">✓ (full enterprise)</td>
+            <td class="partial">Basic</td>
+          </tr>
+          <tr>
+            <td>Langfuse</td>
+            <td class="cross">— (async observer)</td>
+            <td class="cross">—</td>
+            <td class="cross">—</td>
+            <td class="partial">Basic</td>
+          </tr>
+          <tr>
+            <td>Preto</td>
+            <td class="check">✓</td>
+            <td class="check">✓</td>
+            <td class="check">✓</td>
+            <td class="check">✓ (per-feature waste + projected savings)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>One thing to know about Langfuse: it's an async observer — it doesn't sit in the request path at all. It reads logs after the fact through SDK hooks or API polling. Zero proxy latency, but also no caching, no routing, and no real-time budget enforcement. It's a deliberate architectural choice — just a different layer entirely.</p>
+
+    <h2>What You Actually Need</h2>
+
+    <p>The right choice depends on your scale:</p>
+
+    <p><strong>One model, one team, under $2K/month.</strong> Skip all three. Call the OpenAI SDK directly. Add a proxy for logging once you have real production traffic to observe.</p>
+
+    <p><strong>Multiple models, cost visibility needed.</strong> Add a proxy with cost logging and a router. This is the inflection point — the LLM bill exceeds what any one person can attribute to a specific feature. One URL change gives you per-request cost attribution and the ability to route simple tasks to cheaper models. Teams typically see 20–40% cost reduction within the first week of enabling model routing.</p>
+
+    <p><strong>Multiple teams, budget enforcement needed.</strong> You need a gateway. The moment two teams share an OpenAI API key and neither can see what the other is spending, you have a governance problem. A bill spike hits. Nobody knows which team caused it. Nobody can be held accountable. A gateway with per-team budget limits and identity-mapped logging solves this without requiring every team to instrument their own cost tracking.</p>
+
+    <p><strong>Compliance requirements (SOC 2, HIPAA, GDPR).</strong> Gateway, with audit logging and PII controls. The audit trail needs to capture which team sent which request to which model with what parameters — and prove that no PII left the approved perimeter. A gateway gives you the audit trail to prove it.</p>
+
+    <p>If you're evaluating your options, see how the major products compare in more detail: <a href="/helicone-alternative/">Helicone</a>, <a href="/langfuse-alternative/">Langfuse</a>, <a href="/langsmith-alternative/">LangSmith</a>, and <a href="/datadog-llm-alternative/">Datadog</a>. Or <a href="/blog/llm-proxy-architecture/">read the deep dive</a> on what happens inside the proxy layer itself.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What is an LLM proxy?</summary>
+        <div class="faq-answer">
+          An LLM proxy is the transport layer between your application and an LLM provider. It intercepts HTTP requests and forwards them to the provider — intercepting for logging, auth key swapping, and request capture. It does not decide which model handles the request. Your app changes one thing: the base_url.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is an LLM router?</summary>
+        <div class="faq-answer">
+          An LLM router is the decision layer that chooses which model, provider, or endpoint handles a request. Routing decisions are based on task complexity, cost budget, provider availability, or custom metadata tags. The router decides where traffic goes; the proxy handles transport.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is an LLM gateway?</summary>
+        <div class="faq-answer">
+          An LLM gateway is the policy layer — it includes proxy and routing and adds multi-tenant auth, per-team rate limiting, budget enforcement, compliance controls, and audit logging. It has a concept of identity: it knows which team or user is sending each request and makes policy decisions based on that. Think API gateway (Kong, Nginx), but LLM-aware.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Do I need a gateway or just a proxy?</summary>
+        <div class="faq-answer">
+          One team, one model, under $1K/month: a proxy with basic logging is enough. Add a router when you have multiple models or need cost-based routing. You need a gateway when you have multiple teams, compliance requirements, or need per-team budget enforcement and audit trails.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What's the difference between LiteLLM and Portkey?</summary>
+        <div class="faq-answer">
+          LiteLLM is primarily a proxy and router — it normalizes the API across 100+ providers and handles fallback routing. Portkey is more gateway-oriented — it adds team management, access controls, compliance features, and enterprise audit trails. Both are expanding their feature sets and use the terms inconsistently in their own marketing.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>All three layers — proxy, router, and gateway — in one URL change.</h3>
+      <p>Preto sits between your app and your LLM provider. Every request is logged, routed, and attributed to the team and feature that triggered it. See your costs, waste, and exactly which requests to route differently — in real time.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Your LLM Costs Free — Start in 5 Minutes</a>
+      <p class="cta-latency">Adds &lt;50ms p95 overhead — under 1% of a typical LLM call.</p>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    <!-- ─── AUTHOR BIO ─── -->
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

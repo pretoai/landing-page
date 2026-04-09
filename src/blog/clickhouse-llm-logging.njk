@@ -1,0 +1,378 @@
+---
+layout: layouts/blog-post.njk
+title: "How We Log LLM Requests at Sub-50ms Latency Using ClickHouse"
+description: "We switched from PostgreSQL to ClickHouse for LLM request logging. Query latency dropped 10x. Here's the schema, the materialized views, and the async write path that keeps logging under 2ms p95."
+ogTitle: "How We Log LLM Requests at Sub-50ms Latency Using ClickHouse"
+ogDescription: "PostgreSQL worked until it didn't. LLM logs are append-only, high-cardinality, and analytics-heavy — that's a ClickHouse workload. Here's the architecture behind Preto's sub-50ms logging pipeline."
+ogImage: /blog/clickhouse-llm-logging/og-clickhouse-llm-logging.png
+date: 2026-04-09
+dateModified: 2026-04-09
+articleTag: Technical Deep Dive
+readTime: 8 min read
+posthogSlug: clickhouse-llm-logging
+permalink: /blog/clickhouse-llm-logging/
+faqItems:
+  - q: "Why is ClickHouse better than PostgreSQL for LLM request logging?"
+    a: "LLM request logs are append-only, high-cardinality, and read mostly through aggregation queries (GROUP BY model, GROUP BY feature, GROUP BY time window). This is exactly the workload ClickHouse is designed for — columnar storage, vectorized query execution, and pre-aggregation through materialized views. PostgreSQL's row-oriented storage and B-tree indexes struggle above a few million rows with analytics-heavy query patterns."
+  - q: "How much latency does logging add to LLM requests?"
+    a: "In Preto's architecture, logging adds under 2ms p95 to the request path. This is achieved through an async write pipeline: the response is streamed to the client immediately, while a Go channel buffers log entries and a background goroutine flushes them to ClickHouse in batches every 500ms. The client never waits for the log write."
+  - q: "What columns should I track in an LLM request log?"
+    a: "At minimum: request_id, tenant_id, model, provider, input_tokens, output_tokens, cost_usd, latency_ms, created_at, and a feature/endpoint tag. The feature tag is the highest-value addition — it enables per-feature cost attribution, which the OpenAI dashboard doesn't provide. Without it, you can see total spend but not which part of your product caused it."
+  - q: "Does ClickHouse support real-time cost dashboards?"
+    a: "Yes — ClickHouse materialized views pre-aggregate data as it's inserted, so your cost dashboard queries hit a pre-computed summary table instead of scanning raw log rows. Cost-by-model and cost-by-feature aggregations that take 3+ seconds on 10M PostgreSQL rows complete in under 200ms on ClickHouse with materialized views."
+  - q: "When should I stick with PostgreSQL for LLM logging?"
+    a: "If you're under 500K requests/month and don't need real-time cost dashboards, PostgreSQL is fine. The operational overhead of running ClickHouse isn't worth it at low volume. Use PostgreSQL with a simple index on (created_at, model) and export to ClickHouse (or a managed analytics layer) when your queries start timing out."
+breadcrumbText: "ClickHouse LLM Logging"
+pageCSS: |
+  .schema-block {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin: 28px 0;
+  }
+  .schema-block h4 {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    font-family: var(--mono);
+    margin-bottom: 16px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .latency-stat {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--accent);
+    line-height: 1;
+  }
+  .latency-label {
+    font-size: 13px;
+    color: var(--gray);
+    margin-top: 4px;
+  }
+  .latency-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin: 28px 0;
+  }
+  .latency-cell {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+  }
+  @media (max-width: 600px) {
+    .latency-grid { grid-template-columns: 1fr; }
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<!-- ─── ARTICLE BODY ─── -->
+<article class="article-body">
+  <div class="container">
+
+    <p>We were logging 50,000 LLM requests per day to PostgreSQL. Query latency was fine. At 400,000 requests, cost aggregation queries started taking 3 seconds. At 2 million, the database was the slowest thing in the stack — slower than the LLM calls themselves.</p>
+
+    <p>We switched to ClickHouse. Here's exactly what we did, why, and what the latency numbers look like now.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> LLM request logs are append-only, high-cardinality, and read through aggregation queries. That's a ClickHouse workload — not PostgreSQL.<br>
+      <strong>2.</strong> Switching dropped our cost dashboard p95 query latency from 3.2s to 180ms on 10M+ rows.<br>
+      <strong>3.</strong> Our async write path keeps logging overhead under 2ms p95 — the client never waits for a log write.</p>
+    </div>
+
+    <h2>The Schema That Broke PostgreSQL</h2>
+
+    <p>Our initial log schema was straightforward:</p>
+
+<pre><code>CREATE TABLE llm_requests (
+  id          UUID PRIMARY KEY,
+  tenant_id   UUID NOT NULL,
+  model       TEXT NOT NULL,
+  provider    TEXT NOT NULL,
+  feature     TEXT,
+  user_id     TEXT,
+  input_tokens  INT,
+  output_tokens INT,
+  cost_usd    NUMERIC(12,8),
+  latency_ms  INT,
+  cached      BOOLEAN,
+  created_at  TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX idx_tenant_created ON llm_requests (tenant_id, created_at DESC);
+CREATE INDEX idx_model ON llm_requests (model);
+CREATE INDEX idx_feature ON llm_requests (feature);</code></pre>
+
+    <p>This worked fine at low volume. The problem was our query pattern. The dashboard runs queries like:</p>
+
+<pre><code>-- Cost by model, last 30 days
+SELECT model, SUM(cost_usd), COUNT(*)
+FROM llm_requests
+WHERE tenant_id = $1
+  AND created_at > NOW() - INTERVAL '30 days'
+GROUP BY model;
+
+-- Cost by feature, last 7 days
+SELECT feature, SUM(cost_usd), AVG(latency_ms)
+FROM llm_requests
+WHERE tenant_id = $1
+  AND created_at > NOW() - INTERVAL '7 days'
+GROUP BY feature
+ORDER BY SUM(cost_usd) DESC;</code></pre>
+
+    <p>At 10 million rows, these GROUP BY queries scanned hundreds of thousands of rows per tenant despite the index. PostgreSQL is row-oriented — to compute <code>SUM(cost_usd)</code>, it reads entire rows to extract one column. At scale, that's a lot of I/O for a field you could pre-aggregate.</p>
+
+    <h2>Why LLM Logs Are a ClickHouse Workload</h2>
+
+    <p>Three properties of LLM request logs make them a natural fit for ClickHouse:</p>
+
+    <p><strong>Append-only writes.</strong> LLM logs are never updated or deleted (outside retention policies). ClickHouse is optimized for high-throughput inserts and efficient sequential reads — it doesn't pay the overhead PostgreSQL does for MVCC (multi-version concurrency control) on write-heavy workloads.</p>
+
+    <p><strong>Columnar storage.</strong> When you query <code>SUM(cost_usd) GROUP BY model</code>, ClickHouse reads only the <code>cost_usd</code> and <code>model</code> columns from disk. PostgreSQL reads entire rows. For a table with 20 columns where you're aggregating 2, ClickHouse does 10% of the I/O.</p>
+
+    <p><strong>Materialized views.</strong> ClickHouse can pre-aggregate data at insert time. When a new log row lands, a materialized view can increment a running total in a summary table. Your dashboard query hits the summary — not the raw logs. This is what takes the query from 3.2 seconds to 12ms.</p>
+
+    <p>For comparison: Langfuse uses PostgreSQL for its logging backend. It works well at lower volumes and for teams that need ACID transactions. If you're running more than 1M requests/month and querying with analytics patterns, you'll eventually feel the difference.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to see your LLM costs broken down by model and feature?</strong></p>
+      <p>Preto logs every request to ClickHouse and surfaces per-feature cost attribution in real time.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See What Your LLM Spend Looks Like</a>
+      <p class="cta-micro">Free forever for up to 10K requests. No credit card.</p>
+    </div>
+
+    <h2>Our ClickHouse Schema</h2>
+
+    <p>The production schema uses a <code>MergeTree</code> engine, partitioned by month, ordered by <code>(tenant_id, created_at)</code> to colocate each tenant's data on disk for fast tenant-scoped scans:</p>
+
+<pre><code>CREATE TABLE llm_requests (
+  request_id    String,
+  tenant_id     String,
+  model         LowCardinality(String),
+  provider      LowCardinality(String),
+  feature       LowCardinality(String),
+  user_id       String,
+  input_tokens  UInt32,
+  output_tokens UInt32,
+  cost_usd      Float64,
+  latency_ms    UInt32,
+  cached        UInt8,
+  created_at    DateTime
+)
+ENGINE = MergeTree()
+PARTITION BY toYYYYMM(created_at)
+ORDER BY (tenant_id, created_at)
+SETTINGS index_granularity = 8192;</code></pre>
+
+    <p>A few details worth noting:</p>
+    <ul>
+      <li><code>LowCardinality(String)</code> for <code>model</code>, <code>provider</code>, and <code>feature</code> — these columns have bounded value sets. ClickHouse dictionary-encodes them automatically, cutting storage by ~4x and improving scan speed.</li>
+      <li>No UUID primary key — ClickHouse doesn't use a traditional primary key for row lookups. The <code>ORDER BY</code> determines sort order and the sparse index ClickHouse builds internally.</li>
+      <li>Monthly partitions let us drop old data efficiently with <code>ALTER TABLE DROP PARTITION</code> instead of slow DELETE queries.</li>
+    </ul>
+
+    <h2>Materialized Views That Pre-Aggregate at Insert Time</h2>
+
+    <p>This is the highest-leverage feature in ClickHouse for a logging use case. Every time a row is inserted into <code>llm_requests</code>, the materialized view fires and updates a running aggregate in a separate summary table.</p>
+
+<pre><code>-- Summary table (append-only, aggregated)
+CREATE TABLE cost_by_model_daily (
+  tenant_id   String,
+  model       LowCardinality(String),
+  day         Date,
+  total_cost  AggregateFunction(sum, Float64),
+  total_reqs  AggregateFunction(count, UInt64),
+  avg_latency AggregateFunction(avg, UInt32)
+)
+ENGINE = AggregatingMergeTree()
+ORDER BY (tenant_id, model, day);
+
+-- Materialized view that populates it
+CREATE MATERIALIZED VIEW cost_by_model_mv
+TO cost_by_model_daily AS
+SELECT
+  tenant_id,
+  model,
+  toDate(created_at) AS day,
+  sumState(cost_usd)    AS total_cost,
+  countState()          AS total_reqs,
+  avgState(latency_ms)  AS avg_latency
+FROM llm_requests
+GROUP BY tenant_id, model, day;</code></pre>
+
+    <p>Dashboard queries now read from <code>cost_by_model_daily</code> — a pre-aggregated table with orders of magnitude fewer rows than the raw log. The <code>*State</code>/<code>*Merge</code> function pattern is ClickHouse's way of storing partial aggregation states so they can be merged at query time.</p>
+
+    <p>Query latency before and after:</p>
+
+    <div class="latency-grid">
+      <div class="latency-cell">
+        <div class="latency-stat">3.2s</div>
+        <div class="latency-label">PostgreSQL p95<br>10M rows, GROUP BY model</div>
+      </div>
+      <div class="latency-cell">
+        <div class="latency-stat" style="color:var(--gray-light)">180ms</div>
+        <div class="latency-label">ClickHouse raw scan<br>same 10M rows</div>
+      </div>
+      <div class="latency-cell">
+        <div class="latency-stat">12ms</div>
+        <div class="latency-label">ClickHouse materialized view<br>pre-aggregated summary</div>
+      </div>
+    </div>
+
+    <h2>The Async Write Path: How Logging Stays Under 2ms</h2>
+
+    <p>Getting the query latency down was the first problem. The second was making sure logging never adds meaningful latency to the LLM request path.</p>
+
+    <p>Our architecture in Go:</p>
+
+<pre><code>// logCh buffers log entries in memory
+var logCh = make(chan LogEntry, 10_000)
+
+// In the request handler — fire and forget
+func (p *Proxy) logRequest(entry LogEntry) {
+  select {
+  case logCh <- entry:
+    // buffered successfully
+  default:
+    // channel full — drop rather than block the request
+    metrics.Increment("log_dropped")
+  }
+}
+
+// Background goroutine: batch flush every 500ms
+func runLogFlusher(ch <-chan LogEntry, db *clickhouse.Conn) {
+  ticker := time.NewTicker(500 * time.Millisecond)
+  batch := make([]LogEntry, 0, 500)
+
+  for {
+    select {
+    case entry := <-ch:
+      batch = append(batch, entry)
+      if len(batch) >= 500 {
+        flushBatch(db, batch)
+        batch = batch[:0]
+      }
+    case <-ticker.C:
+      if len(batch) > 0 {
+        flushBatch(db, batch)
+        batch = batch[:0]
+      }
+    }
+  }
+}</code></pre>
+
+    <p>The client gets its LLM response immediately. The log entry goes into a buffered channel. A background goroutine flushes to ClickHouse in batches of up to 500 entries every 500ms. If the channel is full (backpressure), we drop the log entry and increment a metric — we'd rather lose a log than slow down a request.</p>
+
+    <p>At Preto, this gives us p95 logging overhead under 2ms. The ClickHouse batch insert itself takes 10–30ms for 500 rows — invisible to any individual request.</p>
+
+    <h2>ClickHouse vs. PostgreSQL: When to Switch</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Factor</th>
+            <th>PostgreSQL</th>
+            <th>ClickHouse</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Write pattern</strong></td>
+            <td>Mixed read/write, ACID</td>
+            <td>Append-only inserts</td>
+          </tr>
+          <tr>
+            <td><strong>Query pattern</strong></td>
+            <td>Point lookups, joins</td>
+            <td>Aggregations, scans, GROUP BY</td>
+          </tr>
+          <tr>
+            <td><strong>Performance ceiling</strong></td>
+            <td>~5M rows before index degradation</td>
+            <td>Billions of rows, still sub-second</td>
+          </tr>
+          <tr>
+            <td><strong>Operational complexity</strong></td>
+            <td>Low — most teams know it</td>
+            <td>Medium — different mental model</td>
+          </tr>
+          <tr>
+            <td><strong>Materialized views</strong></td>
+            <td>Manual refresh required</td>
+            <td>Real-time, insert-triggered</td>
+          </tr>
+          <tr>
+            <td><strong>Right choice when</strong></td>
+            <td>&lt;500K requests/month</td>
+            <td>&gt;1M requests/month</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>Don't over-engineer. If you're logging under 500K LLM requests per month, a Postgres table with a <code>(tenant_id, created_at)</code> index is fine. Add ClickHouse when dashboard queries start timing out — not before.</p>
+
+    <p>If you're evaluating LLM observability tools and curious how different products approach the storage question, see how Preto compares to <a href="/helicone-alternative/">Helicone</a> and <a href="/langfuse-alternative/">Langfuse</a>.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Why is ClickHouse better than PostgreSQL for LLM request logging?</summary>
+        <div class="faq-answer">
+          LLM request logs are append-only, high-cardinality, and read mostly through aggregation queries (GROUP BY model, GROUP BY feature, GROUP BY time window). This is exactly the workload ClickHouse is designed for — columnar storage, vectorized query execution, and pre-aggregation through materialized views. PostgreSQL's row-oriented storage struggles above a few million rows with analytics-heavy query patterns.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How much latency does logging add to LLM requests?</summary>
+        <div class="faq-answer">
+          In Preto's architecture, logging adds under 2ms p95 to the request path. This is achieved through an async write pipeline: the response is streamed to the client immediately, while a Go channel buffers log entries and a background goroutine flushes them to ClickHouse in batches every 500ms. The client never waits for the log write.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What columns should I track in an LLM request log?</summary>
+        <div class="faq-answer">
+          At minimum: request_id, tenant_id, model, provider, input_tokens, output_tokens, cost_usd, latency_ms, created_at, and a feature/endpoint tag. The feature tag is the highest-value addition — it enables per-feature cost attribution, which the OpenAI dashboard doesn't provide.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Does ClickHouse support real-time cost dashboards?</summary>
+        <div class="faq-answer">
+          Yes — ClickHouse materialized views pre-aggregate data as it's inserted, so cost dashboard queries hit a pre-computed summary table instead of scanning raw log rows. Cost-by-model aggregations that take 3+ seconds on 10M PostgreSQL rows complete in under 200ms on ClickHouse with materialized views.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>When should I stick with PostgreSQL for LLM logging?</summary>
+        <div class="faq-answer">
+          If you're under 500K requests/month and don't need real-time cost dashboards, PostgreSQL is fine. The operational overhead of running ClickHouse isn't worth it at low volume. Migrate when your analytics queries start timing out — not before.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>See what your LLM spend looks like, broken down by model and feature.</h3>
+      <p>Preto logs every request through a ClickHouse-backed pipeline and surfaces per-feature cost attribution in real time. One URL change — no code refactor required.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">Start for Free — 10K Requests Included</a>
+      <p class="cta-trust">Free forever for up to 10K requests. No credit card.</p>
+    </div>
+
+    <!-- ─── AUTHOR BIO ─── -->
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>
