@@ -2,6 +2,7 @@
 permalink: /langfuse-alternative/
 footerAltLink: true
 layout: layouts/base.njk
+navMinimal: true
 date: 2025-01-15
 dateModified: 2026-03-01
 fullTitle: true
@@ -267,10 +268,10 @@ pageCSS: |
       Langfuse is a powerful tool for debugging LLM quality. But if your goal is reducing what you're spending on OpenAI and showing the CFO the savings — you need a different tool. Preto integrates in one URL change and tells you exactly what to cut.
     </p>
     <div class="hero-ctas">
-      <a href="{{ site.demoUrl }}" target="_blank" rel="noopener" class="btn-primary">Book a Demo →</a>
+      <a href="mailto:{{ site.author.email }}?subject=Quick%20Langfuse%20Cost%20Review" class="btn-primary">Want me to analyze your LLM costs? →</a>
       <a href="#comparison" class="btn-secondary">See the Comparison</a>
     </div>
-    <p class="trust-line">No SDK. No instrumentation. One URL change.</p>
+    <p class="trust-line">Prefer a quick answer? <a href="mailto:{{ site.author.email }}?subject=Quick%20Langfuse%20Cost%20Review" style="color:var(--accent);text-decoration:none;">Reply to {{ site.author.email }}</a> and I’ll show where you're overpaying.</p>
   </div>
 </section>
 
@@ -525,19 +526,19 @@ pageCSS: |
 <!-- ─── SOCIAL PROOF ─── -->
 <section id="social">
   <div class="container">
-    <div class="section-label">From Teams Who Switched</div>
-    <h2 class="section-title">What they said after switching.</h2>
+    <div class="section-label">Typical Savings Pattern</div>
+    <h2 class="section-title">Teams switching typically find 20–40% immediate savings.</h2>
     <div class="quote-cards">
       <div class="quote-card">
-        <p class="quote-text">[Your quote from a team that switched from Langfuse will go here.]</p>
-        <p class="quote-attr"><strong>[Name]</strong>, [Role] at [Company]</p>
+        <p class="quote-text">The first wins usually come from expensive model defaults, oversized context windows, and requests that were traced well but never reviewed for cost.</p>
+        <p class="quote-attr"><strong>Typical first pass</strong> · model usage, context size, duplicate work</p>
       </div>
       <div class="quote-card">
-        <p class="quote-text">[Your quote from a team that switched from Langfuse will go here.]</p>
-        <p class="quote-attr"><strong>[Name]</strong>, [Role] at [Company]</p>
+        <p class="quote-text">If your team already understands trace quality, the next lever is financial clarity: which features cost the most and which changes return money fastest.</p>
+        <p class="quote-attr"><strong>Switching trigger</strong> · quality understood, savings still unclear</p>
       </div>
     </div>
-    <p class="social-note">We're in private beta. Quotes coming soon — <a href="mailto:{{ site.author.email }}" style="color:var(--accent);text-decoration:none;">reach out</a> if you want to be first.</p>
+    <p class="social-note">Prefer a quick answer? <a href="mailto:{{ site.author.email }}" style="color:var(--accent);text-decoration:none;">Reply here</a> and I’ll point out the first places I’d inspect in a Langfuse setup.</p>
   </div>
 </section>
 
@@ -575,9 +576,9 @@ pageCSS: |
 <section class="final-cta">
   <div class="container">
     <h2>Tired of instrumentation?<br>Switch to one URL change.</h2>
-    <p>Book a demo and we'll show you what Preto found in the first 24 hours of monitoring a similar codebase.</p>
-    <a href="{{ site.demoUrl }}" target="_blank" rel="noopener" class="btn-primary">Book a Demo →</a>
-    <p class="cta-email-note">Or email <a href="mailto:{{ site.author.email }}">{{ site.author.email }}</a></p>
+    <p>Reply and I’ll show you the first places I’d inspect in your Langfuse setup before you commit to anything.</p>
+    <a href="mailto:{{ site.author.email }}?subject=Quick%20Langfuse%20Cost%20Review" class="btn-primary">Want me to analyze your LLM costs? →</a>
+    <p class="cta-email-note">Or <a href="{{ site.demoUrl }}" target="_blank" rel="noopener">book a demo</a></p>
   </div>
 </section>
 

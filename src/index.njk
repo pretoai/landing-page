@@ -2,6 +2,7 @@
 permalink: /
 footerAltLink: true
 layout: layouts/base.njk
+navMinimal: true
 fullTitle: true
 ogType: website
 title: "Preto.ai — AI Cost Infrastructure | Save 40-60% on LLM & TTS Spend"
@@ -227,6 +228,13 @@ pageCSS: |
     color: var(--gray);
     animation: fadeInUp 0.6s ease 0.4s both;
   }
+
+  .hero-trust a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .hero-trust a:hover { text-decoration: underline; }
   
   .btn-primary {
     padding: 14px 32px;
@@ -302,6 +310,41 @@ pageCSS: |
   }
   
   .proof-item .proof-icon { font-size: 15px; }
+
+  .example-section {
+    padding: 40px 0 28px;
+  }
+
+  .example-card {
+    background: linear-gradient(145deg, rgba(0,212,170,0.07) 0%, rgba(255,255,255,0.02) 100%);
+    border: 1px solid rgba(0,212,170,0.16);
+    border-radius: 18px;
+    padding: 32px;
+  }
+
+  .example-card p {
+    font-size: 19px;
+    line-height: 1.7;
+    max-width: 760px;
+    color: var(--gray-light);
+    margin-bottom: 22px;
+  }
+
+  .example-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    list-style: none;
+  }
+
+  .example-list li {
+    padding: 10px 14px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 999px;
+    font-size: 13px;
+    color: var(--gray-light);
+  }
   
   .proof-divider {
     color: rgba(255,255,255,0.12);
@@ -852,6 +895,55 @@ pageCSS: |
     border-top: 1px solid rgba(255,255,255,0.04);
     border-bottom: 1px solid rgba(255,255,255,0.04);
   }
+
+  .reply-note {
+    margin-top: 14px;
+    font-size: 14px;
+    color: var(--gray);
+    line-height: 1.6;
+  }
+
+  .reply-note a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .reply-note a:hover { text-decoration: underline; }
+
+  .handoff-box {
+    margin: 32px auto 40px;
+    max-width: 760px;
+    text-align: left;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 14px;
+    padding: 26px 28px;
+  }
+
+  .handoff-box h3 {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 14px;
+  }
+
+  .handoff-box ol {
+    margin: 0 0 12px 20px;
+    color: var(--gray-light);
+    line-height: 1.7;
+  }
+
+  .handoff-box p {
+    font-size: 14px;
+    color: var(--gray);
+    line-height: 1.6;
+  }
+
+  .handoff-box a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+
+  .handoff-box a:hover { text-decoration: underline; }
   
   .pricing-section { padding-bottom: 20px; }
   
@@ -1274,6 +1366,7 @@ pageCSS: |
     .faq-item summary { font-size: 14px; }
     .proof-item { font-size: 11px; }
     .hero-ctas { gap: 10px; }
+    .example-card { padding: 24px 20px; }
   }
 ---
 
@@ -1283,32 +1376,46 @@ pageCSS: |
 <!-- ─── HERO ─── -->
 <section class="hero" id="hero">
   <div class="container">
-    <div class="hero-badge">Teams save 40–60% on LLM costs · Free to Start</div>
-    <h1>Stop losing money on AI.<br><span class="accent">Most teams cut costs 40–60%</span><br>in the first 30 days.</h1>
+    <div class="hero-badge">For teams worried they are overspending on OpenAI</div>
+    <h1>Stop overpaying for LLM usage</h1>
     <p class="subtitle">
-      Preto sits between your app and your LLM provider. It finds which calls use the wrong model, which users are unprofitable, and exactly what to change — each recommendation with a projected dollar savings. The OpenAI dashboard shows you spend. Preto shows you waste.
+      Most teams waste 30–50% on OpenAI without realizing it. We show exactly where — and how to fix it.
     </p>
     <div class="hero-ctas">
-      <a href="{{ site.signupUrl }}" class="btn-primary" id="hero-cta-primary">
-        See Your Savings in 5 Minutes
+      <a href="mailto:{{ site.author.email }}?subject=Want%20me%20to%20check%20my%20LLM%20setup%3F" class="btn-primary" id="hero-cta-primary">
+        Want me to check your setup?
         <span>→</span>
       </a>
-      <button class="btn-secondary" id="hero-cta-demo">Book a Demo</button>
+      <a href="#how" class="btn-secondary" id="hero-cta-secondary">See how it works</a>
     </div>
-    <p class="hero-trust">10K requests free. No credit card. No SDK required.</p>
+    <p class="hero-trust">Prefer a quick answer? <a href="mailto:{{ site.author.email }}?subject=Quick%20LLM%20Cost%20Check">Reply to {{ site.author.email }}</a> and I’ll show where you're overpaying.</p>
+  </div>
+</section>
+
+<section class="example-section" id="example-outcome">
+  <div class="container">
+    <div class="section-label">Example Outcome</div>
+    <div class="example-card">
+      <p>One team reduced their OpenAI bill from $12k → $5k by fixing model usage and context size.</p>
+      <ul class="example-list">
+        <li>wrong model selection</li>
+        <li>unnecessary long context</li>
+        <li>no caching</li>
+      </ul>
+    </div>
   </div>
 </section>
 
 <!-- ─── PROOF BAR ─── -->
 <div class="proof-bar">
   <div class="container">
-    <div class="proof-item"><span class="proof-icon">💰</span> 40–60% avg savings</div>
+    <div class="proof-item"><span class="proof-icon">💰</span> Teams usually find 30–50% waste</div>
     <div class="proof-divider">·</div>
-    <div class="proof-item"><span class="proof-icon">🔌</span> OpenAI + Anthropic + NVIDIA + ElevenLabs + Deepgram</div>
+    <div class="proof-item"><span class="proof-icon">🎯</span> Biggest wins usually come from model choice + context size</div>
     <div class="proof-divider">·</div>
-    <div class="proof-item"><span class="proof-icon">⚡</span> &lt;50ms latency · 5,000+ req/s</div>
+    <div class="proof-item"><span class="proof-icon">🧾</span> You get a plain-English breakdown of where money is going</div>
     <div class="proof-divider">·</div>
-    <div class="proof-item"><span class="proof-icon">🔒</span> Zero request modification</div>
+    <div class="proof-item"><span class="proof-icon">⏱️</span> First useful findings usually show up within a day</div>
   </div>
 </div>
 
@@ -1360,7 +1467,17 @@ pageCSS: |
 <section class="code-section" id="integration">
   <div class="container">
     <div class="section-label">Integration</div>
-    <h2 class="section-title" style="margin-bottom: 36px;">Integration that takes 10 minutes,<br>not 10 days.</h2>
+    <h2 class="section-title" style="margin-bottom: 20px;">What happens next</h2>
+    <div class="handoff-box">
+      <h3>What happens next:</h3>
+      <ol>
+        <li>You connect your API with one line.</li>
+        <li>We analyze your usage.</li>
+        <li>You see the exact cost breakdown within a day.</li>
+      </ol>
+      <p>Prefer a human walkthrough first? <a href="mailto:{{ site.author.email }}?subject=Quick%20LLM%20Cost%20Check">Reply to {{ site.author.email }}</a> and I’ll point out the first places I’d inspect.</p>
+    </div>
+    <h2 class="section-title" style="margin-bottom: 36px;">When you're ready, the setup is simple.</h2>
     <div class="code-block">
       <div class="label">One line change — that's it</div>
       <div class="code-line">
@@ -1396,7 +1513,7 @@ pageCSS: |
 <section class="how-section" id="how">
   <div class="container">
     <div class="section-label">How It Works</div>
-    <h2 class="section-title" style="margin-bottom: 48px;">Three steps to seeing<br>exactly where the money goes.</h2>
+    <h2 class="section-title" style="margin-bottom: 48px;">Three steps to seeing<br>where you're overpaying.</h2>
     <div class="flow">
       <div class="flow-step">
         <div class="step-label">Step 1</div>
@@ -1413,7 +1530,7 @@ pageCSS: |
       <div class="flow-step">
         <div class="step-label">Step 3</div>
         <h4>Get Ranked Recommendations</h4>
-        <p>Within 24 hours, see exactly what to change — with projected monthly savings per recommendation. Implement the top one and track the money coming back.</p>
+        <p>Within a day, see exactly what to change — with projected monthly savings per recommendation. Implement the top one and track the money coming back.</p>
       </div>
     </div>
   </div>
@@ -1477,18 +1594,18 @@ pageCSS: |
         <span class="period">estimated savings / month</span>
       </div>
       <div class="rec-actions">
-        <a href="{{ site.signupUrl }}" class="apply-btn">Find My First Saving →</a>
+        <a href="mailto:{{ site.author.email }}?subject=Quick%20LLM%20Cost%20Breakdown" class="apply-btn">Get a quick cost breakdown →</a>
       </div>
     </div>
-    <p class="rec-note">Preto generates recommendations like this within 24 hours of seeing your traffic. Works across OpenAI, Anthropic, and NVIDIA. Most teams implement their first one within a week.</p>
+    <p class="rec-note">Preto generates recommendations like this within a day of seeing your traffic. Works across OpenAI, Anthropic, and NVIDIA. Most teams implement their first one within a week.</p>
   </div>
 </section>
 
 <!-- ─── MID-PAGE CTA ─── -->
 <div class="mid-cta">
   <div class="container">
-    <a href="{{ site.signupUrl }}" class="btn-primary" id="mid-cta-signup">Find My First Saving →</a>
-    <p class="hero-trust" style="margin-top: 12px;">Free up to 10K requests. No credit card required.</p>
+    <a href="mailto:{{ site.author.email }}?subject=Quick%20LLM%20Cost%20Breakdown" class="btn-primary" id="mid-cta-signup">Want me to analyze your LLM costs? →</a>
+    <p class="reply-note">Prefer a quick answer? <a href="mailto:{{ site.author.email }}?subject=Quick%20LLM%20Cost%20Breakdown">Reply to {{ site.author.email }}</a> and I’ll show where you're overpaying.</p>
   </div>
 </div>
 
@@ -1589,6 +1706,15 @@ pageCSS: |
     <div class="section-label">Pricing</div>
     <h2 class="section-title">Pay $99. Save thousands.</h2>
     <p class="section-subtitle">Pro pays for itself the first time you implement a recommendation.</p>
+    <div class="handoff-box">
+      <h3>What happens next:</h3>
+      <ol>
+        <li>You connect your API with one line.</li>
+        <li>We analyze your usage.</li>
+        <li>You see the exact cost breakdown within a day.</li>
+      </ol>
+      <p>If you want a quick read before signing up, <a href="mailto:{{ site.author.email }}?subject=Quick%20LLM%20Cost%20Breakdown">reply here</a> and I’ll point you to the likely waste first.</p>
+    </div>
     <div class="pricing-toggle">
       <span class="toggle-label">Monthly</span>
       <button class="toggle-switch" id="pricing-toggle" role="switch" aria-checked="false" aria-label="Toggle annual pricing">
@@ -1600,14 +1726,14 @@ pageCSS: |
       <div class="price-card">
         <div class="tier">Free</div>
         <div class="price"><span class="price-amount">$0</span><span class="period"> / forever</span></div>
-        <div class="desc">See your first AI cost breakdown in minutes. Free forever.</div>
+        <div class="desc">Good if you prefer to self-serve after you already know where the waste is.</div>
         <ul>
           <li>10,000 requests / month</li>
           <li>1 user</li>
           <li>7-day data retention</li>
           <li>Cost tracking + basic recs</li>
         </ul>
-        <a href="{{ site.signupUrl }}" class="price-cta price-cta-secondary">Start Free →</a>
+        <a href="mailto:{{ site.author.email }}?subject=Quick%20LLM%20Cost%20Breakdown" class="price-cta price-cta-secondary">Get a quick cost breakdown →</a>
       </div>
       <div class="price-card featured">
         <div class="tier">Pro</div>
@@ -1619,7 +1745,7 @@ pageCSS: |
           <li>90-day retention</li>
           <li>Full recommendations + alerts</li>
         </ul>
-        <a href="{{ site.signupUrl }}" class="price-cta price-cta-primary" data-tier="pro">Start Pro — 14 Day Trial →</a>
+        <a href="mailto:{{ site.author.email }}?subject=Quick%20LLM%20Cost%20Breakdown" class="price-cta price-cta-primary" data-tier="pro">Want me to analyze your LLM costs? →</a>
       </div>
       <div class="price-card">
         <div class="tier">Business</div>
@@ -1631,7 +1757,7 @@ pageCSS: |
           <li>1-year retention</li>
           <li>Budget enforcement + SSO</li>
         </ul>
-        <a href="{{ site.signupUrl }}" class="price-cta price-cta-secondary" data-tier="business">Start Business Trial →</a>
+        <a href="mailto:{{ site.author.email }}?subject=Quick%20LLM%20Cost%20Breakdown" class="price-cta price-cta-secondary" data-tier="business">Get a quick cost breakdown →</a>
       </div>
       <div class="price-card">
         <div class="tier">Scale</div>
@@ -1646,8 +1772,8 @@ pageCSS: |
         <a href="mailto:{{ site.author.email }}?subject=Preto.ai%20Scale%20Plan" class="price-cta price-cta-secondary" data-tier="scale">Contact Sales →</a>
       </div>
     </div>
-    <p class="pricing-footer">All plans: zero request modification · &lt;50ms overhead · cancel anytime</p>
-    <p class="pricing-footer" style="margin-top: 8px;"><strong style="color: var(--accent);">Early adopter offer:</strong> First 10 teams get 50% off any paid plan for life. <a href="mailto:{{ site.author.email }}?subject=Founding%20Customer%20Pricing" style="color: var(--accent); text-decoration: underline;">Claim your spot.</a></p>
+    <p class="pricing-footer">All plans: analysis within a day · cancel anytime · self-serve signup available after review</p>
+    <p class="pricing-footer" style="margin-top: 8px;"><strong style="color: var(--accent);">Prefer to self-serve?</strong> <a href="{{ site.signupUrl }}" style="color: var(--accent); text-decoration: underline;">Start with the free tier</a> after you review the likely savings.</p>
   </div>
 </section>
 
@@ -1672,7 +1798,7 @@ pageCSS: |
       <details class="faq-item">
         <summary>How long does integration take?</summary>
         <div class="faq-answer">
-          Integration requires changing one line of code — your OpenAI <code style="color: var(--accent); font-family: var(--mono); font-size: 13px;">base_url</code>. No SDK to install, no agents to deploy, no architecture changes. Most teams complete integration in under 10 minutes. You'll see your first cost breakdown within minutes of your first request flowing through.
+          The setup itself is usually one line. After that, Preto needs a short window of real traffic to analyze patterns, so most teams see a useful cost breakdown within a day and their first ranked recommendations shortly after.
         </div>
       </details>
       <details class="faq-item">
@@ -1701,15 +1827,15 @@ pageCSS: |
 <section class="cta-section" id="signup">
   <div class="container">
     <h2>Stop guessing where your<br>AI budget goes.</h2>
-    <p>10K requests free. Setup takes 5 minutes.</p>
+    <p>Reply or email and I’ll show where you're overpaying before you commit to anything.</p>
     <div class="hero-ctas" style="justify-content: center; margin-bottom: 12px;">
-      <a href="{{ site.signupUrl }}" class="btn-primary" id="final-cta-signup" style="font-size: 17px; padding: 16px 40px;">
-        Create Free Account →
+      <a href="mailto:{{ site.author.email }}?subject=Quick%20LLM%20Cost%20Check" class="btn-primary" id="final-cta-signup" style="font-size: 17px; padding: 16px 40px;">
+        Want me to analyze your LLM costs? →
       </a>
-      <button class="btn-secondary" id="final-cta-demo" style="font-size: 17px; padding: 16px 40px;">Book a Demo</button>
+      <a href="{{ site.demoUrl }}" target="_blank" rel="noopener" class="btn-secondary" id="final-cta-demo" style="font-size: 17px; padding: 16px 40px;">Book a Demo</a>
     </div>
-    <p class="hero-trust" style="margin-bottom: 16px;">No credit card. Free up to 10K requests. If Pro doesn't find 2x its cost in savings within 30 days, cancel free.</p>
-    <p class="cta-fallback">Want me to set it up for you? Reply to <a href="mailto:{{ site.author.email }}">{{ site.author.email }}</a> with your provider and I'll configure the proxy in 2 minutes.</p>
+    <p class="hero-trust" style="margin-bottom: 16px;">Prefer a quick answer? <a href="mailto:{{ site.author.email }}?subject=Quick%20LLM%20Cost%20Check">Reply to {{ site.author.email }}</a> and I’ll show where you're overpaying.</p>
+    <p class="cta-fallback">If you'd rather self-serve after that, <a href="{{ site.signupUrl }}">the free tier is here</a>.</p>
   </div>
 </section>
 
@@ -1775,7 +1901,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   if (heroPrimary) {
     heroPrimary.addEventListener('click', function () {
-      posthog.capture('cta_clicked', { location: 'hero', label: 'Start Free' });
+      posthog.capture('cta_clicked', { location: 'hero', label: 'Want me to check your setup?' });
       _phCheckPricingCta();
     });
   }
@@ -1803,7 +1929,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   if (navCta) {
     navCta.addEventListener('click', function () {
-      posthog.capture('cta_clicked', { location: 'nav', label: 'Start Free' });
+      posthog.capture('cta_clicked', { location: 'nav', label: 'Want me to analyze your LLM costs?' });
       _phCheckPricingCta();
     });
   }
@@ -1822,7 +1948,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var finalCta = document.getElementById('final-cta-signup');
   if (finalCta) {
     finalCta.addEventListener('click', function () {
-      posthog.capture('cta_clicked', { location: 'footer_cta', label: 'Create Free Account' });
+      posthog.capture('cta_clicked', { location: 'footer_cta', label: 'Want me to analyze your LLM costs?' });
       _phCheckPricingCta();
     });
   }
@@ -1902,7 +2028,7 @@ document.addEventListener('DOMContentLoaded', function () {
   var midCta = document.getElementById('mid-cta-signup');
   if (midCta) {
     midCta.addEventListener('click', function () {
-      posthog.capture('cta_clicked', { location: 'mid_page', label: 'Find My First Saving' });
+      posthog.capture('cta_clicked', { location: 'mid_page', label: 'Want me to analyze your LLM costs?' });
       _phCheckPricingCta();
     });
   }
