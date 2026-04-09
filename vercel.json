@@ -4,6 +4,12 @@
   "installCommand": "npm install",
   "framework": null,
   "redirects": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "www.preto.ai" }],
+      "destination": "https://preto.ai/$1",
+      "permanent": true
+    },
     { "source": "/alternatives.html", "destination": "/alternatives/", "permanent": true },
     { "source": "/helicone-alternative.html", "destination": "/helicone-alternative/", "permanent": true },
     { "source": "/langfuse-alternative.html", "destination": "/langfuse-alternative/", "permanent": true }
