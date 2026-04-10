@@ -1,0 +1,462 @@
+---
+layout: layouts/blog-post.njk
+title: "How to Build Automatic Model Routing for LLM APIs"
+description: "Most teams send every request to GPT-4o. Classification tasks cost 100x more than they should. Here's the complexity estimator, routing decision tree, and Go implementation that fixes it."
+ogTitle: "How to Build Automatic Model Routing for LLM APIs"
+ogDescription: "You're routing 100% of traffic to your most expensive model. A complexity estimator + routing layer at the proxy cuts costs 40% without touching app code. Here's the Go architecture."
+ogImage: /blog/llm-model-routing/og-llm-model-routing.png
+date: 2026-04-10
+dateModified: 2026-04-10
+articleTag: Technical Deep Dive
+readTime: 9 min read
+posthogSlug: llm-model-routing
+permalink: /blog/llm-model-routing/
+faqItems:
+  - q: "What is LLM model routing?"
+    a: "LLM model routing is the practice of automatically selecting which model handles each request based on the request's characteristics — typically complexity, token count, and task type. Instead of hardcoding every call to GPT-4o, a router sends simple requests (classification, extraction, booleans) to cheaper models like GPT-4o-mini and reserves frontier models for tasks that genuinely need them."
+  - q: "How do you estimate LLM request complexity automatically?"
+    a: "A complexity estimator scores each request from 0.0 to 1.0 using signals like total prompt token count, conversation depth (number of turns), and the presence of reasoning keywords (analyze, compare, explain why, generate, step by step). Short prompts asking for a boolean or category score low; long multi-turn conversations asking for code or analysis score high."
+  - q: "How much can model routing reduce LLM costs?"
+    a: "Teams typically see 20–40% cost reduction within the first week of enabling routing. The variance depends on your workload mix: apps with many classification, extraction, or FAQ tasks benefit most. Open-ended chat and code generation apps benefit less, since those tasks genuinely need capable models."
+  - q: "Does model routing affect response quality?"
+    a: "For tasks that score low on complexity — classification, short-answer extraction, sentiment analysis, boolean checks — routing to a smaller model produces equivalent output. Quality degrades only when tasks are misclassified as simple. The fix is to tune your complexity thresholds against a sample of your own traffic before rolling routing out broadly."
+  - q: "How does model routing interact with failover?"
+    a: "In a layered architecture, routing and failover are separate concerns. The router decides the intended model; a failover layer handles provider unavailability. If the primary provider for a routing decision is down, the failover layer picks the next available provider in the chain — preserving the routing intent while ensuring availability."
+breadcrumbText: "Automatic Model Routing"
+pageCSS: |
+  .routing-tree {
+    margin: 32px 0;
+  }
+  .routing-top {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 0;
+  }
+  .routing-node {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 28px;
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--white);
+  }
+  .routing-node.estimator {
+    border-color: var(--accent);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .routing-arrow-down {
+    font-size: 18px;
+    color: var(--gray);
+    line-height: 1;
+    padding: 6px 0;
+    user-select: none;
+  }
+  .routing-connector {
+    width: 100%;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    margin: 0;
+    padding: 8px 0 0;
+    position: relative;
+  }
+  .routing-connector::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: calc(16.66% + 8px);
+    right: calc(16.66% + 8px);
+    height: 1px;
+    background: var(--border);
+  }
+  .routing-branches {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 12px;
+    margin-top: 0;
+    width: 100%;
+  }
+  .routing-branch {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .routing-branch-line {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+  }
+  .routing-threshold {
+    font-size: 11px;
+    color: var(--gray);
+    font-family: var(--mono);
+    font-weight: 600;
+    text-align: center;
+    background: var(--bg);
+    padding: 2px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+  .routing-model-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px 12px;
+    text-align: center;
+    width: 100%;
+  }
+  .routing-model-card.tier-cheap { border-top: 2px solid var(--accent); }
+  .routing-model-card.tier-mid   { border-top: 2px solid #4A9FFF; }
+  .routing-model-card.tier-top   { border-top: 2px solid #FF6B6B; }
+  .routing-model-tag {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    margin-bottom: 6px;
+  }
+  .routing-model-card.tier-cheap .routing-model-tag { color: var(--accent); }
+  .routing-model-card.tier-mid   .routing-model-tag { color: #4A9FFF; }
+  .routing-model-card.tier-top   .routing-model-tag { color: #FF6B6B; }
+  .routing-model-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--white);
+    font-family: var(--mono);
+    margin-bottom: 4px;
+  }
+  .routing-model-price {
+    font-size: 12px;
+    color: var(--gray);
+    font-family: var(--mono);
+    margin-bottom: 6px;
+  }
+  .routing-model-use {
+    font-size: 11px;
+    color: var(--gray-light);
+    line-height: 1.5;
+  }
+  @media (max-width: 600px) {
+    .routing-branches { grid-template-columns: 1fr; }
+    .routing-connector::before { display: none; }
+    .routing-connector { padding: 0; }
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<!-- ─── ARTICLE BODY ─── -->
+<article class="article-body">
+  <div class="container">
+
+    <p>You know you're overspending on GPT-4o. You just don't know which requests are the problem — or how much fixing them would save.</p>
+
+    <p>Here's the clearest way to see it: "Classify this review as positive or negative" costs roughly $0.0002 on GPT-4.1 at 100 tokens. The same request costs $0.00001 on GPT-4.1-nano — 20x cheaper. At 10,000 classification requests per day, that's $1.90/day you're burning for no improvement in output quality. Over a year: nearly $700, for one endpoint. Most production apps have a dozen like it.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Most apps route 100% of traffic to the same model. Simple tasks — classification, extraction, boolean checks — cost 50–100x more than they should on frontier models.<br>
+      <strong>2.</strong> A complexity estimator + routing layer at the proxy fixes this without touching application code. The router adds &lt;1ms — it's pure CPU, no I/O.<br>
+      <strong>3.</strong> Teams see 20–40% cost reduction within the first week of enabling routing. The highest wins come from apps with high-volume, low-complexity endpoints.</p>
+    </div>
+
+    <h2>The 20x Price Gap You're Ignoring</h2>
+
+    <p>The price difference between model tiers is not incremental — it's an order of magnitude. At current pricing:</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th>Input (per 1M tokens)</th>
+            <th>Output (per 1M tokens)</th>
+            <th>Right for</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>gpt-4.1-nano</strong></td>
+            <td>$0.10</td>
+            <td>$0.40</td>
+            <td>Classification, extraction, Q&amp;A, booleans</td>
+          </tr>
+          <tr>
+            <td><strong>gpt-4.1</strong></td>
+            <td>$2.00</td>
+            <td>$8.00</td>
+            <td>Summarization, structured output, medium reasoning</td>
+          </tr>
+          <tr>
+            <td><strong>claude-opus-4-6</strong></td>
+            <td>$5.00</td>
+            <td>$25.00</td>
+            <td>Multi-step reasoning, long-context, complex code</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>The pattern that causes waste: GPT-4o (or Opus) gets hardcoded at integration time because it's the safe default. The app ships. Traffic grows. Nobody goes back to ask which endpoints actually need it.</p>
+
+    <p>Routing fixes this at the <a href="/blog/llm-proxy-architecture/">proxy layer</a> — between your application and the provider — without requiring changes to application code.</p>
+
+    <h2>The Routing Decision Tree</h2>
+
+    <p>Every request passes through a complexity estimator that produces a score from 0.0 to 1.0. The router maps that score to a model tier:</p>
+
+    <div class="routing-tree">
+      <div class="routing-top">
+        <div class="routing-node">Incoming LLM Request</div>
+        <div class="routing-arrow-down">↓</div>
+        <div class="routing-node estimator">complexity_score = estimateComplexity(req)</div>
+        <div class="routing-arrow-down">↓</div>
+      </div>
+      <div class="routing-connector"></div>
+      <div class="routing-branches">
+        <div class="routing-branch">
+          <div class="routing-branch-line"></div>
+          <div class="routing-threshold">score &lt; 0.3</div>
+          <div class="routing-branch-line"></div>
+          <div class="routing-model-card tier-cheap">
+            <div class="routing-model-tag">Simple</div>
+            <div class="routing-model-name">gpt-4.1-nano</div>
+            <div class="routing-model-price">$0.10 / 1M in</div>
+            <div class="routing-model-use">Classification · extraction · booleans · short Q&A</div>
+          </div>
+        </div>
+        <div class="routing-branch">
+          <div class="routing-branch-line"></div>
+          <div class="routing-threshold">0.3 – 0.7</div>
+          <div class="routing-branch-line"></div>
+          <div class="routing-model-card tier-mid">
+            <div class="routing-model-tag">Standard</div>
+            <div class="routing-model-name">gpt-4.1</div>
+            <div class="routing-model-price">$2.00 / 1M in</div>
+            <div class="routing-model-use">Summarization · structured output · moderate reasoning</div>
+          </div>
+        </div>
+        <div class="routing-branch">
+          <div class="routing-branch-line"></div>
+          <div class="routing-threshold">score &gt; 0.7</div>
+          <div class="routing-branch-line"></div>
+          <div class="routing-model-card tier-top">
+            <div class="routing-model-tag">Complex</div>
+            <div class="routing-model-name">claude-opus-4-6</div>
+            <div class="routing-model-price">$15.00 / 1M in</div>
+            <div class="routing-model-use">Multi-step reasoning · long context · complex code</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <h2>Building the Complexity Estimator</h2>
+
+    <p>The estimator scores each request using four signals. Each signal contributes independently — the final score is capped at 1.0:</p>
+
+<pre><code>func (r *Router) estimateComplexity(req *ChatRequest) float64 {
+    score := 0.0
+
+    // Signal 1: total prompt tokens
+    // Longer prompts usually require more capable models to maintain coherence
+    tokens := estimateTokenCount(req.Messages)
+    switch {
+    case tokens > 2000:
+        score += 0.4
+    case tokens > 500:
+        score += 0.2
+    // under 500 tokens: no addition
+    }
+
+    // Signal 2: conversation depth
+    // Multi-turn conversations require tracking context across exchanges
+    if len(req.Messages) > 4 {
+        score += 0.2
+    }
+
+    // Signal 3: reasoning keywords in the last user message
+    // These tasks reliably benefit from frontier model reasoning
+    lastMsg := strings.ToLower(getLastUserMessage(req.Messages))
+    reasoningTerms := []string{
+        "analyze", "compare", "explain why", "write code",
+        "generate", "step by step", "reason through", "refactor",
+        "debug", "critique", "pros and cons",
+    }
+    for _, term := range reasoningTerms {
+        if strings.Contains(lastMsg, term) {
+            score += 0.3
+            break // one match is enough
+        }
+    }
+
+    // Signal 4: explicit complexity hint from the application
+    // Your app can set this header to bypass inference entirely
+    if req.Headers.Get("X-Complexity-Hint") == "high" {
+        score = 1.0
+    }
+
+    if score > 1.0 {
+        score = 1.0
+    }
+    return score
+}</code></pre>
+
+    <p>The <code>X-Complexity-Hint</code> header is the escape hatch. When your app knows a request is complex (a code review, a multi-document analysis), it can signal this directly — skipping inference entirely and routing straight to the right model.</p>
+
+    <p>The thresholds (0.3, 0.7) are starting points, not constants. Tune them against a sample of your own traffic: pull a day of requests, score them, manually label a subset, and adjust until the misclassification rate is acceptable for your use case.</p>
+
+    <h2>The Router: Putting It Together</h2>
+
+<pre><code>type RoutingDecision struct {
+    Model    string
+    Provider string
+}
+
+func (r *Router) Route(req *ChatRequest) RoutingDecision {
+    // Check for explicit tag routing first (highest priority)
+    if decision, ok := r.routeByFeatureTag(req); ok {
+        return decision
+    }
+
+    // Fall back to complexity-based routing
+    complexity := r.estimateComplexity(req)
+    switch {
+    case complexity < 0.3:
+        return RoutingDecision{Model: "gpt-4.1-nano", Provider: "openai"}
+    case complexity < 0.7:
+        return RoutingDecision{Model: "gpt-4.1", Provider: "openai"}
+    default:
+        return RoutingDecision{Model: "claude-opus-4-6", Provider: "anthropic"}
+    }
+}
+
+func (r *Router) routeByFeatureTag(req *ChatRequest) (RoutingDecision, bool) {
+    tag := req.Headers.Get("X-Feature")
+    switch tag {
+    case "support-bot", "faq", "intent-classify":
+        // Known-simple features — always route cheap
+        return RoutingDecision{Model: "gpt-4.1-nano", Provider: "openai"}, true
+    case "code-review", "architecture-analysis":
+        // Known-complex features — always route to frontier
+        return RoutingDecision{Model: "claude-opus-4-6", Provider: "anthropic"}, true
+    default:
+        return RoutingDecision{}, false
+    }
+}</code></pre>
+
+    <p>Tag routing takes priority over complexity inference. If your app tags requests by feature (via the <code>X-Feature</code> header — see the <a href="/blog/llm-gateway-vs-proxy-vs-router/">gateway architecture post</a> for the full pattern), the router never needs to guess. Inference fills the gap for untagged requests.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to find which of your requests need a cheaper model?</strong></p>
+      <p>Preto analyzes your traffic and surfaces routing recommendations with projected savings per endpoint.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">Find Which Requests Need a Cheaper Model</a>
+      <p class="cta-micro">Preto analyzes your traffic and recommends routing rules. Free to start.</p>
+    </div>
+
+    <h2>Failover: What Happens When Your Primary Model Is Down</h2>
+
+    <p>Routing and failover are separate concerns. The router decides the intended model; a failover layer handles unavailability. Keep them decoupled — a router that tries to do failover becomes impossible to reason about.</p>
+
+<pre><code>// providerChain defines fallback order per tier
+var fallbackChains = map[string][]RoutingDecision{
+    "simple": {
+        {Model: "gpt-4.1-nano",      Provider: "openai"},
+        {Model: "claude-haiku-4-5", Provider: "anthropic"},
+    },
+    "standard": {
+        {Model: "gpt-4.1",           Provider: "openai"},
+        {Model: "claude-sonnet-4-6", Provider: "anthropic"},
+    },
+    "complex": {
+        {Model: "claude-opus-4-6",  Provider: "anthropic"},
+        {Model: "gpt-4.1",           Provider: "openai"},
+    },
+}
+
+func (r *Router) RouteWithFailover(req *ChatRequest) RoutingDecision {
+    primary := r.Route(req)
+    tier := r.tier(primary.Model)
+
+    for _, candidate := range fallbackChains[tier] {
+        if r.circuit.IsAvailable(candidate.Provider) {
+            return candidate
+        }
+    }
+    // Last resort: return the primary and let it fail visibly
+    return primary
+}</code></pre>
+
+    <p>The circuit breaker (<code>r.circuit.IsAvailable</code>) tracks provider health separately. When OpenAI returns a run of 5xx errors, the circuit opens and the router automatically falls to the next provider in the chain — without changing the routing logic.</p>
+
+    <h2>Where Routing Falls Short</h2>
+
+    <p>Complexity-based routing is a heuristic. It works well for workloads with a clear mix of simple and complex tasks. It breaks down at the extremes:</p>
+
+    <p><strong>Open-ended chat.</strong> A short message ("What do you think?") can require deep contextual reasoning. Token count is a poor proxy here. For chat-heavy apps, tag routing (by session type or user tier) is more reliable than inference.</p>
+
+    <p><strong>Creative and long-form generation.</strong> Quality differences between models are most visible here. Routing a creative brief to GPT-4o-mini to save $0.002 risks a visibly worse output. Set explicit tags for these features and don't try to infer them.</p>
+
+    <p><strong>Calibration drift.</strong> New models change the quality-cost frontier. GPT-4o-mini today handles tasks that required GPT-4 a year ago. Review your routing thresholds when models update — the optimal decision tree shifts.</p>
+
+    <p>At Preto, we surface the routing decisions and their outcomes alongside cost data — so you can see where the estimator is misrouting and tune thresholds against real production traffic, not guesses.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What is LLM model routing?</summary>
+        <div class="faq-answer">
+          LLM model routing is the practice of automatically selecting which model handles each request based on the request's characteristics — typically complexity, token count, and task type. Instead of hardcoding every call to GPT-4o, a router sends simple requests (classification, extraction, booleans) to cheaper models and reserves frontier models for tasks that genuinely need them.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do you estimate request complexity automatically?</summary>
+        <div class="faq-answer">
+          A complexity estimator scores each request from 0.0 to 1.0 using signals like total prompt token count, conversation depth (number of turns), and the presence of reasoning keywords (analyze, compare, explain why, generate, step by step). Short prompts asking for a boolean or category score low; long multi-turn conversations asking for code or analysis score high. Applications can also pass an explicit <code>X-Complexity-Hint</code> header to override inference.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How much can model routing reduce LLM costs?</summary>
+        <div class="faq-answer">
+          Teams typically see 20–40% cost reduction within the first week of enabling routing. The variance depends on your workload mix: apps with many classification, extraction, or FAQ tasks benefit most. Open-ended chat and code generation apps benefit less, since those tasks genuinely need capable models.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Does model routing affect response quality?</summary>
+        <div class="faq-answer">
+          For tasks that score low on complexity — classification, short-answer extraction, sentiment analysis, boolean checks — routing to a smaller model produces equivalent output. Quality degrades only when tasks are misclassified as simple. Tune complexity thresholds against a sample of your own traffic before rolling routing out broadly.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How does model routing interact with failover?</summary>
+        <div class="faq-answer">
+          Routing and failover are separate concerns and should be kept decoupled. The router decides the intended model; a failover layer handles provider unavailability. If the primary provider for a routing decision is down, the failover layer picks the next available provider in the chain — preserving the routing intent while ensuring availability.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Find which of your requests need a cheaper model.</h3>
+      <p>Preto analyzes your LLM traffic and surfaces per-endpoint routing recommendations with projected cost savings. One URL change — no code refactor required.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">Find Which Requests Need a Cheaper Model</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    <!-- ─── AUTHOR BIO ─── -->
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

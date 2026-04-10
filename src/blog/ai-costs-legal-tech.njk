@@ -1,0 +1,318 @@
+---
+layout: layouts/blog-post.njk
+title: "AI Costs for Legal Tech: What Law Firms Actually Spend on LLM APIs"
+description: "Document review, contract analysis, and legal research drive the largest LLM bills in legal tech — and contract analysis routinely runs 5–7x over budget because teams estimate volume but miss token count. Here's the breakdown."
+ogTitle: "AI Costs for Legal Tech: What Law Firms Actually Spend on LLM APIs"
+ogDescription: "Legal tech LLM costs follow a distinct pattern: document length (not volume) is the budget trap, privilege concerns prevent caching incorrectly, and eDiscovery creates unpredictable volume spikes. Here's what firms actually spend."
+ogImage: /blog/ai-costs-legal-tech/og-ai-costs-legal-tech.png
+date: 2026-04-13
+dateModified: 2026-04-13
+articleTag: Industry AI Cost Guide
+readTime: 6 min read
+posthogSlug: ai-costs-legal-tech
+permalink: /blog/ai-costs-legal-tech/
+faqItems:
+  - q: "Why does contract analysis cost more than legal tech teams expect?"
+    a: "The budgeting error is consistent: teams estimate based on contract count, not token count. An NDA is roughly 3,000 tokens. A commercial MSA or lease is 15,000–30,000 tokens. An M&A purchase agreement can exceed 100,000 tokens. Teams that scope costs based on NDA-equivalent length and then review complex commercial agreements face a 5–10x per-document cost overrun. The contract count was right. The tokens-per-contract estimate was wrong."
+  - q: "Can legal tech companies cache LLM responses given attorney-client privilege concerns?"
+    a: "Yes — the privilege constraint applies to the document content, not to the cached analytical output. The right architecture caches the extraction result (clause types identified, risk signals found) against a document hash — not the document text itself. Standard matter intake questions, regulatory context prompts, and clause classification schemas are fully cacheable with no privilege exposure. The constraint is on storing client communications, not on storing what your system learned about a document type."
+  - q: "What is cascaded document review and how much does it save?"
+    a: "Cascaded review uses a cheap, fast model for the first pass — relevance screening, basic classification, obvious non-responsive documents. Only documents that pass the first screen go to the expensive model for privilege review, key passage extraction, and substantive analysis. In practice, 60–75% of documents in a typical eDiscovery matter are non-responsive and get handled entirely by the cheap model. Blended cost reduction: 50–70%."
+  - q: "How do you attribute LLM costs per matter for client billing passthrough?"
+    a: "Tag every LLM request with the matter ID before it reaches the provider. A proxy layer is the natural place to enforce this — it intercepts the request, reads the matter tag from the header, logs cost attribution, and forwards the request. At the end of the month, the proxy produces per-matter cost reports that map directly to client billing. Law firms that treat LLM costs as a disbursement recover them from clients — but only if they can show per-matter breakdowns."
+  - q: "What is the typical per-document LLM cost for eDiscovery review?"
+    a: "Cost varies significantly by model and document length. Using gpt-4.1 at $2.00/1M input tokens: a 1,500-token document (short email, memo) costs approximately $0.003. A 10,000-token document (deposition exhibit, contract) costs $0.02. An eDiscovery matter with 50,000 documents at average 2,000 tokens costs roughly $200 in input tokens — but output tokens, system prompts, and re-review add 40–60% to that base. Large matters with long documents can run $1,000–$5,000 per matter in LLM costs alone."
+breadcrumbText: "AI Costs for Legal Tech"
+pageCSS: |
+  .cost-chart { margin: 32px 0; }
+  .cost-chart-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--gray);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 16px;
+  }
+  .cost-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .cost-bar-label {
+    width: 180px;
+    font-size: 13px;
+    color: var(--gray-light);
+    flex-shrink: 0;
+    text-align: right;
+    line-height: 1.3;
+  }
+  .cost-bar-track {
+    flex: 1;
+    background: rgba(255,255,255,0.04);
+    border-radius: 4px;
+    height: 30px;
+    overflow: hidden;
+  }
+  .cost-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+  }
+  .cost-bar-value {
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    font-family: var(--mono);
+    white-space: nowrap;
+  }
+  .insight-box {
+    background: var(--bg-card);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 8px 8px 0;
+    padding: 16px 20px;
+    margin: 24px 0;
+    font-size: 14px;
+    color: var(--gray-light);
+    line-height: 1.6;
+  }
+  .insight-box strong { color: var(--white); }
+  .cascade-diagram {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    margin: 28px 0;
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+  .cascade-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+  .cascade-row:last-child { margin-bottom: 0; }
+  .cascade-step {
+    background: rgba(255,255,255,0.05);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 12px;
+    color: var(--gray-light);
+    white-space: nowrap;
+  }
+  .cascade-step.cheap { border-color: var(--accent); color: var(--accent); }
+  .cascade-step.expensive { border-color: #FF6B6B; color: #FF6B6B; }
+  .cascade-step.skip { border-color: var(--gray); color: var(--gray); }
+  .cascade-arrow { color: var(--gray); font-size: 16px; }
+  .cascade-note { font-size: 11px; color: var(--gray); margin-left: auto; }
+  @media (max-width: 640px) {
+    .cost-bar-label { width: 120px; font-size: 12px; }
+    .cascade-row { flex-wrap: wrap; }
+    .cascade-note { margin-left: 0; }
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>Legal tech teams scope their LLM costs carefully. They count the contracts to review, estimate average document length, multiply by token price, add a buffer. Then contract analysis goes live and the bill is five to seven times the estimate.</p>
+
+    <p>The surprise isn't volume — it's token count. Legal documents are an order of magnitude longer than the inputs most LLM cost estimates assume. An NDA is 3,000 tokens. A commercial lease is 20,000. An M&A agreement can exceed 100,000. Teams that calibrate their estimates on short documents and then process complex agreements face per-document costs that bear no resemblance to the budget.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Document length — not document count — is the primary cost driver in legal tech LLM stacks. Contract analysis budgets built on short-document assumptions run 5–7x over when complex agreements enter the pipeline.<br>
+      <strong>2.</strong> Attorney-client privilege does not prevent caching — it constrains what you cache. Analytical outputs (clause types, risk signals) are cacheable; document content is not.<br>
+      <strong>3.</strong> Cascaded document review — cheap model for relevance screening, expensive model for substantive analysis — cuts eDiscovery LLM costs 50–70% with no accuracy loss on the overall review.</p>
+    </div>
+
+    <h2>Legal Tech AI Use Cases and What They Actually Cost</h2>
+
+    <p>Monthly estimates for a mid-size legal tech SaaS — approximately $5M ARR, 50 law firm clients — running production AI workloads across active matters:</p>
+
+    <div class="cost-chart">
+      <div class="cost-chart-title">Monthly LLM API spend by use case — 50-client legal tech SaaS, unoptimized</div>
+
+      <div class="cost-bar-row">
+        <div class="cost-bar-label">eDiscovery /<br>document review</div>
+        <div class="cost-bar-track">
+          <div class="cost-bar-fill" style="width:100%;background:linear-gradient(90deg,#FF6B6B,#cc4444)">
+            <span class="cost-bar-value">$5,000 – $18,000/mo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cost-bar-row">
+        <div class="cost-bar-label">Contract<br>analysis</div>
+        <div class="cost-bar-track">
+          <div class="cost-bar-fill" style="width:76%;background:linear-gradient(90deg,#FF6B6B,#cc4444)">
+            <span class="cost-bar-value">$3,000 – $12,000/mo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cost-bar-row">
+        <div class="cost-bar-label">Legal<br>research</div>
+        <div class="cost-bar-track">
+          <div class="cost-bar-fill" style="width:62%;background:linear-gradient(90deg,#FFD93D,#cc9900)">
+            <span class="cost-bar-value">$2,500 – $9,000/mo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cost-bar-row">
+        <div class="cost-bar-label">Contract<br>drafting</div>
+        <div class="cost-bar-track">
+          <div class="cost-bar-fill" style="width:44%;background:linear-gradient(90deg,#FFD93D,#cc9900)">
+            <span class="cost-bar-value">$1,500 – $6,000/mo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cost-bar-row">
+        <div class="cost-bar-label">Due diligence<br>review</div>
+        <div class="cost-bar-track">
+          <div class="cost-bar-fill" style="width:30%;background:linear-gradient(90deg,#4A9FFF,#2266cc)">
+            <span class="cost-bar-value">$1,000 – $4,000/mo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cost-bar-row">
+        <div class="cost-bar-label">Client intake /<br>matter management</div>
+        <div class="cost-bar-track">
+          <div class="cost-bar-fill" style="width:18%;background:linear-gradient(90deg,#00D4AA,#009977)">
+            <span class="cost-bar-value">$600 – $2,500/mo</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p>Client intake sits at the bottom despite being client-facing. The reason: intake questions follow predictable patterns — the same matter type, jurisdiction, and practice area questions asked by many clients — making it the most cacheable legal workflow. eDiscovery sits at the top because document volume is tied to litigation activity, which is unpredictable and can spike 10x overnight with a new matter.</p>
+
+    <p>For the full picture of how these numbers fit into broader AI cost growth, see <a href="/blog/ai-costs-saas-3x/">why AI costs compound even when LLM prices fall</a>.</p>
+
+    <h2>Why Contract Analysis Costs 5–7x the Estimate</h2>
+
+    <p>The budgeting error follows a consistent pattern. The legal team demos the contract analysis feature on NDAs — 3,000–5,000 tokens each, the most common contract type. The cost looks reasonable: roughly $0.01 per document at gpt-4.1 pricing. A volume estimate is built. The feature ships.</p>
+
+    <p>Then real production traffic arrives. The NDA is not the most common contract by revenue — it's the most common by count. The work that actually drives billing is commercial agreements: MSAs, software license agreements, commercial leases, supplier contracts. These run 15,000–40,000 tokens each. A single M&A purchase agreement exceeds 100,000 tokens.</p>
+
+    <div class="insight-box">
+      <strong>The per-document math shift:</strong> NDA at 4,000 tokens × $2.00/1M = <strong>$0.008/document</strong>. Commercial lease at 25,000 tokens = <strong>$0.05/document</strong>. At 5,000 contracts/month, the budget assuming NDA-length is <strong>$400/month</strong>. Reality with a typical commercial contract mix: <strong>$2,800/month</strong>. The contract count estimate was accurate. The token count per contract was off by 7x.
+    </div>
+
+    <p>LLM contract analysis earns its cost — it finds issues that manual review misses and speeds review by 60–80%. The problem is discovering the real cost after the feature is live, not before.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to see what contract analysis is actually costing per document?</strong></p>
+      <p>Preto attributes LLM cost by feature and endpoint — so you see the per-document economics broken down by contract type before they surprise you.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Your Cost Breakdown by Feature</a>
+      <p class="cta-micro">One URL change. See which features cost the most. Free to start.</p>
+    </div>
+
+    <h2>The Privilege Caching Problem (and the Workaround)</h2>
+
+    <p>Most legal tech engineering teams conclude early that attorney-client privilege prevents caching. The reasoning: you can't store privileged communications in a cache without risking inadvertent disclosure. So caching gets ruled out — and the team overpays on every request.</p>
+
+    <p>The constraint is real, but it's narrower than it appears. Privilege protects client communications and attorney work product. It does not apply to the analytical output your system generated about a document type.</p>
+
+    <p><strong>For prompt caching:</strong> Regulatory context, statute summaries, clause classification schemas, and standard form definitions repeat across every document in a matter. Cache these as system prompt prefixes. A 2,000-token legal context block cached at OpenAI's prompt caching rate ($0.025/1M versus $2.00/1M uncached) saves $3,500/month at 100,000 requests per day.</p>
+
+    <p><strong>For document-level results:</strong> Cache the extraction result — clause types identified, risk signals found, jurisdiction confirmed — against a hash of the document ID and version. The cache stores what your system learned about the document structure, not the document content itself. No privilege exposure.</p>
+
+    <p><strong>For matter closeout:</strong> Tag cached entries with matter IDs. When a matter closes or a client departs, invalidate those entries. This satisfies both privilege management and any applicable data retention policies — and it's a few extra lines in the cache layer, not a reason to avoid caching entirely.</p>
+
+    <h2>Three Optimizations That Work in Legal Environments</h2>
+
+    <p><strong>1. Cascaded document review for eDiscovery</strong></p>
+
+    <p>The highest-ROI change in any high-volume legal LLM workflow. Run every document through a cheap classifier first — relevance screening, basic responsiveness determination, obvious non-responsive filtering:</p>
+
+    <div class="cascade-diagram">
+      <div class="cascade-row">
+        <div class="cascade-step cheap">gpt-4.1-nano ($0.10/1M)</div>
+        <div class="cascade-arrow">→</div>
+        <div class="cascade-step">Non-responsive / irrelevant</div>
+        <div class="cascade-arrow">→</div>
+        <div class="cascade-step skip">Skip substantive review</div>
+        <div class="cascade-note">~65% of documents</div>
+      </div>
+      <div class="cascade-row">
+        <div class="cascade-step cheap">gpt-4.1-nano ($0.10/1M)</div>
+        <div class="cascade-arrow">→</div>
+        <div class="cascade-step">Responsive / potentially privileged</div>
+        <div class="cascade-arrow">→</div>
+        <div class="cascade-step expensive">gpt-4.1 ($2.00/1M)</div>
+        <div class="cascade-note">~35% of documents</div>
+      </div>
+    </div>
+
+    <p>In a typical eDiscovery matter, 60–75% of documents are non-responsive and need only a relevance determination. The cheap model handles those entirely. Only documents that pass first-pass screening go to the capable model for privilege review, key passage extraction, and substantive analysis. Blended cost drops 50–70% with no loss in review accuracy — the cases that require reasoning still get full model capability.</p>
+
+    <p><strong>2. Boilerplate prefix caching for contract analysis</strong></p>
+
+    <p>Standard contract forms are 60–80% boilerplate. The governing law clause, limitation of liability structure, IP assignment mechanics — these repeat with minor variation across thousands of contracts of the same type. Cache the system prompt with full clause-type definitions and risk criteria for each contract category (NDA, MSA, lease, SOW). The cache hit rate for same-category contracts typically exceeds 85%, turning a 2,000-token system prompt from a cost center into a near-zero line item.</p>
+
+    <p><strong>3. Matter-level cost attribution for billing passthrough</strong></p>
+
+    <p>Legal is the one vertical where LLM costs can often be recovered directly from clients — treated as a disbursement, similar to court filing fees or expert costs. But only if you can produce per-matter cost breakdowns. A proxy layer that tags every request with the matter ID and generates monthly cost reports by matter turns AI cost visibility into a billing asset. Teams that implement this typically recover 30–50% of their LLM spend through client billing.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Why does contract analysis cost more than legal tech teams expect?</summary>
+        <div class="faq-answer">
+          The budgeting error is consistent: teams estimate based on contract count, not token count. An NDA is roughly 3,000 tokens. A commercial MSA or lease is 15,000–30,000 tokens. Teams that scope costs on NDA-equivalent length and then process complex commercial agreements face a 5–10x per-document cost overrun. The count was right; the tokens-per-document estimate was wrong.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Can legal tech companies cache LLM responses given attorney-client privilege?</summary>
+        <div class="faq-answer">
+          Yes — privilege applies to client communications and attorney work product, not to analytical outputs. Cache extraction results (clause types, risk signals) against a document hash, not the document text. Cache regulatory context and clause schemas in system prompt prefixes. Tag entries with matter IDs for invalidation on matter close. The constraint is narrower than most teams assume.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is cascaded document review and how much does it save?</summary>
+        <div class="faq-answer">
+          Cascaded review uses a cheap model for first-pass relevance screening and a capable model only for substantive analysis and privilege review. Roughly 65% of documents in a typical matter are non-responsive — the cheap model handles those entirely. Blended cost reduction: 50–70%, with no loss in overall review accuracy.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do you attribute LLM costs per matter for client billing passthrough?</summary>
+        <div class="faq-answer">
+          Tag every LLM request with a matter ID before it reaches the provider. A proxy layer is the natural enforcement point — it reads the matter tag from the request header, logs cost attribution, and produces per-matter reports at month-end. Law firms treating LLM costs as a disbursement can recover them from clients, but only with per-matter cost breakdowns.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is the typical per-document LLM cost for eDiscovery?</summary>
+        <div class="faq-answer">
+          Using gpt-4.1 at $2.00/1M input tokens: a 1,500-token document costs roughly $0.003; a 10,000-token document costs $0.02. Output tokens and system prompts add 40–60% on top. A matter with 50,000 documents at 2,000 tokens average runs approximately $300–$400 in LLM costs — but large matters with long documents can reach $2,000–$5,000 per matter.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>See which legal features are driving your LLM bill.</h3>
+      <p>Preto attributes cost by feature, model, and endpoint in real time — so document review, contract analysis, and legal research each show their own cost line. One URL change, no code refactor.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Your Cost Breakdown by Feature</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

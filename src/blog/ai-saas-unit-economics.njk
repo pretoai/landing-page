@@ -1,0 +1,579 @@
+---
+layout: layouts/blog-post.njk
+title: "The Unit Economics Nobody Shows on Their AI SaaS Pitch Deck"
+description: "Most AI SaaS founders model LLM costs as fixed infrastructure. They're not — they're variable COGS that scales with engagement. Here's what the real gross margin looks like after LLM costs, and the five metrics that actually matter."
+ogTitle: "The Unit Economics Nobody Shows on Their AI SaaS Pitch Deck"
+ogDescription: "Most AI SaaS founders think their margins are 70%. The real number after LLM costs is often 40–55%. Here's the full unit economics breakdown — and the five metrics your pitch deck is missing."
+ogImage: /blog/ai-saas-unit-economics/og-ai-saas-unit-economics.png
+date: 2026-04-14
+dateModified: 2026-04-14
+articleTag: AI Unit Economics
+readTime: 11 min read
+posthogSlug: ai-saas-unit-economics
+permalink: /blog/ai-saas-unit-economics/
+faqItems:
+  - q: "What is a realistic gross margin for an AI SaaS product?"
+    a: "It depends heavily on the product category and whether costs are optimized. AI writing and coding tools typically run 40–65% gross margin with unoptimized LLM costs, improving to 55–75% with routing and caching. Agentic workflow tools run much wider variance — 25–65% — because power users can trigger negative per-user margin. The key distinction: SaaS gross margin calculations that exclude LLM API costs from COGS are overstating margins. LLM API spend is variable COGS, not infrastructure."
+  - q: "How do you calculate LLM cost per user per month?"
+    a: "Multiply: (average daily active sessions per user) × (average tokens per session) × (blended cost per token across your model mix) × 30. The most common error is using monthly active users as the denominator — that understates cost per engaged user. Use daily active user sessions to capture the true per-usage cost. Then segment by pricing tier: your free tier power users likely have very different economics than your paid tier."
+  - q: "What is the biggest mistake AI SaaS founders make on unit economics?"
+    a: "Modeling LLM API costs as fixed infrastructure rather than variable COGS. Traditional SaaS infrastructure cost per user decreases as scale grows (server cost amortized across more users). LLM API costs grow linearly with usage — sometimes superlinearly if agentic features trigger multiple calls per user action. This means engagement growth that looks great on product metrics can quietly compress gross margins in the same month."
+  - q: "How does usage-based pricing change AI SaaS unit economics?"
+    a: "Usage-based pricing (per query, per document, per task) aligns revenue with cost — revenue grows when LLM usage grows. Fixed subscription pricing is the risky model: if a user's usage grows 4x but revenue stays flat, margin erodes. The practical middle ground: tiered pricing with usage limits enforced at the proxy layer. Hard limits prevent negative-margin power users while keeping the simplicity of subscription billing."
+  - q: "What is the difference between gross margin and contribution margin for AI SaaS?"
+    a: "Gross margin excludes sales, marketing, and R&D costs — it's revenue minus COGS (hosting, support, LLM API). Contribution margin subtracts variable costs that scale with customer count — including CAC amortization, customer success time, and any usage-based costs. For AI SaaS, gross margin is the right metric for benchmarking against other SaaS businesses, but contribution margin by cohort tells you whether growth is actually value-creating. Both should include LLM API costs as COGS."
+breadcrumbText: "AI SaaS Unit Economics"
+pageCSS: |
+  .waterfall-chart { margin: 32px 0; }
+  .waterfall-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--gray);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 20px;
+  }
+  .waterfall-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 6px;
+  }
+  .waterfall-label {
+    width: 160px;
+    font-size: 13px;
+    color: var(--gray-light);
+    flex-shrink: 0;
+    text-align: right;
+    line-height: 1.3;
+  }
+  .waterfall-label.deduct { color: var(--gray); }
+  .waterfall-label.result { color: var(--white); font-weight: 700; }
+  .waterfall-track {
+    flex: 1;
+    background: rgba(255,255,255,0.04);
+    border-radius: 4px;
+    height: 28px;
+    overflow: hidden;
+  }
+  .waterfall-fill {
+    height: 100%;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    transition: width 0.3s;
+  }
+  .waterfall-fill.revenue { background: linear-gradient(90deg,#00D4AA,#009977); }
+  .waterfall-fill.infra { background: rgba(139,149,165,0.35); }
+  .waterfall-fill.llm-bad { background: linear-gradient(90deg,#FF6B6B,#cc4444); }
+  .waterfall-fill.llm-good { background: linear-gradient(90deg,#FFD93D,#cc9900); }
+  .waterfall-fill.result-bad { background: rgba(255,107,107,0.2); border: 1px solid #FF6B6B; }
+  .waterfall-fill.result-good { background: rgba(0,212,170,0.15); border: 1px solid var(--accent); }
+  .waterfall-value {
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    font-family: var(--mono);
+    white-space: nowrap;
+  }
+  .waterfall-divider {
+    border: none;
+    border-top: 1px dashed rgba(255,255,255,0.08);
+    margin: 10px 0 10px 172px;
+  }
+  .waterfall-scenario-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin: 16px 0 8px 172px;
+  }
+  .waterfall-scenario-label.good { color: var(--accent); }
+  .unit-econ-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 28px 0;
+    font-size: 14px;
+  }
+  .unit-econ-table th {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--gray);
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .unit-econ-table td {
+    padding: 12px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    color: var(--gray-light);
+    line-height: 1.4;
+    vertical-align: middle;
+  }
+  .unit-econ-table tr:last-child td { border-bottom: none; }
+  .unit-econ-table .td-name { color: var(--white); font-weight: 500; }
+  .unit-econ-table .td-margin { font-family: var(--mono); font-size: 13px; font-weight: 700; }
+  .td-margin.high { color: var(--accent); }
+  .td-margin.mid { color: #FFD93D; }
+  .td-margin.low { color: #FF6B6B; }
+  .td-margin.variable { color: var(--gray-light); }
+  .scenario-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin: 28px 0;
+  }
+  .scenario-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .scenario-card.bad { border-top: 3px solid #FF6B6B; }
+  .scenario-card.warn { border-top: 3px solid #FFD93D; }
+  .scenario-card.good { border-top: 3px solid var(--accent); }
+  .scenario-card.neutral { border-top: 3px solid var(--gray); }
+  .scenario-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin-bottom: 8px;
+  }
+  .scenario-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--white);
+    margin-bottom: 12px;
+    line-height: 1.3;
+  }
+  .scenario-stat {
+    font-size: 13px;
+    color: var(--gray-light);
+    margin-bottom: 6px;
+    font-family: var(--mono);
+  }
+  .scenario-stat span { color: var(--white); font-weight: 700; }
+  .scenario-verdict {
+    margin-top: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 6px 10px;
+    border-radius: 4px;
+    display: inline-block;
+  }
+  .scenario-verdict.bad { background: rgba(255,107,107,0.15); color: #FF6B6B; }
+  .scenario-verdict.warn { background: rgba(255,217,61,0.15); color: #FFD93D; }
+  .scenario-verdict.good { background: rgba(0,212,170,0.15); color: var(--accent); }
+  .metric-list { margin: 28px 0; }
+  .metric-item {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    padding: 16px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .metric-item:last-child { border-bottom: none; }
+  .metric-num {
+    font-size: 22px;
+    font-weight: 800;
+    color: var(--accent);
+    font-family: var(--mono);
+    flex-shrink: 0;
+    width: 32px;
+    margin-top: 2px;
+  }
+  .metric-body {}
+  .metric-name { font-size: 15px; font-weight: 700; color: var(--white); margin-bottom: 4px; }
+  .metric-desc { font-size: 14px; color: var(--gray); line-height: 1.5; }
+  .metric-formula {
+    margin-top: 8px;
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--gray-light);
+    background: rgba(255,255,255,0.03);
+    padding: 8px 12px;
+    border-radius: 4px;
+    border-left: 2px solid var(--accent);
+  }
+  @media (max-width: 640px) {
+    .waterfall-label { width: 110px; font-size: 12px; }
+    .waterfall-scenario-label { margin-left: 122px; }
+    .waterfall-divider { margin-left: 122px; }
+    .scenario-grid { grid-template-columns: 1fr; }
+    .unit-econ-table { font-size: 13px; }
+    .unit-econ-table th, .unit-econ-table td { padding: 8px; }
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>I've reviewed more than 30 AI SaaS pitch decks in the last year. Every single one shows gross margin of 70–80%. Every single one is wrong — not because the founders are being dishonest, but because they're using a traditional SaaS cost model that breaks the moment LLM API spend becomes significant.</p>
+
+    <p>The error is consistent: LLM costs are modeled as infrastructure — fixed, amortized, scaling sublinearly with users. They're not. LLM API spend is variable COGS that scales directly with feature usage. When a user engages more, the cost goes up. When a feature becomes core to the product, the cost grows with every interaction. Traditional gross margin calculations that bury this in "hosting" or exclude it from COGS are showing investors a number that doesn't reflect reality.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> LLM API costs are variable COGS — they scale with engagement, not with servers. AI SaaS gross margins are typically 40–60%, not 70–80%, once LLM spend is correctly classified.<br>
+      <strong>2.</strong> The five metrics that matter — LLM cost per active user, gross margin by tier, power user margin, feature-level contribution, and LLM intensity ratio — aren't in standard SaaS dashboards.<br>
+      <strong>3.</strong> The gap between unoptimized and optimized LLM costs is 40–60%. Most AI SaaS companies are presenting unoptimized margins as their steady-state.</p>
+    </div>
+
+    <h2>Why Traditional SaaS Economics Break for AI Products</h2>
+
+    <p>Traditional SaaS gross margin analysis is built on a stable assumption: infrastructure costs are largely fixed and decline as a percentage of revenue as you scale. AWS costs don't go up because a user spends more time in your app. Database costs don't double when usage doubles (at most scales). So you model COGS as a roughly fixed percentage and forecast healthy 70–80% gross margins at scale.</p>
+
+    <p>LLM API costs violate every part of this model:</p>
+
+    <ul>
+      <li><strong>They're linear with usage.</strong> Every query costs tokens. More active users, more tokens, higher bill. There's no amortization.</li>
+      <li><strong>They vary by feature, not by user count.</strong> One feature can cost 50x more per interaction than another on the same platform.</li>
+      <li><strong>They grow with product success.</strong> When users find value in an AI feature and use it more, costs grow in lockstep — before any pricing change can respond.</li>
+      <li><strong>Power users distort averages.</strong> The top 10% of users by usage can account for 40–60% of LLM costs. Blended-average cost per user masks negative-margin cohorts.</li>
+    </ul>
+
+    <p>None of this is fatal — it's a different cost structure, not a broken one. But it requires different metrics, different modeling, and different conversations with investors than traditional SaaS requires.</p>
+
+    <h2>The Real Waterfall: From $29 MRR to Actual Gross Margin</h2>
+
+    <p>Take a concrete example: an AI writing assistant at $29/month. Standard SaaS COGS math shows ~85% gross margin. Here's what it actually looks like when LLM API costs are modeled correctly as variable COGS:</p>
+
+    <div class="waterfall-chart">
+      <div class="waterfall-title">Gross margin waterfall — AI writing assistant, $29/mo plan, per-user</div>
+
+      <div class="waterfall-row">
+        <div class="waterfall-label">Monthly revenue</div>
+        <div class="waterfall-track">
+          <div class="waterfall-fill revenue" style="width:100%">
+            <span class="waterfall-value">$29.00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="waterfall-row">
+        <div class="waterfall-label deduct">− Hosting &amp; infra</div>
+        <div class="waterfall-track">
+          <div class="waterfall-fill infra" style="width:93%">
+            <span class="waterfall-value">$27.00 after −$2.00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="waterfall-row">
+        <div class="waterfall-label deduct">− Support allocation</div>
+        <div class="waterfall-track">
+          <div class="waterfall-fill infra" style="width:88%">
+            <span class="waterfall-value">$25.50 after −$1.50</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="waterfall-scenario-label">Scenario A — Unoptimized (avg 50 queries/day, gpt-4.1)</div>
+
+      <div class="waterfall-row">
+        <div class="waterfall-label deduct">− LLM API costs</div>
+        <div class="waterfall-track">
+          <div class="waterfall-fill llm-bad" style="width:46%">
+            <span class="waterfall-value">$12.63 after −$12.00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="waterfall-row">
+        <div class="waterfall-label deduct">− Payment processing</div>
+        <div class="waterfall-track">
+          <div class="waterfall-fill infra" style="width:44%">
+            <span class="waterfall-value">$11.76</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="waterfall-row">
+        <div class="waterfall-label result">Gross profit</div>
+        <div class="waterfall-track">
+          <div class="waterfall-fill result-bad" style="width:44%">
+            <span class="waterfall-value">$11.76 = 41% gross margin</span>
+          </div>
+        </div>
+      </div>
+
+      <hr class="waterfall-divider">
+
+      <div class="waterfall-scenario-label good">Scenario B — Optimized (routing + caching, same usage)</div>
+
+      <div class="waterfall-row">
+        <div class="waterfall-label deduct">− LLM API costs</div>
+        <div class="waterfall-track">
+          <div class="waterfall-fill llm-good" style="width:67%">
+            <span class="waterfall-value">$18.63 after −$6.50</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="waterfall-row">
+        <div class="waterfall-label deduct">− Payment processing</div>
+        <div class="waterfall-track">
+          <div class="waterfall-fill infra" style="width:65%">
+            <span class="waterfall-value">$17.76</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="waterfall-row">
+        <div class="waterfall-label result">Gross profit</div>
+        <div class="waterfall-track">
+          <div class="waterfall-fill result-good" style="width:65%">
+            <span class="waterfall-value">$17.76 = 61% gross margin</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p>Same product, same users, same engagement. Unoptimized: 41% gross margin. Optimized with routing and caching: 61%. The 20-point gap is the difference between an AI SaaS that passes investor due diligence and one that doesn't.</p>
+
+    <h2>Unit Economics by AI SaaS Category</h2>
+
+    <p>LLM cost as a COGS component varies significantly by product type. Here are realistic unoptimized gross margins by category — these assume typical pricing and average (not power) user behavior:</p>
+
+    <table class="unit-econ-table">
+      <thead>
+        <tr>
+          <th>AI SaaS Category</th>
+          <th>Typical Price</th>
+          <th>LLM Cost/User/Mo (Unopt.)</th>
+          <th>Gross Margin</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="td-name">AI writing assistant</td>
+          <td>$19–49/mo</td>
+          <td>$6–$18</td>
+          <td class="td-margin mid">35–60%</td>
+        </tr>
+        <tr>
+          <td class="td-name">AI coding assistant</td>
+          <td>$19–99/mo</td>
+          <td>$5–$25</td>
+          <td class="td-margin mid">45–70%</td>
+        </tr>
+        <tr>
+          <td class="td-name">AI customer support</td>
+          <td>$200+/mo per seat</td>
+          <td>$30–$80</td>
+          <td class="td-margin high">55–75%</td>
+        </tr>
+        <tr>
+          <td class="td-name">Agentic workflow tools</td>
+          <td>$99–299/mo</td>
+          <td>$40–$120</td>
+          <td class="td-margin variable">20–60% (wide variance)</td>
+        </tr>
+        <tr>
+          <td class="td-name">AI document analysis</td>
+          <td>$49–199/mo</td>
+          <td>$15–$60</td>
+          <td class="td-margin mid">40–65%</td>
+        </tr>
+        <tr>
+          <td class="td-name">AI research tools</td>
+          <td>$29–99/mo</td>
+          <td>$12–$40</td>
+          <td class="td-margin mid">40–65%</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>Agentic tools show the widest variance because each user action can trigger 5–15 LLM calls. At high engagement — which is what product success looks like — agentic features can push individual users into negative margin territory without feature-level cost caps.</p>
+
+    <h2>The Five Metrics Your Pitch Deck Is Missing</h2>
+
+    <p>Standard SaaS metrics (MRR, churn, CAC, LTV) don't surface the AI-specific economics. Here's what you need to add:</p>
+
+    <div class="metric-list">
+      <div class="metric-item">
+        <div class="metric-num">1</div>
+        <div class="metric-body">
+          <div class="metric-name">LLM cost per daily active user (not per seat)</div>
+          <div class="metric-desc">Seat-based cost averaging masks the actual cost of engaged users. A monthly active user who opens your product once costs near zero. A daily active user running 50 AI queries costs $10–30. Track cost per DAU session to understand your true unit economics at scale.</div>
+          <div class="metric-formula">LLM cost per DAU = (monthly LLM spend) ÷ (sum of daily active sessions in the month)</div>
+        </div>
+      </div>
+
+      <div class="metric-item">
+        <div class="metric-num">2</div>
+        <div class="metric-body">
+          <div class="metric-name">Gross margin by pricing tier</div>
+          <div class="metric-desc">Blended gross margin is almost always misleading for AI SaaS. Your free tier and entry paid tier may have very different usage patterns from your enterprise tier. Calculate gross margin per tier separately — you'll often find one tier subsidizing another.</div>
+          <div class="metric-formula">Tier gross margin = (tier MRR − tier COGS) ÷ tier MRR</div>
+        </div>
+      </div>
+
+      <div class="metric-item">
+        <div class="metric-num">3</div>
+        <div class="metric-body">
+          <div class="metric-name">Power user LLM spend (top 10% by usage)</div>
+          <div class="metric-desc">In most AI SaaS products, the top 10% of users by feature usage account for 40–60% of LLM costs. If those users are on your lowest pricing tier (often the case — heavy users explore before upgrading), you have a systematic negative-margin cohort. Identify it before investors do.</div>
+          <div class="metric-formula">Power user margin = (tier price − P90 LLM cost − other COGS) ÷ tier price</div>
+        </div>
+      </div>
+
+      <div class="metric-item">
+        <div class="metric-num">4</div>
+        <div class="metric-body">
+          <div class="metric-name">Feature-level gross contribution</div>
+          <div class="metric-desc">Different AI features have vastly different cost profiles. An AI chat feature at 500 tokens per exchange costs near nothing. An agentic task runner at 8 LLM calls and 2,000 tokens per task is 30x more expensive per user action. Without per-feature cost attribution, you can't know which features are margin-positive or how new feature launches affect your unit economics.</div>
+          <div class="metric-formula">Feature gross contribution = (feature revenue allocation) − (feature-attributed LLM cost)</div>
+        </div>
+      </div>
+
+      <div class="metric-item">
+        <div class="metric-num">5</div>
+        <div class="metric-body">
+          <div class="metric-name">LLM intensity ratio (LLM cost as % of MRR)</div>
+          <div class="metric-desc">This is your leading indicator of margin compression. Track it monthly. When LLM spend grows faster than MRR — which happens when engagement grows faster than pricing — your margin is compressing in real time. An LLM intensity ratio above 30% of MRR is a flag; above 50% is a crisis.</div>
+          <div class="metric-formula">LLM intensity = (monthly LLM API spend) ÷ (monthly MRR) × 100</div>
+        </div>
+      </div>
+    </div>
+
+    <h2>Four Scenarios: From Healthy to Crisis</h2>
+
+    <p>To make this concrete, here's how the unit economics play out across four real-world usage patterns for a $99/month AI tool:</p>
+
+    <div class="scenario-grid">
+      <div class="scenario-card good">
+        <div class="scenario-label">Scenario A</div>
+        <div class="scenario-title">Light AI usage, cheap model</div>
+        <div class="scenario-stat">Usage: <span>10 queries/day</span></div>
+        <div class="scenario-stat">Model: <span>gpt-4.1-nano</span></div>
+        <div class="scenario-stat">LLM cost/user/mo: <span>~$0.75</span></div>
+        <div class="scenario-stat">Gross margin: <span>~89%</span></div>
+        <div class="scenario-verdict good">Healthy — traditional SaaS-like</div>
+      </div>
+
+      <div class="scenario-card warn">
+        <div class="scenario-label">Scenario B</div>
+        <div class="scenario-title">Core AI usage, capable model</div>
+        <div class="scenario-stat">Usage: <span>50 queries/day, 1K tokens avg</span></div>
+        <div class="scenario-stat">Model: <span>gpt-4.1</span></div>
+        <div class="scenario-stat">LLM cost/user/mo: <span>~$18</span></div>
+        <div class="scenario-stat">Gross margin: <span>~73%</span></div>
+        <div class="scenario-verdict warn">Viable — watch carefully as usage grows</div>
+      </div>
+
+      <div class="scenario-card bad">
+        <div class="scenario-label">Scenario C</div>
+        <div class="scenario-title">Power user, unoptimized agentic</div>
+        <div class="scenario-stat">Usage: <span>20 tasks/day × 8 calls each</span></div>
+        <div class="scenario-stat">Model: <span>gpt-4.1, 1.5K tokens/call</span></div>
+        <div class="scenario-stat">LLM cost/user/mo: <span>~$144</span></div>
+        <div class="scenario-stat">Gross margin: <span>Negative</span></div>
+        <div class="scenario-verdict bad">Crisis — paying to serve this user</div>
+      </div>
+
+      <div class="scenario-card good">
+        <div class="scenario-label">Scenario D</div>
+        <div class="scenario-title">Same as C, optimized</div>
+        <div class="scenario-stat">Routing: <span>70% nano, 30% gpt-4.1</span></div>
+        <div class="scenario-stat">Caching: <span>20% hit rate on duplicates</span></div>
+        <div class="scenario-stat">LLM cost/user/mo: <span>~$55</span></div>
+        <div class="scenario-stat">Gross margin: <span>~38%</span></div>
+        <div class="scenario-verdict good">Manageable — viable at this tier</div>
+      </div>
+    </div>
+
+    <p>Scenario C is the one that kills companies quietly. The power users who trigger it are often your most engaged, most likely to refer, most vocal about product value — and each one is generating a loss. Without per-user cost attribution, you don't see it until the aggregate margin is already compressed.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to calculate your real gross margin per pricing tier?</strong></p>
+      <p>Plug your pricing, daily query volume, and model mix into the AI Unit Economics Calculator — Google Sheets, no signup required. See your per-tier margin, power user break-even threshold, and optimization impact in five minutes.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">Get the AI Unit Economics Calculator</a>
+      <p class="cta-micro">Free Google Sheets template. Plug in your numbers and see your real margin per user.</p>
+    </div>
+
+    <h2>What the Pitch Deck Should Actually Show</h2>
+
+    <p>Investors who understand AI unit economics are starting to ask the right questions. Here's what a defensible AI SaaS unit economics slide looks like in 2026:</p>
+
+    <p><strong>Show gross margin by tier, not blended.</strong> "Our enterprise tier runs 72% gross margin; our starter tier runs 48%" is a far more credible and useful number than a blended "65% gross margin." Blended averages hide cross-tier subsidy and don't tell you where margin improvement dollars should go.</p>
+
+    <p><strong>Show the margin improvement trajectory.</strong> Current unoptimized state → planned state with routing and caching → target state at scale. The gap between current and optimized is credible evidence that the business model works — you just haven't deployed the optimizations yet. This is the AI equivalent of traditional SaaS infrastructure cost curves.</p>
+
+    <p><strong>Show power user economics explicitly.</strong> "Our top decile of users by usage breaks even at $X/month. We've implemented usage caps at that level on the starter tier, and our enterprise pricing is designed to capture this segment profitably." This demonstrates you've thought through the problem — which most AI founders haven't.</p>
+
+    <p><strong>Show LLM cost per unit of delivered value,</strong> not just per user. Cost per document processed, per task completed, per query answered — these tie LLM spend to business outcomes rather than presenting it as a raw cost item.</p>
+
+    <h2>The Optimization Path: From Current to Defensible</h2>
+
+    <p>Most AI SaaS companies are presenting their current, unoptimized LLM cost structure as the steady state. They're not. The optimization path is well-understood and the improvements are significant:</p>
+
+    <ul>
+      <li><strong>Model routing</strong> (20–40% reduction): Route simple tasks to cheap models. A classification, yes/no determination, or short extraction doesn't need a frontier model. Identify your top 10 endpoints by cost and assess each one. Most teams complete initial routing in a few days.</li>
+      <li><strong>Prompt caching</strong> (15–25% reduction): Cache exact duplicate requests. SHA-256 hash the prompt, return cached response on match. Zero false positives, sub-millisecond overhead. Typical production apps send 15–20% duplicate requests.</li>
+      <li><strong>Usage caps by tier</strong> (structural protection): Hard limits on queries per day or month per pricing tier. Alerts fire after the fact; caps prevent negative-margin users from existing. Implement at the proxy layer — no application code changes.</li>
+      <li><strong>Feature-level attribution</strong> (visibility, not reduction): Tag every LLM request with the feature that triggered it. This doesn't reduce costs directly — it gives you the data to make routing and capping decisions. Without it, everything else is guesswork.</li>
+    </ul>
+
+    <p>Teams that deploy all four typically move from unoptimized to optimized within two to four weeks. The resulting margin profile is what you should be building your unit economics model around, not the current baseline.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What is a realistic gross margin for an AI SaaS product?</summary>
+        <div class="faq-answer">
+          It depends on product category and whether costs are optimized. AI writing and coding tools typically run 40–65% gross margin unoptimized, improving to 55–75% with routing and caching. Agentic tools run wider variance — 25–65% — because power users can trigger negative per-user margin. The key point: SaaS gross margin calculations that exclude LLM API costs from COGS are overstating margins. LLM API spend is variable COGS, not infrastructure.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do you calculate LLM cost per user per month?</summary>
+        <div class="faq-answer">
+          Multiply: (average daily active sessions) × (average tokens per session) × (blended cost per token across your model mix) × 30. The most common error is using monthly active users as the denominator — that understates cost per engaged user. Segment by pricing tier: your free tier power users likely have very different economics than your paid tier.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is the biggest mistake AI SaaS founders make on unit economics?</summary>
+        <div class="faq-answer">
+          Modeling LLM API costs as fixed infrastructure rather than variable COGS. Traditional SaaS infrastructure cost per user decreases as scale grows. LLM API costs grow linearly with usage — sometimes superlinearly if agentic features trigger multiple calls per user action. Engagement growth that looks great on product metrics can quietly compress gross margins in the same month.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How does usage-based pricing change AI SaaS unit economics?</summary>
+        <div class="faq-answer">
+          Usage-based pricing aligns revenue with cost — revenue grows when LLM usage grows. Fixed subscription pricing is the risky model: if a user's usage grows 4x but revenue stays flat, margin erodes. The practical middle ground: tiered pricing with usage limits enforced at the proxy layer. Hard limits prevent negative-margin power users while keeping the simplicity of subscription billing.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is the difference between gross margin and contribution margin for AI SaaS?</summary>
+        <div class="faq-answer">
+          Gross margin excludes sales, marketing, and R&D — it's revenue minus COGS (hosting, support, LLM API). Contribution margin subtracts variable costs that scale with customer count, including CAC amortization and customer success. Both should include LLM API costs as COGS. Gross margin is right for SaaS benchmarking; contribution margin by cohort tells you whether growth is actually value-creating.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Calculate your real AI margin per user.</h3>
+      <p>The AI Unit Economics Calculator — Google Sheets, free — lets you plug in your pricing tiers, daily query volume, and model mix to see your actual gross margin, power user break-even threshold, and the impact of routing and caching. Takes five minutes.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">Get the AI Unit Economics Calculator</a>
+      <p class="cta-trust">Free Google Sheets template. No signup required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>
