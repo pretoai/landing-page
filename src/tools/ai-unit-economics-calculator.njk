@@ -581,11 +581,11 @@ pageCSS: |
             </div>
             <div class="field">
               <label for="tier-users-0">Users on tier</label>
-              <input type="number" id="tier-users-0" placeholder="500" min="1">
+              <input type="number" id="tier-users-0" placeholder="500" min="1" value="500">
             </div>
             <div class="field">
               <label for="tier-queries-0">Queries / user / day</label>
-              <input type="number" id="tier-queries-0" placeholder="10" min="0">
+              <input type="number" id="tier-queries-0" placeholder="10" min="0" value="10">
             </div>
             <button class="remove-row" onclick="removeTier(0)" title="Remove tier" style="visibility:hidden">&times;</button>
           </div>
@@ -601,11 +601,11 @@ pageCSS: |
             </div>
             <div class="field">
               <label for="tier-users-1">Users on tier</label>
-              <input type="number" id="tier-users-1" placeholder="200" min="1">
+              <input type="number" id="tier-users-1" placeholder="200" min="1" value="200">
             </div>
             <div class="field">
               <label for="tier-queries-1">Queries / user / day</label>
-              <input type="number" id="tier-queries-1" placeholder="50" min="0">
+              <input type="number" id="tier-queries-1" placeholder="50" min="0" value="50">
             </div>
             <button class="remove-row" onclick="removeTier(1)" title="Remove tier">&times;</button>
           </div>
@@ -684,26 +684,26 @@ pageCSS: |
         <p class="card-desc">Toggle optimizations to see the impact on your margins. We'll show a before/after comparison.</p>
 
         <div class="opt-grid">
-          <label class="opt-toggle" id="opt-routing-toggle" onclick="toggleOpt('routing')">
-            <input type="checkbox" id="opt-routing">
+          <div class="opt-toggle active" id="opt-routing-toggle" onclick="toggleOpt('routing')">
+            <input type="checkbox" id="opt-routing" checked>
             <div class="opt-check"><svg viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#060B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
             <div class="opt-info">
               <div class="opt-title">Model Routing</div>
               <div class="opt-desc">Route simple tasks to a cheaper model</div>
             </div>
-          </label>
+          </div>
 
-          <label class="opt-toggle" id="opt-caching-toggle" onclick="toggleOpt('caching')">
-            <input type="checkbox" id="opt-caching">
+          <div class="opt-toggle active" id="opt-caching-toggle" onclick="toggleOpt('caching')">
+            <input type="checkbox" id="opt-caching" checked>
             <div class="opt-check"><svg viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#060B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
             <div class="opt-info">
               <div class="opt-title">Prompt Caching</div>
               <div class="opt-desc">Cache duplicate prompt responses</div>
             </div>
-          </label>
+          </div>
         </div>
 
-        <div class="opt-detail" id="opt-routing-detail">
+        <div class="opt-detail visible" id="opt-routing-detail">
           <div class="opt-detail-grid">
             <div class="field">
               <label for="routing-pct">% routed to cheap model</label>
@@ -721,7 +721,7 @@ pageCSS: |
           </div>
         </div>
 
-        <div class="opt-detail" id="opt-caching-detail">
+        <div class="opt-detail visible" id="opt-caching-detail">
           <div class="opt-detail-grid">
             <div class="field">
               <label for="cache-hit-rate">Cache hit rate %</label>
@@ -1394,4 +1394,5 @@ if (hamburger && menu) {
 
 // ── Init ──
 updateModels();
+calculate();
 </script>
