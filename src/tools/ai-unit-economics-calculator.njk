@@ -1,0 +1,1397 @@
+---
+permalink: /tools/ai-unit-economics-calculator/
+layout: layouts/base.njk
+fullTitle: true
+navActive: calculator
+ogType: website
+title: "Free AI Unit Economics Calculator — Real Gross Margin Per Tier | Preto.ai"
+description: "Calculate your real AI SaaS gross margin per pricing tier. Plug in your pricing, query volume, and model mix. See per-user LLM cost, power user break-even, and optimization impact."
+ogTitle: "Free AI Unit Economics Calculator — Real Gross Margin Per Tier"
+ogDescription: "Most AI SaaS founders think their margins are 70%. Calculate the real number after LLM costs."
+ogImage: /og-image.png
+headExtra: |
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "AI Unit Economics Calculator",
+    "description": "Free calculator to compute real gross margin per pricing tier for AI SaaS products, factoring in LLM API costs as variable COGS.",
+    "url": "https://preto.ai/tools/ai-unit-economics-calculator/",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Web",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "author": { "@type": "Organization", "name": "Preto.ai", "url": "https://preto.ai" }
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://preto.ai/" },
+      { "@type": "ListItem", "position": 2, "name": "Tools", "item": "https://preto.ai/tools/" },
+      { "@type": "ListItem", "position": 3, "name": "AI Unit Economics Calculator", "item": "https://preto.ai/tools/ai-unit-economics-calculator/" }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What is the real gross margin for AI SaaS products?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Most AI SaaS products show 70-80% gross margins in pitch decks, but after properly classifying LLM API costs as variable COGS, the real number is often 40-55% unoptimized. With model routing and caching, teams can reach 60-68%." }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I calculate LLM cost per user?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Multiply daily queries per user by 30, then multiply by average tokens per query. Divide by 1 million and multiply by your model's per-million-token price. For agentic workflows, multiply by calls per action (typically 5-15)." }
+      },
+      {
+        "@type": "Question",
+        "name": "What is the LLM intensity ratio?",
+        "acceptedAnswer": { "@type": "Answer", "text": "LLM intensity ratio is your total LLM API spend divided by MRR. Below 20% is comfortable, 20-30% needs monitoring, above 30% requires active cost management, and above 50% is a crisis." }
+      },
+      {
+        "@type": "Question",
+        "name": "How much can model routing and caching reduce LLM costs?",
+        "acceptedAnswer": { "@type": "Answer", "text": "Model routing typically reduces costs by 20-40% by sending simple tasks to cheaper models. Prompt caching adds another 15-25% savings on duplicate requests. Combined, teams see 40-60% cost reduction with no quality loss." }
+      },
+      {
+        "@type": "Question",
+        "name": "Should LLM API costs be classified as COGS or infrastructure?",
+        "acceptedAnswer": { "@type": "Answer", "text": "LLM API costs should be classified as variable COGS, not fixed infrastructure. Unlike traditional SaaS hosting that scales sublinearly, LLM costs scale directly with user engagement — when usage goes up, the cost goes up proportionally." }
+      }
+    ]
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "Preto.ai",
+    "url": "https://preto.ai",
+    "logo": "https://preto.ai/icon.png",
+    "email": "gaurav@preto.ai",
+    "sameAs": ["https://github.com/pretoai"]
+  }
+  </script>
+pageCSS: |
+  body { color: var(--gray-light); }
+  a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .container { max-width: 920px; margin: 0 auto; padding: 0 24px; }
+  nav .container { max-width: 1100px; }
+  .wide-container { max-width: 1100px; margin: 0 auto; padding: 0 24px; }
+
+  .skip-link { position: absolute; top: -100%; left: 16px; background: var(--accent); color: var(--bg); padding: 8px 16px; border-radius: 6px; font-size: 14px; font-weight: 600; z-index: 200; }
+  .skip-link:focus { top: 12px; }
+  .breadcrumb { position: static; font-size: 13px; color: var(--gray); padding: calc(72px + 20px) 0 0; }
+  .breadcrumb a { color: var(--gray); text-decoration: none; transition: color 0.2s; }
+  .breadcrumb a:hover { color: var(--accent); }
+  .breadcrumb span { margin: 0 8px; opacity: 0.4; }
+
+  .calc-hero { padding: 64px 0 40px; text-align: center; }
+  .calc-hero h1 { font-size: 34px; font-weight: 700; color: var(--white); margin-bottom: 12px; }
+  .calc-hero p { font-size: 17px; color: var(--gray); max-width: 560px; margin: 0 auto; }
+  .calc-hero .updated { font-size: 12px; color: var(--gray); margin-top: 12px; }
+
+  /* Sections */
+  .calc-section { padding: 0 0 32px; }
+  .calc-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 32px;
+    margin-bottom: 24px;
+  }
+  .calc-card h2 {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--white);
+    margin-bottom: 6px;
+  }
+  .calc-card .card-desc {
+    font-size: 14px;
+    color: var(--gray);
+    margin-bottom: 24px;
+  }
+
+  .step-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  /* Tier rows */
+  .tier-rows { display: flex; flex-direction: column; gap: 16px; }
+  .tier-row {
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr 0.8fr 0.8fr auto;
+    gap: 12px;
+    align-items: end;
+    padding: 16px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  /* Model config */
+  .model-config {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+  }
+  .model-config-full {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 16px;
+  }
+
+  /* Other costs */
+  .other-costs-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 16px;
+  }
+
+  /* Fields */
+  .field label {
+    display: block;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--gray);
+    margin-bottom: 6px;
+  }
+  .field select, .field input {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--white);
+    font-family: inherit;
+    font-size: 14px;
+  }
+  .field select { cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='%2394A0B0'%3E%3Cpath d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px; }
+  .field select:focus, .field input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .field input::placeholder { color: var(--gray); opacity: 0.6; }
+  .field input[type="number"] { font-family: 'JetBrains Mono', monospace; }
+  .field .hint { font-size: 11px; color: var(--gray); margin-top: 4px; opacity: 0.7; }
+
+  .remove-row {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--gray);
+    width: 36px;
+    height: 36px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .remove-row:hover { color: var(--red); border-color: var(--red); }
+
+  .btn-add {
+    background: none;
+    border: 1px dashed var(--border);
+    color: var(--gray);
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+    margin-top: 12px;
+  }
+  .btn-add:hover { color: var(--accent); border-color: var(--accent); }
+
+  .calc-actions {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    justify-content: center;
+    padding-top: 8px;
+  }
+  .btn-calculate {
+    background: var(--accent);
+    color: var(--bg);
+    padding: 14px 40px;
+    border-radius: 8px;
+    border: none;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .btn-calculate:hover { background: var(--accent-dim); }
+
+  /* Optimization toggles */
+  .opt-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .opt-toggle {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: rgba(255,255,255,0.02);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .opt-toggle:hover { border-color: rgba(0,212,170,0.3); }
+  .opt-toggle.active { border-color: rgba(0,212,170,0.4); background: rgba(0,212,170,0.04); }
+  .opt-toggle input[type="checkbox"] { display: none; }
+  .opt-check {
+    width: 20px;
+    height: 20px;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.2s;
+  }
+  .opt-toggle.active .opt-check { background: var(--accent); border-color: var(--accent); }
+  .opt-check svg { display: none; width: 12px; height: 12px; }
+  .opt-toggle.active .opt-check svg { display: block; }
+  .opt-info .opt-title { font-size: 14px; font-weight: 600; color: var(--white); }
+  .opt-info .opt-desc { font-size: 12px; color: var(--gray); margin-top: 2px; }
+
+  .opt-detail {
+    display: none;
+    margin-top: 12px;
+  }
+  .opt-detail.visible { display: block; }
+  .opt-detail-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    padding: 12px 16px;
+    background: rgba(0,212,170,0.03);
+    border: 1px solid rgba(0,212,170,0.1);
+    border-radius: 8px;
+  }
+
+  /* ─── Results ─── */
+  .results { display: none; }
+  .results.visible { display: block; }
+
+  .results-header {
+    text-align: center;
+    margin-bottom: 32px;
+  }
+  .results-header h2 { font-size: 24px; font-weight: 700; color: var(--white); margin-bottom: 4px; }
+  .results-header p { font-size: 14px; color: var(--gray); }
+
+  /* Waterfall */
+  .waterfall-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+  }
+  .waterfall-card h3 { font-size: 16px; font-weight: 700; color: var(--white); margin-bottom: 20px; }
+  .waterfall-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+  }
+  .waterfall-row:last-child { border-bottom: none; }
+  .waterfall-row .wf-label { color: var(--gray-light); }
+  .waterfall-row .wf-value { font-family: 'JetBrains Mono', monospace; color: var(--white); font-weight: 600; }
+  .waterfall-row.wf-deduct .wf-value { color: var(--red); }
+  .waterfall-row.wf-total { padding-top: 14px; margin-top: 4px; border-top: 2px solid var(--border); border-bottom: none; }
+  .waterfall-row.wf-total .wf-label { color: var(--white); font-weight: 700; }
+  .waterfall-row.wf-total .wf-value { font-size: 18px; }
+  .wf-value.positive { color: var(--accent); }
+  .wf-value.warning { color: var(--orange); }
+  .wf-value.danger { color: var(--red); }
+
+  /* KPI grid */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px;
+    text-align: center;
+  }
+  .kpi-card .kpi-label { font-size: 11px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: var(--gray); margin-bottom: 8px; }
+  .kpi-card .kpi-value { font-size: 26px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+  .kpi-card .kpi-sub { font-size: 12px; color: var(--gray); margin-top: 4px; }
+
+  /* Tier breakdown table */
+  .tier-table-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+  }
+  .tier-table-card h3 { font-size: 16px; font-weight: 700; color: var(--white); margin-bottom: 16px; }
+  .tier-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .tier-table th { text-align: left; padding: 10px 12px; font-size: 11px; font-weight: 600; letter-spacing: 0.5px; text-transform: uppercase; color: var(--gray); border-bottom: 1px solid var(--border); }
+  .tier-table td { padding: 12px; border-bottom: 1px solid var(--border); }
+  .tier-table td.mono { font-family: 'JetBrains Mono', monospace; color: var(--white); }
+  .tier-table tr:last-child td { border-bottom: none; }
+  .tier-table .tier-name { font-weight: 600; color: var(--white); }
+  .tier-table .neg { color: var(--red); }
+
+  /* Comparison */
+  .compare-card {
+    background: var(--bg-card);
+    border: 1px solid rgba(0,212,170,0.15);
+    border-radius: 12px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+  }
+  .compare-card h3 { font-size: 16px; font-weight: 700; color: var(--white); margin-bottom: 16px; }
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    gap: 24px;
+    align-items: center;
+  }
+  .compare-col { text-align: center; }
+  .compare-col .compare-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--gray); margin-bottom: 12px; }
+  .compare-col .compare-margin { font-size: 36px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+  .compare-col .compare-cost { font-size: 14px; color: var(--gray); margin-top: 4px; }
+  .compare-arrow { font-size: 28px; color: var(--accent); }
+  .compare-col.optimized .compare-margin { color: var(--accent); }
+
+  /* Health indicators */
+  .health-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 28px 32px;
+    margin-bottom: 24px;
+  }
+  .health-card h3 { font-size: 16px; font-weight: 700; color: var(--white); margin-bottom: 16px; }
+  .health-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .health-row:last-child { border-bottom: none; }
+  .health-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .health-dot.green { background: var(--accent); }
+  .health-dot.yellow { background: var(--orange); }
+  .health-dot.red { background: var(--red); }
+  .health-text { font-size: 14px; color: var(--gray-light); flex: 1; }
+  .health-val { font-family: 'JetBrains Mono', monospace; font-size: 14px; font-weight: 600; }
+
+  /* CTA */
+  .calc-cta {
+    margin-top: 32px;
+    padding: 32px;
+    background: rgba(0,212,170,0.05);
+    border: 1px solid rgba(0,212,170,0.15);
+    border-radius: 12px;
+    text-align: center;
+  }
+  .calc-cta h3 { font-size: 20px; font-weight: 700; color: var(--white); margin-bottom: 8px; }
+  .calc-cta p { font-size: 15px; color: var(--gray); margin-bottom: 20px; max-width: 480px; margin-left: auto; margin-right: auto; }
+  .btn-cta {
+    display: inline-block;
+    background: var(--accent);
+    color: var(--bg);
+    padding: 14px 32px;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 700;
+    transition: background 0.15s;
+  }
+  .btn-cta:hover { background: var(--accent-dim); }
+  .cta-micro { font-size: 12px; color: var(--gray); margin-top: 10px; }
+
+  /* SEO Content */
+  .seo-content { padding: 48px 0; }
+  .seo-content h2 { font-size: 24px; font-weight: 700; color: var(--white); margin-bottom: 16px; }
+  .seo-content h3 { font-size: 18px; font-weight: 600; color: var(--white); margin: 24px 0 10px; }
+  .seo-content p { font-size: 15px; color: var(--gray-light); line-height: 1.7; margin-bottom: 12px; max-width: 640px; }
+  .seo-content ul { margin: 0 0 12px 24px; }
+  .seo-content li { font-size: 15px; color: var(--gray-light); line-height: 1.7; margin-bottom: 4px; }
+
+  /* FAQ */
+  .faq-section { padding: 0 0 48px; }
+  .faq-section h2 { font-size: 24px; font-weight: 700; color: var(--white); margin-bottom: 20px; }
+  .faq-item { border-bottom: 1px solid var(--border); }
+  .faq-item summary { padding: 16px 0; font-size: 15px; font-weight: 600; color: var(--white); cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  .faq-item summary::after { content: '+'; font-size: 20px; color: var(--gray); transition: transform 0.2s; }
+  .faq-item[open] summary::after { transform: rotate(45deg); }
+  .faq-item p { padding: 0 0 16px; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+
+  /* Email gate */
+  .email-gate {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 48px 0 80px;
+    text-align: center;
+  }
+  .email-gate h2 { font-size: 22px; font-weight: 700; color: var(--white); margin-bottom: 8px; }
+  .email-gate p { font-size: 15px; color: var(--gray); margin-bottom: 24px; line-height: 1.6; }
+  .email-gate ul { text-align: left; list-style: none; margin: 0 0 28px; padding: 0; }
+  .email-gate li { font-size: 14px; color: var(--gray-light); padding: 6px 0; display: flex; align-items: center; gap: 10px; }
+  .email-gate li::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); flex-shrink: 0; }
+  .gate-form { display: flex; flex-direction: column; gap: 10px; }
+  .gate-form input { padding: 13px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--white); font-family: inherit; font-size: 15px; }
+  .gate-form input::placeholder { color: var(--gray); }
+  .gate-form input:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+  .gate-form button { background: var(--accent); color: var(--bg); padding: 14px; border-radius: 8px; border: none; font-family: inherit; font-size: 15px; font-weight: 700; cursor: pointer; transition: background 0.15s; }
+  .gate-form button:hover { background: var(--accent-dim); }
+  .gate-note { font-size: 12px; color: var(--gray); margin-top: 10px; }
+
+  .calc-gated { display: none; }
+  .calc-gated.unlocked { display: block; }
+
+  /* Footer */
+  footer { border-top: 1px solid var(--border); padding: 32px 0; margin-top: 40px; }
+  footer .wide-container { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+  .copy { font-size: 13px; color: var(--gray); }
+  .links { display: flex; gap: 20px; }
+  .links a { font-size: 13px; color: var(--gray); padding: 4px 0; }
+  .links a:hover { color: var(--white); }
+
+  /* Responsive */
+  @media (max-width: 900px) {
+    .tier-row { grid-template-columns: 1fr 1fr; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+    .model-config { grid-template-columns: 1fr; }
+    .model-config-full { grid-template-columns: 1fr; }
+    .other-costs-grid { grid-template-columns: 1fr; }
+    .compare-grid { grid-template-columns: 1fr; gap: 12px; }
+    .compare-arrow { transform: rotate(90deg); }
+  }
+
+  @media (max-width: 768px) {
+    .nav-links .cta-nav-mobile { display: block; background: var(--accent); color: var(--bg); padding: 12px 8px; border-radius: 8px; font-weight: 700; text-align: center; margin-top: 8px; }
+    .calc-hero { padding: 40px 0 32px; }
+    .calc-hero h1 { font-size: 26px; }
+    .calc-card { padding: 20px; }
+    .waterfall-card, .tier-table-card, .compare-card, .health-card { padding: 20px; }
+    .tier-row { grid-template-columns: 1fr; }
+    .opt-grid { grid-template-columns: 1fr; }
+    .opt-detail-grid { grid-template-columns: 1fr; }
+    .calc-actions { flex-direction: column; }
+    .btn-calculate { width: 100%; }
+    footer .wide-container { justify-content: center; text-align: center; flex-direction: column; }
+  }
+
+  @media (max-width: 480px) {
+    .container, .wide-container { padding: 0 16px; }
+    .calc-hero h1 { font-size: 22px; }
+    .kpi-grid { grid-template-columns: 1fr; }
+    .kpi-card .kpi-value { font-size: 22px; }
+    .compare-col .compare-margin { font-size: 28px; }
+  }
+---
+
+<a href="#main" class="skip-link">Skip to content</a>
+
+{% include "partials/nav-site.njk" %}
+
+<div class="container">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/">Preto.ai</a><span>></span><a href="/tools/">Tools</a><span>></span>AI Unit Economics Calculator
+  </nav>
+</div>
+
+<header class="calc-hero">
+  <div class="container">
+    <h1>AI Unit Economics Calculator</h1>
+    <p>Plug in your pricing tiers, query volume, and model mix. See your real gross margin per user, power user break-even, and optimization impact in five minutes.</p>
+    <div class="updated">Calculator updated: April 2026</div>
+  </div>
+</header>
+
+<main id="main">
+  <!-- Email Gate -->
+  <div class="container">
+    <div class="email-gate" id="email-gate">
+      <h2>Get instant access to the calculator</h2>
+      <p>Enter your work email and start calculating your real AI unit economics.</p>
+      <ul>
+        <li>Real gross margin per pricing tier</li>
+        <li>Power user break-even threshold</li>
+        <li>LLM intensity ratio health check</li>
+        <li>Optimization impact (routing + caching)</li>
+      </ul>
+      <form class="gate-form" id="gate-form">
+        <input type="email" name="email" placeholder="you@company.com" required aria-label="Email address">
+        <button type="submit">Unlock the Calculator</button>
+      </form>
+      <p class="gate-note">No spam. Unsubscribe anytime.</p>
+    </div>
+  </div>
+
+  <div class="calc-gated" id="calc-gated">
+  <section class="calc-section">
+    <div class="container">
+
+      <!-- Step 1: Pricing Tiers -->
+      <div class="calc-card">
+        <div class="step-badge">Step 1</div>
+        <h2>Your Pricing Tiers</h2>
+        <p class="card-desc">Add each pricing tier. Include your free tier if you have one (set price to $0).</p>
+
+        <div class="tier-rows" id="tier-rows">
+          <div class="tier-row" data-tier="0">
+            <div class="field">
+              <label for="tier-name-0">Tier name</label>
+              <input type="text" id="tier-name-0" placeholder="e.g. Starter" value="Free">
+            </div>
+            <div class="field">
+              <label for="tier-price-0">Price / month</label>
+              <input type="number" id="tier-price-0" placeholder="0" min="0" value="0">
+            </div>
+            <div class="field">
+              <label for="tier-users-0">Users on tier</label>
+              <input type="number" id="tier-users-0" placeholder="500" min="1">
+            </div>
+            <div class="field">
+              <label for="tier-queries-0">Queries / user / day</label>
+              <input type="number" id="tier-queries-0" placeholder="10" min="0">
+            </div>
+            <button class="remove-row" onclick="removeTier(0)" title="Remove tier" style="visibility:hidden">&times;</button>
+          </div>
+
+          <div class="tier-row" data-tier="1">
+            <div class="field">
+              <label for="tier-name-1">Tier name</label>
+              <input type="text" id="tier-name-1" placeholder="e.g. Pro" value="Pro">
+            </div>
+            <div class="field">
+              <label for="tier-price-1">Price / month</label>
+              <input type="number" id="tier-price-1" placeholder="29" min="0" value="29">
+            </div>
+            <div class="field">
+              <label for="tier-users-1">Users on tier</label>
+              <input type="number" id="tier-users-1" placeholder="200" min="1">
+            </div>
+            <div class="field">
+              <label for="tier-queries-1">Queries / user / day</label>
+              <input type="number" id="tier-queries-1" placeholder="50" min="0">
+            </div>
+            <button class="remove-row" onclick="removeTier(1)" title="Remove tier">&times;</button>
+          </div>
+        </div>
+
+        <button class="btn-add" onclick="addTier()">+ Add another tier</button>
+      </div>
+
+      <!-- Step 2: Model & Token Config -->
+      <div class="calc-card">
+        <div class="step-badge">Step 2</div>
+        <h2>Model & Token Configuration</h2>
+        <p class="card-desc">Select your primary LLM model and set average token usage per query.</p>
+
+        <div class="model-config">
+          <div class="field">
+            <label for="provider">Provider</label>
+            <select id="provider" onchange="updateModels()">
+              <option value="openai" selected>OpenAI</option>
+              <option value="anthropic">Anthropic</option>
+              <option value="google">Google</option>
+              <option value="deepseek">DeepSeek</option>
+              <option value="meta">Meta (via Together)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="model">Model</label>
+            <select id="model">
+              <option value="gpt-4o" selected>GPT-4o</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="agentic-calls">LLM calls per user action</label>
+            <input type="number" id="agentic-calls" placeholder="1" min="1" value="1">
+            <div class="hint">Set to 1 for simple queries, 5-15 for agentic workflows</div>
+          </div>
+        </div>
+        <div class="model-config-full">
+          <div class="field">
+            <label for="avg-input-tokens">Avg input tokens per call</label>
+            <input type="number" id="avg-input-tokens" placeholder="500" min="1" value="500">
+          </div>
+          <div class="field">
+            <label for="avg-output-tokens">Avg output tokens per call</label>
+            <input type="number" id="avg-output-tokens" placeholder="200" min="1" value="200">
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 3: Other COGS -->
+      <div class="calc-card">
+        <div class="step-badge">Step 3</div>
+        <h2>Other Costs Per User</h2>
+        <p class="card-desc">Non-LLM costs that apply per user per month. Leave blank for defaults.</p>
+
+        <div class="other-costs-grid">
+          <div class="field">
+            <label for="hosting-cost">Hosting & infra / user</label>
+            <input type="number" id="hosting-cost" placeholder="2.00" min="0" step="0.01" value="2.00">
+          </div>
+          <div class="field">
+            <label for="support-cost">Support allocation / user</label>
+            <input type="number" id="support-cost" placeholder="1.50" min="0" step="0.01" value="1.50">
+          </div>
+          <div class="field">
+            <label for="payment-pct">Payment processing %</label>
+            <input type="number" id="payment-pct" placeholder="2.9" min="0" step="0.1" value="2.9">
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 4: Optimization -->
+      <div class="calc-card">
+        <div class="step-badge">Step 4 (Optional)</div>
+        <h2>Optimization Scenario</h2>
+        <p class="card-desc">Toggle optimizations to see the impact on your margins. We'll show a before/after comparison.</p>
+
+        <div class="opt-grid">
+          <label class="opt-toggle" id="opt-routing-toggle" onclick="toggleOpt('routing')">
+            <input type="checkbox" id="opt-routing">
+            <div class="opt-check"><svg viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#060B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="opt-info">
+              <div class="opt-title">Model Routing</div>
+              <div class="opt-desc">Route simple tasks to a cheaper model</div>
+            </div>
+          </label>
+
+          <label class="opt-toggle" id="opt-caching-toggle" onclick="toggleOpt('caching')">
+            <input type="checkbox" id="opt-caching">
+            <div class="opt-check"><svg viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="#060B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="opt-info">
+              <div class="opt-title">Prompt Caching</div>
+              <div class="opt-desc">Cache duplicate prompt responses</div>
+            </div>
+          </label>
+        </div>
+
+        <div class="opt-detail" id="opt-routing-detail">
+          <div class="opt-detail-grid">
+            <div class="field">
+              <label for="routing-pct">% routed to cheap model</label>
+              <input type="number" id="routing-pct" placeholder="70" min="0" max="100" value="70">
+            </div>
+            <div class="field">
+              <label for="routing-model">Cheap model</label>
+              <select id="routing-model">
+                <option value="gpt-4o-mini" selected>GPT-4o mini ($0.15 / $0.60)</option>
+                <option value="gemini-2-flash">Gemini 2.0 Flash ($0.10 / $0.40)</option>
+                <option value="deepseek-v3">DeepSeek V3 ($0.27 / $1.10)</option>
+                <option value="claude-haiku-3.5">Claude Haiku 3.5 ($0.80 / $4.00)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="opt-detail" id="opt-caching-detail">
+          <div class="opt-detail-grid">
+            <div class="field">
+              <label for="cache-hit-rate">Cache hit rate %</label>
+              <input type="number" id="cache-hit-rate" placeholder="20" min="0" max="100" value="20">
+              <div class="hint">Typical: 15-25% for most SaaS products</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Calculate button -->
+      <div class="calc-actions">
+        <button class="btn-calculate" onclick="calculate()">Calculate Unit Economics</button>
+      </div>
+
+      <!-- ═══ RESULTS ═══ -->
+      <div class="results" id="results">
+        <div class="results-header">
+          <h2>Your AI Unit Economics</h2>
+          <p>Based on the numbers you entered</p>
+        </div>
+
+        <!-- KPI cards -->
+        <div class="kpi-grid" id="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label">Blended Gross Margin</div>
+            <div class="kpi-value" id="kpi-margin">—</div>
+            <div class="kpi-sub">across all tiers</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">LLM Cost / DAU</div>
+            <div class="kpi-value" id="kpi-cost-dau">—</div>
+            <div class="kpi-sub">avg daily active user</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">LLM Intensity Ratio</div>
+            <div class="kpi-value" id="kpi-intensity">—</div>
+            <div class="kpi-sub">LLM spend / MRR</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label">Monthly LLM Spend</div>
+            <div class="kpi-value" id="kpi-llm-total">—</div>
+            <div class="kpi-sub">total across users</div>
+          </div>
+        </div>
+
+        <!-- Blended waterfall -->
+        <div class="waterfall-card" id="waterfall-card"></div>
+
+        <!-- Per-tier breakdown -->
+        <div class="tier-table-card">
+          <h3>Margin by Pricing Tier</h3>
+          <div style="overflow-x:auto;">
+            <table class="tier-table">
+              <thead>
+                <tr>
+                  <th>Tier</th>
+                  <th>Price</th>
+                  <th>Users</th>
+                  <th>LLM / User</th>
+                  <th>Gross Profit</th>
+                  <th>Margin</th>
+                </tr>
+              </thead>
+              <tbody id="tier-breakdown-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Optimization comparison (only if optimizations enabled) -->
+        <div class="compare-card" id="compare-card" style="display:none;">
+          <h3>Optimization Impact</h3>
+          <div class="compare-grid">
+            <div class="compare-col">
+              <div class="compare-label">Current</div>
+              <div class="compare-margin" id="compare-current">—</div>
+              <div class="compare-cost" id="compare-current-cost">—</div>
+            </div>
+            <div class="compare-arrow">&#8594;</div>
+            <div class="compare-col optimized">
+              <div class="compare-label">Optimized</div>
+              <div class="compare-margin" id="compare-optimized">—</div>
+              <div class="compare-cost" id="compare-optimized-cost">—</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Health check -->
+        <div class="health-card">
+          <h3>Health Check</h3>
+          <div id="health-rows"></div>
+        </div>
+
+        <!-- Power user break-even -->
+        <div class="waterfall-card">
+          <h3>Power User Break-Even Analysis</h3>
+          <p style="font-size:14px;color:var(--gray);margin-bottom:16px;">At what query volume does a user become negative margin?</p>
+          <div id="power-user-analysis"></div>
+        </div>
+
+        <!-- CTA -->
+        <div class="calc-cta">
+          <h3>These are estimates. Want to see your real unit economics?</h3>
+          <p>Preto tracks LLM costs per feature, per user, per tier — automatically. One URL change gives you the data this calculator estimates.</p>
+          <a href="{{ site.signupUrl }}" class="btn-cta" id="cta-link">See My Real Unit Economics — Free</a>
+          <p class="cta-micro">Works with OpenAI, Anthropic, and Google. Free up to 10K requests.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- SEO Content -->
+  <section class="seo-content">
+    <div class="container">
+      <h2>How to Calculate AI SaaS Unit Economics</h2>
+      <p>Traditional SaaS gross margin calculations assume infrastructure costs are fixed and scale sublinearly with users. AI SaaS breaks this assumption. LLM API costs are variable COGS that scale directly with user engagement — when a user makes more queries, the cost goes up proportionally.</p>
+
+      <h3>Why Blended Margins Are Misleading</h3>
+      <p>A single "gross margin" number across all pricing tiers hides the real story. Your free tier may have the same usage patterns as your paid tier but generates zero revenue. Your enterprise tier likely has higher per-user costs but much higher pricing. Calculating each tier separately often reveals that one tier is subsidizing another.</p>
+
+      <h3>The LLM Intensity Ratio</h3>
+      <p>Track your total LLM API spend as a percentage of MRR every month. Below 20% is healthy. Between 20-30% needs monitoring. Above 30% requires active cost management. Above 50% is a crisis that will show up in your next board meeting.</p>
+
+      <h3>The Power User Problem</h3>
+      <p>In most AI SaaS products, the top 10% of users by feature usage account for 40-60% of LLM costs. If those power users are on your lowest pricing tier — which they often are — you have a systematic negative-margin cohort. This calculator helps you find the break-even query volume for each tier.</p>
+
+      <h3>From Estimates to Real Data</h3>
+      <p>This calculator gives you directional unit economics. For real per-user, per-feature cost attribution — the numbers you'd put in a board deck or investor memo — <a href="{{ site.signupUrl }}">try Preto free</a>. One URL change, and you'll see exactly how LLM costs map to your revenue tiers.</p>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="faq-section">
+    <div class="container">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What is the real gross margin for AI SaaS products?</summary>
+        <p>Most AI SaaS products show 70-80% gross margins in pitch decks, but after properly classifying LLM API costs as variable COGS, the real number is often 40-55% unoptimized. With model routing and caching applied, teams typically reach 60-68%. The gap depends on your model choice, query volume per user, and whether you have agentic workflows multiplying calls.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do I calculate LLM cost per user?</summary>
+        <p>Multiply daily queries per user by 30 (for monthly), then multiply by average tokens per query. Divide by 1 million and multiply by your model's per-million-token price. For agentic workflows, multiply the query count by calls per action (typically 5-15). The result is your LLM COGS per user per month.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is the LLM intensity ratio?</summary>
+        <p>The LLM intensity ratio is your total monthly LLM API spend divided by your MRR. It tells you how much of each revenue dollar goes to AI costs. Below 20% is comfortable, 20-30% needs monitoring, above 30% requires active cost management, and above 50% is a crisis. Track it monthly — when it grows faster than MRR, your margin is compressing in real time.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>Should LLM API costs be classified as COGS?</summary>
+        <p>Yes. LLM API costs should be classified as variable COGS, not fixed infrastructure. Unlike traditional SaaS hosting costs that scale sublinearly with users, LLM costs scale directly and linearly with user engagement. This distinction matters for accurate gross margin calculation and for investor due diligence.</p>
+      </details>
+
+      <details class="faq-item">
+        <summary>How much can model routing and caching reduce costs?</summary>
+        <p>Model routing typically saves 20-40% by sending simple tasks (classification, extraction, yes/no questions) to cheap models at $0.10-0.60/M tokens instead of frontier models at $2-15/M tokens. Prompt caching saves another 15-25% on duplicate requests. Combined, most teams see 40-60% total reduction without any quality loss on the tasks that matter.</p>
+      </details>
+    </div>
+  </section>
+  </div><!-- /calc-gated -->
+</main>
+
+<footer>
+  <div class="wide-container">
+    <div class="copy">&copy; {{ site.copyrightYear }} Preto.ai</div>
+    <div class="links">
+      <a href="/">Home</a>
+      <a href="/blog/">Blog</a>
+      <a href="mailto:{{ site.author.email }}">Contact</a>
+      <a href="/privacy">Privacy</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+// ── Email Gate ──
+(function() {
+  var gate = document.getElementById('email-gate');
+  var gated = document.getElementById('calc-gated');
+  var form = document.getElementById('gate-form');
+
+  // Check if already unlocked
+  if (localStorage.getItem('ue_calc_unlocked')) {
+    gate.hidden = true;
+    gated.classList.add('unlocked');
+  }
+
+  form.addEventListener('submit', function(e) {
+    e.preventDefault();
+    var emailInput = form.querySelector('input[name="email"]');
+    var submitBtn = form.querySelector('button[type="submit"]');
+    var email = emailInput.value.trim();
+    if (!email) return;
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Unlocking…';
+
+    fetch('/api/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: email,
+        source: 'unit-economics-calculator',
+        userGroup: 'newsletter',
+        transactionalId: 'cmnf5vjx100kz0iyk8a547957'
+      })
+    })
+    .then(function(res) { return res.json(); })
+    .then(function(data) {
+      if (data.success) {
+        localStorage.setItem('ue_calc_unlocked', '1');
+        gate.hidden = true;
+        gated.classList.add('unlocked');
+        if (typeof posthog !== 'undefined') {
+          posthog.capture('unit_economics_email_captured', { email: email });
+          posthog.identify(email);
+        }
+      } else {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Unlock the Calculator';
+        emailInput.setCustomValidity(data.error || 'Something went wrong. Please try again.');
+        emailInput.reportValidity();
+        emailInput.setCustomValidity('');
+      }
+    })
+    .catch(function() {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Unlock the Calculator';
+    });
+  });
+})();
+
+// ── Pricing Data (per 1M tokens) ──
+var PRICING = {
+  openai: {
+    label: 'OpenAI',
+    models: {
+      'gpt-5':       { label: 'GPT-5',       input: 10.00, output: 30.00 },
+      'gpt-4o':      { label: 'GPT-4o',      input: 2.50,  output: 10.00 },
+      'gpt-4o-mini': { label: 'GPT-4o mini', input: 0.15,  output: 0.60 },
+      'o3':          { label: 'o3',           input: 10.00, output: 40.00 },
+      'o3-mini':     { label: 'o3-mini',      input: 1.10,  output: 4.40 }
+    }
+  },
+  anthropic: {
+    label: 'Anthropic',
+    models: {
+      'claude-opus-4':    { label: 'Claude Opus 4',    input: 15.00, output: 75.00 },
+      'claude-sonnet-4':  { label: 'Claude Sonnet 4',  input: 3.00,  output: 15.00 },
+      'claude-haiku-3.5': { label: 'Claude Haiku 3.5', input: 0.80,  output: 4.00 }
+    }
+  },
+  google: {
+    label: 'Google',
+    models: {
+      'gemini-2-pro':   { label: 'Gemini 2.0 Pro',   input: 1.25, output: 5.00 },
+      'gemini-2-flash': { label: 'Gemini 2.0 Flash', input: 0.10, output: 0.40 }
+    }
+  },
+  deepseek: {
+    label: 'DeepSeek',
+    models: {
+      'deepseek-v3': { label: 'DeepSeek V3', input: 0.27, output: 1.10 }
+    }
+  },
+  meta: {
+    label: 'Meta (via Together)',
+    models: {
+      'llama-4': { label: 'Llama 4', input: 0.20, output: 0.20 }
+    }
+  }
+};
+
+var CHEAP_MODELS = {
+  'gpt-4o-mini':      { input: 0.15, output: 0.60 },
+  'gemini-2-flash':   { input: 0.10, output: 0.40 },
+  'deepseek-v3':      { input: 0.27, output: 1.10 },
+  'claude-haiku-3.5': { input: 0.80, output: 4.00 }
+};
+
+var tierCount = 2;
+
+// ── Initialize model dropdown ──
+function updateModels() {
+  var providerSel = document.getElementById('provider');
+  var modelSel = document.getElementById('model');
+  var provider = providerSel.value;
+
+  modelSel.innerHTML = '';
+
+  if (!provider || !PRICING[provider]) return;
+
+  var models = PRICING[provider].models;
+  for (var key in models) {
+    var opt = document.createElement('option');
+    opt.value = key;
+    opt.textContent = models[key].label;
+    modelSel.appendChild(opt);
+  }
+}
+
+// ── Tier Management ──
+function addTier() {
+  var idx = tierCount++;
+  var container = document.getElementById('tier-rows');
+
+  var row = document.createElement('div');
+  row.className = 'tier-row';
+  row.dataset.tier = idx;
+  row.innerHTML =
+    '<div class="field"><label for="tier-name-' + idx + '">Tier name</label><input type="text" id="tier-name-' + idx + '" placeholder="e.g. Enterprise"></div>' +
+    '<div class="field"><label for="tier-price-' + idx + '">Price / month</label><input type="number" id="tier-price-' + idx + '" placeholder="99" min="0"></div>' +
+    '<div class="field"><label for="tier-users-' + idx + '">Users on tier</label><input type="number" id="tier-users-' + idx + '" placeholder="50" min="1"></div>' +
+    '<div class="field"><label for="tier-queries-' + idx + '">Queries / user / day</label><input type="number" id="tier-queries-' + idx + '" placeholder="20" min="0"></div>' +
+    '<button class="remove-row" onclick="removeTier(' + idx + ')" title="Remove tier">&times;</button>';
+
+  container.appendChild(row);
+  updateTierRemoveButtons();
+}
+
+function removeTier(idx) {
+  var row = document.querySelector('.tier-row[data-tier="' + idx + '"]');
+  if (row) row.remove();
+  updateTierRemoveButtons();
+}
+
+function updateTierRemoveButtons() {
+  var rows = document.querySelectorAll('.tier-row');
+  rows.forEach(function(row) {
+    var btn = row.querySelector('.remove-row');
+    if (btn) btn.style.visibility = rows.length > 1 ? 'visible' : 'hidden';
+  });
+}
+
+// ── Optimization Toggles ──
+function toggleOpt(type) {
+  var toggle = document.getElementById('opt-' + type + '-toggle');
+  var detail = document.getElementById('opt-' + type + '-detail');
+  var checkbox = document.getElementById('opt-' + type);
+
+  checkbox.checked = !checkbox.checked;
+  toggle.classList.toggle('active', checkbox.checked);
+  detail.classList.toggle('visible', checkbox.checked);
+}
+
+// ── Formatting ──
+function fmtCurrency(num) {
+  if (num >= 1000) return '$' + num.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  if (num >= 0.01) return '$' + num.toFixed(2);
+  return '$' + num.toFixed(4);
+}
+
+function fmtPct(num) {
+  return num.toFixed(1) + '%';
+}
+
+function marginColor(pct) {
+  if (pct >= 60) return 'positive';
+  if (pct >= 40) return 'warning';
+  return 'danger';
+}
+
+// ── Core calculation ──
+function getLLMCostPerUser(queriesPerDay, agenticCalls, inputTokens, outputTokens, modelPricing) {
+  var monthlyQueries = queriesPerDay * 30;
+  var totalCalls = monthlyQueries * agenticCalls;
+  var inputCost = (totalCalls * inputTokens / 1000000) * modelPricing.input;
+  var outputCost = (totalCalls * outputTokens / 1000000) * modelPricing.output;
+  return inputCost + outputCost;
+}
+
+function getOptimizedLLMCost(baseCost, queriesPerDay, agenticCalls, inputTokens, outputTokens, modelPricing) {
+  var routingEnabled = document.getElementById('opt-routing').checked;
+  var cachingEnabled = document.getElementById('opt-caching').checked;
+
+  var cost = baseCost;
+
+  if (routingEnabled) {
+    var routingPct = (parseFloat(document.getElementById('routing-pct').value) || 70) / 100;
+    var cheapModelKey = document.getElementById('routing-model').value;
+    var cheapPricing = CHEAP_MODELS[cheapModelKey];
+
+    var cheapCost = getLLMCostPerUser(queriesPerDay * routingPct, agenticCalls, inputTokens, outputTokens, cheapPricing);
+    var expensiveCost = getLLMCostPerUser(queriesPerDay * (1 - routingPct), agenticCalls, inputTokens, outputTokens, modelPricing);
+    cost = cheapCost + expensiveCost;
+  }
+
+  if (cachingEnabled) {
+    var cacheHitRate = (parseFloat(document.getElementById('cache-hit-rate').value) || 20) / 100;
+    cost = cost * (1 - cacheHitRate);
+  }
+
+  return cost;
+}
+
+// ── Main Calculate ──
+function calculate() {
+  var provider = document.getElementById('provider').value;
+  var modelKey = document.getElementById('model').value;
+  var modelPricing = PRICING[provider].models[modelKey];
+  var modelLabel = modelPricing.label;
+
+  if (!modelPricing) return;
+
+  var agenticCalls = parseFloat(document.getElementById('agentic-calls').value) || 1;
+  var inputTokens = parseFloat(document.getElementById('avg-input-tokens').value) || 500;
+  var outputTokens = parseFloat(document.getElementById('avg-output-tokens').value) || 200;
+  var hostingCost = parseFloat(document.getElementById('hosting-cost').value) || 2.00;
+  var supportCost = parseFloat(document.getElementById('support-cost').value) || 1.50;
+  var paymentPct = (parseFloat(document.getElementById('payment-pct').value) || 2.9) / 100;
+
+  var hasOptimization = document.getElementById('opt-routing').checked || document.getElementById('opt-caching').checked;
+
+  // Collect tier data
+  var tiers = [];
+  var tierRows = document.querySelectorAll('.tier-row');
+  var valid = false;
+
+  tierRows.forEach(function(row) {
+    var idx = row.dataset.tier;
+    var name = document.getElementById('tier-name-' + idx).value || ('Tier ' + (tiers.length + 1));
+    var price = parseFloat(document.getElementById('tier-price-' + idx).value) || 0;
+    var users = parseFloat(document.getElementById('tier-users-' + idx).value) || 0;
+    var queries = parseFloat(document.getElementById('tier-queries-' + idx).value) || 0;
+
+    if (users > 0) {
+      valid = true;
+      var llmCost = getLLMCostPerUser(queries, agenticCalls, inputTokens, outputTokens, modelPricing);
+      var paymentCost = price * paymentPct;
+      var totalCOGS = llmCost + hostingCost + supportCost + paymentCost;
+      var grossProfit = price - totalCOGS;
+      var grossMargin = price > 0 ? (grossProfit / price) * 100 : (grossProfit < 0 ? -100 : 0);
+
+      var optLLMCost = hasOptimization ? getOptimizedLLMCost(llmCost, queries, agenticCalls, inputTokens, outputTokens, modelPricing) : llmCost;
+      var optTotalCOGS = optLLMCost + hostingCost + supportCost + paymentCost;
+      var optGrossProfit = price - optTotalCOGS;
+      var optGrossMargin = price > 0 ? (optGrossProfit / price) * 100 : (optGrossProfit < 0 ? -100 : 0);
+
+      tiers.push({
+        name: name,
+        price: price,
+        users: users,
+        queries: queries,
+        llmCost: llmCost,
+        paymentCost: paymentCost,
+        totalCOGS: totalCOGS,
+        grossProfit: grossProfit,
+        grossMargin: grossMargin,
+        optLLMCost: optLLMCost,
+        optTotalCOGS: optTotalCOGS,
+        optGrossProfit: optGrossProfit,
+        optGrossMargin: optGrossMargin
+      });
+    }
+  });
+
+  if (!valid) return;
+
+  // Aggregates
+  var totalUsers = 0, totalMRR = 0, totalLLMSpend = 0, totalOptLLMSpend = 0, totalGrossProfit = 0, totalOptGrossProfit = 0;
+  tiers.forEach(function(t) {
+    totalUsers += t.users;
+    totalMRR += t.price * t.users;
+    totalLLMSpend += t.llmCost * t.users;
+    totalOptLLMSpend += t.optLLMCost * t.users;
+    totalGrossProfit += t.grossProfit * t.users;
+    totalOptGrossProfit += t.optGrossProfit * t.users;
+  });
+
+  var blendedMargin = totalMRR > 0 ? (totalGrossProfit / totalMRR) * 100 : 0;
+  var optBlendedMargin = totalMRR > 0 ? (totalOptGrossProfit / totalMRR) * 100 : 0;
+  var avgLLMPerUser = totalUsers > 0 ? totalLLMSpend / totalUsers : 0;
+  var intensityRatio = totalMRR > 0 ? (totalLLMSpend / totalMRR) * 100 : 0;
+
+  // ── Render KPIs ──
+  var kpiMarginEl = document.getElementById('kpi-margin');
+  kpiMarginEl.textContent = fmtPct(blendedMargin);
+  kpiMarginEl.className = 'kpi-value ' + marginColor(blendedMargin);
+
+  document.getElementById('kpi-cost-dau').textContent = fmtCurrency(avgLLMPerUser);
+  document.getElementById('kpi-cost-dau').className = 'kpi-value';
+
+  var kpiIntensityEl = document.getElementById('kpi-intensity');
+  kpiIntensityEl.textContent = fmtPct(intensityRatio);
+  kpiIntensityEl.className = 'kpi-value ' + (intensityRatio < 20 ? 'positive' : intensityRatio < 30 ? 'warning' : 'danger');
+
+  document.getElementById('kpi-llm-total').textContent = fmtCurrency(totalLLMSpend);
+  document.getElementById('kpi-llm-total').className = 'kpi-value';
+
+  // ── Render Waterfall (blended per-user, using weighted avg) ──
+  var avgPrice = totalMRR / totalUsers;
+  var avgLLM = totalLLMSpend / totalUsers;
+  var avgPayment = avgPrice * paymentPct;
+  var avgTotalCOGS = avgLLM + hostingCost + supportCost + avgPayment;
+  var avgGrossProfit = avgPrice - avgTotalCOGS;
+
+  var wfCard = document.getElementById('waterfall-card');
+  wfCard.innerHTML =
+    '<h3>Cost Waterfall (Blended Per User)</h3>' +
+    '<div class="waterfall-row"><span class="wf-label">Revenue per user</span><span class="wf-value">' + fmtCurrency(avgPrice) + '/mo</span></div>' +
+    '<div class="waterfall-row wf-deduct"><span class="wf-label">LLM API costs (' + modelLabel + ')</span><span class="wf-value">&minus;' + fmtCurrency(avgLLM) + '</span></div>' +
+    '<div class="waterfall-row wf-deduct"><span class="wf-label">Hosting & infra</span><span class="wf-value">&minus;' + fmtCurrency(hostingCost) + '</span></div>' +
+    '<div class="waterfall-row wf-deduct"><span class="wf-label">Support allocation</span><span class="wf-value">&minus;' + fmtCurrency(supportCost) + '</span></div>' +
+    '<div class="waterfall-row wf-deduct"><span class="wf-label">Payment processing (' + fmtPct(paymentPct * 100) + ')</span><span class="wf-value">&minus;' + fmtCurrency(avgPayment) + '</span></div>' +
+    '<div class="waterfall-row wf-total"><span class="wf-label">Gross Profit</span><span class="wf-value ' + marginColor(blendedMargin) + '">' + fmtCurrency(avgGrossProfit) + '/mo (' + fmtPct(blendedMargin) + ')</span></div>';
+
+  // ── Render Tier Breakdown ──
+  var tbodyHTML = '';
+  tiers.forEach(function(t) {
+    var marginClass = t.grossMargin < 0 ? 'neg' : '';
+    tbodyHTML +=
+      '<tr>' +
+      '<td class="tier-name">' + t.name + '</td>' +
+      '<td class="mono">' + fmtCurrency(t.price) + '</td>' +
+      '<td class="mono">' + t.users.toLocaleString() + '</td>' +
+      '<td class="mono">' + fmtCurrency(t.llmCost) + '</td>' +
+      '<td class="mono ' + marginClass + '">' + fmtCurrency(t.grossProfit) + '</td>' +
+      '<td class="mono ' + marginClass + '">' + fmtPct(t.grossMargin) + '</td>' +
+      '</tr>';
+  });
+  document.getElementById('tier-breakdown-body').innerHTML = tbodyHTML;
+
+  // ── Render Optimization Comparison ──
+  var compareCard = document.getElementById('compare-card');
+  if (hasOptimization) {
+    compareCard.style.display = 'block';
+    var currentMarginEl = document.getElementById('compare-current');
+    currentMarginEl.textContent = fmtPct(blendedMargin);
+    currentMarginEl.style.color = blendedMargin < 40 ? 'var(--red)' : blendedMargin < 60 ? 'var(--orange)' : 'var(--white)';
+
+    document.getElementById('compare-current-cost').textContent = fmtCurrency(totalLLMSpend) + '/mo LLM spend';
+
+    var optMarginEl = document.getElementById('compare-optimized');
+    optMarginEl.textContent = fmtPct(optBlendedMargin);
+
+    document.getElementById('compare-optimized-cost').textContent = fmtCurrency(totalOptLLMSpend) + '/mo LLM spend';
+  } else {
+    compareCard.style.display = 'none';
+  }
+
+  // ── Render Health Check ──
+  var healthHTML = '';
+
+  // Intensity ratio
+  var intColor = intensityRatio < 20 ? 'green' : intensityRatio < 30 ? 'yellow' : 'red';
+  var intText = intensityRatio < 20 ? 'LLM intensity ratio is healthy' : intensityRatio < 30 ? 'LLM intensity ratio needs monitoring' : intensityRatio > 50 ? 'LLM intensity ratio is critical — above 50%' : 'LLM intensity ratio needs active management';
+  healthHTML += '<div class="health-row"><div class="health-dot ' + intColor + '"></div><div class="health-text">' + intText + '</div><div class="health-val" style="color:var(--' + (intColor === 'yellow' ? 'orange' : intColor === 'green' ? 'accent' : 'red') + ')">' + fmtPct(intensityRatio) + '</div></div>';
+
+  // Negative margin tiers
+  var negativeTiers = tiers.filter(function(t) { return t.grossMargin < 0; });
+  if (negativeTiers.length > 0) {
+    var negNames = negativeTiers.map(function(t) { return t.name; }).join(', ');
+    healthHTML += '<div class="health-row"><div class="health-dot red"></div><div class="health-text">Negative gross margin on: ' + negNames + '</div><div class="health-val" style="color:var(--red)">Action needed</div></div>';
+  } else {
+    healthHTML += '<div class="health-row"><div class="health-dot green"></div><div class="health-text">All tiers are margin-positive</div><div class="health-val" style="color:var(--accent)">Healthy</div></div>';
+  }
+
+  // Free tier subsidy
+  var freeTiers = tiers.filter(function(t) { return t.price === 0; });
+  if (freeTiers.length > 0) {
+    var freeSubsidy = 0;
+    freeTiers.forEach(function(t) { freeSubsidy += Math.abs(t.grossProfit) * t.users; });
+    healthHTML += '<div class="health-row"><div class="health-dot yellow"></div><div class="health-text">Free tier costs you ' + fmtCurrency(freeSubsidy) + '/mo in LLM + infra spend</div><div class="health-val" style="color:var(--orange)">' + fmtCurrency(freeSubsidy) + '/mo</div></div>';
+  }
+
+  // Blended margin assessment
+  var marginHealthColor = blendedMargin >= 60 ? 'green' : blendedMargin >= 40 ? 'yellow' : 'red';
+  var marginHealthText = blendedMargin >= 60 ? 'Blended gross margin is strong for AI SaaS' : blendedMargin >= 40 ? 'Blended gross margin is viable but below traditional SaaS benchmarks' : 'Blended gross margin is below sustainability threshold';
+  healthHTML += '<div class="health-row"><div class="health-dot ' + marginHealthColor + '"></div><div class="health-text">' + marginHealthText + '</div><div class="health-val" style="color:var(--' + (marginHealthColor === 'yellow' ? 'orange' : marginHealthColor === 'green' ? 'accent' : 'red') + ')">' + fmtPct(blendedMargin) + '</div></div>';
+
+  document.getElementById('health-rows').innerHTML = healthHTML;
+
+  // ── Power User Break-Even ──
+  var puHTML = '';
+  tiers.forEach(function(t) {
+    if (t.price <= 0) {
+      puHTML += '<div class="waterfall-row"><span class="wf-label">' + t.name + ' ($0/mo)</span><span class="wf-value" style="color:var(--gray)">Every query costs you money</span></div>';
+      return;
+    }
+    // Find break-even queries/day: price = LLM_cost(q) + hosting + support + payment
+    // LLM_cost(q) = q * 30 * agenticCalls * (inputTokens * modelPricing.input + outputTokens * modelPricing.output) / 1000000
+    var costPerQueryPerDay = 30 * agenticCalls * (inputTokens * modelPricing.input + outputTokens * modelPricing.output) / 1000000;
+    var availableForLLM = t.price - hostingCost - supportCost - (t.price * paymentPct);
+    var breakEvenQueries = costPerQueryPerDay > 0 ? Math.floor(availableForLLM / costPerQueryPerDay) : Infinity;
+
+    if (breakEvenQueries <= 0) {
+      puHTML += '<div class="waterfall-row"><span class="wf-label">' + t.name + ' (' + fmtCurrency(t.price) + '/mo)</span><span class="wf-value" style="color:var(--red)">Already negative before LLM costs</span></div>';
+    } else {
+      var statusColor = t.queries > breakEvenQueries ? 'var(--red)' : t.queries > breakEvenQueries * 0.8 ? 'var(--orange)' : 'var(--accent)';
+      var statusNote = t.queries > breakEvenQueries ? ' (current avg: ' + t.queries + '/day — over limit!)' : '';
+      puHTML += '<div class="waterfall-row"><span class="wf-label">' + t.name + ' (' + fmtCurrency(t.price) + '/mo)</span><span class="wf-value" style="color:' + statusColor + '">' + breakEvenQueries + ' queries/day' + statusNote + '</span></div>';
+    }
+  });
+  document.getElementById('power-user-analysis').innerHTML = puHTML;
+
+  // Show results
+  document.getElementById('results').classList.add('visible');
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  // PostHog tracking
+  if (typeof posthog !== 'undefined') {
+    posthog.capture('unit_economics_calculated', {
+      blended_margin: Math.round(blendedMargin * 10) / 10,
+      llm_intensity_ratio: Math.round(intensityRatio * 10) / 10,
+      total_llm_spend: Math.round(totalLLMSpend * 100) / 100,
+      total_mrr: Math.round(totalMRR * 100) / 100,
+      tier_count: tiers.length,
+      model: modelLabel,
+      has_routing: document.getElementById('opt-routing').checked,
+      has_caching: document.getElementById('opt-caching').checked,
+      agentic_calls: agenticCalls
+    });
+  }
+}
+
+// ── CTA tracking ──
+document.getElementById('cta-link').addEventListener('click', function() {
+  if (typeof posthog !== 'undefined') {
+    posthog.capture('unit_economics_cta_clicked', { page: 'unit-economics-calculator' });
+  }
+});
+
+// ── FAQ tracking ──
+document.querySelectorAll('.faq-item').forEach(function(item) {
+  item.addEventListener('toggle', function() {
+    if (item.open && typeof posthog !== 'undefined') {
+      posthog.capture('faq_expanded', { question: item.querySelector('summary').textContent, page: 'unit-economics-calculator' });
+    }
+  });
+});
+
+// ── Hamburger toggle ──
+var hamburger = document.querySelector('.nav-hamburger');
+var menu = document.getElementById('nav-menu');
+if (hamburger && menu) {
+  hamburger.addEventListener('click', function() {
+    var expanded = hamburger.getAttribute('aria-expanded') === 'true';
+    hamburger.setAttribute('aria-expanded', String(!expanded));
+    menu.classList.toggle('open');
+  });
+}
+
+// ── Engagement scoring ──
+(function() {
+  var start = Date.now();
+  var maxScroll = 0;
+  var engaged = false;
+  function fireEngaged() {
+    if (engaged) return;
+    engaged = true;
+    if (typeof posthog !== 'undefined') {
+      posthog.capture('engaged_session', {
+        time_on_page: Math.round((Date.now() - start) / 1000),
+        scroll_depth: maxScroll,
+        page: 'unit-economics-calculator'
+      });
+    }
+  }
+  setTimeout(fireEngaged, 30000);
+  window.addEventListener('scroll', function() {
+    var pct = Math.round((window.scrollY + window.innerHeight) / document.body.scrollHeight * 100);
+    if (pct > maxScroll) maxScroll = pct;
+    if (maxScroll >= 50) fireEngaged();
+  }, { passive: true });
+})();
+
+// ── Init ──
+updateModels();
+</script>
