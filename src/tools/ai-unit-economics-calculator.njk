@@ -106,16 +106,20 @@ pageCSS: |
     padding-bottom: 48px;
   }
   .calc-inputs { min-width: 0; }
-  .calc-results {
+  .calc-results-wrap {
     position: sticky;
     top: 72px;
     min-width: 0;
-    max-height: calc(100vh - 80px);
+    height: calc(100vh - 80px);
+  }
+  .calc-results {
+    height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: rgba(255,255,255,0.08) transparent;
     padding-bottom: 16px;
+    padding-right: 4px;
   }
   .calc-results::-webkit-scrollbar { width: 4px; }
   .calc-results::-webkit-scrollbar-track { background: transparent; }
@@ -501,9 +505,12 @@ pageCSS: |
     .calc-layout {
       grid-template-columns: 1fr;
     }
-    .calc-results {
+    .calc-results-wrap {
       position: static;
-      max-height: none;
+      height: auto;
+    }
+    .calc-results {
+      height: auto;
       overflow-y: visible;
     }
   }
@@ -753,6 +760,7 @@ pageCSS: |
       </div><!-- /calc-inputs -->
 
       <!-- ─── RIGHT: Results ─── -->
+      <div class="calc-results-wrap">
       <div class="calc-results">
         <div class="results-panel" id="results-panel">
 
@@ -844,6 +852,7 @@ pageCSS: |
 
         </div>
       </div><!-- /calc-results -->
+      </div><!-- /calc-results-wrap -->
 
     </div><!-- /calc-layout -->
   </div><!-- /wide-container -->
