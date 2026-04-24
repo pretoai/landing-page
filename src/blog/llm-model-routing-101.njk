@@ -1,0 +1,364 @@
+---
+layout: layouts/blog-post.njk
+draft: true
+title: "Model Routing 101: How to Send the Right Request to the Right LLM"
+description: "Rule-based, classifier-based, or learned routing — three architectures, three latency budgets, three failure modes. A production implementation guide for cutting LLM costs 40–60% without compromising quality, with sourced benchmarks and the gotcha that breaks most rollouts."
+ogTitle: "Model Routing 101: How to Send the Right Request to the Right LLM"
+ogDescription: "Three routing architectures, three latency budgets, three failure modes. Production implementation guide for cutting LLM costs 40–60%, with sourced benchmarks (RouteLLM, NVIDIA blueprint, LiteLLM, Portkey) and the gotcha that breaks most rollouts."
+ogImage: /blog/llm-model-routing-101/og-llm-model-routing-101.png
+date: 2026-04-26
+dateModified: 2026-04-26
+articleTag: Cost Optimization How-To
+readTime: 11 min read
+posthogSlug: llm-model-routing-101
+permalink: /blog/llm-model-routing-101/
+faqItems:
+  - q: "What is LLM model routing and why does it matter for production AI applications?"
+    a: "LLM model routing is the architecture pattern of automatically directing each incoming request to the most appropriate model based on the request's complexity, cost requirements, and quality needs. It matters because the default of running every request through one capable model overpays by 40–85% on workloads that include any meaningful share of simple traffic. Berkeley's RouteLLM framework demonstrates retaining 95% of GPT-4-class quality while routing only 14–26% of calls to the expensive model — a 48–85% cost reduction depending on the workload mix. For production teams, routing is usually the single highest-impact cost lever available, and ships in 4–8 weeks of focused work."
+  - q: "What is the difference between rule-based, classifier-based, and learned routing?"
+    a: "Rule-based routing uses regex, length thresholds, endpoint pinning, or keyword matching to pick a model — sub-millisecond latency and zero API cost, but blind to semantic complexity. Classifier-based routing uses a small encoder model (DistilBERT, DeBERTa-v3, MiniLM) to classify each request into a complexity category, with a static category-to-model mapping — adds 5–15ms on CPU and works reliably on workloads where complexity tracks intent. Learned/ML-based routing trains a custom router on your eval data (RouteLLM matrix factorization, NotDiamond's ranker) — most expensive to set up but most accurate when you have a labeled eval set and high-volume workload (above ~10K requests per day). Most production teams ship a hybrid: rules for the obvious cases, classifier for the ambiguous ones."
+  - q: "How much can model routing actually save on production LLM costs?"
+    a: "Reported savings from primary research and production deployments: Berkeley's RouteLLM achieves 85% cost reduction on MT-Bench, 45% on MMLU, and 35% on GSM8K while maintaining 95% of GPT-4 quality. Anyscale's router cuts costs 48% versus a random baseline by routing only 26% of calls to GPT-4. Orq AI documents 30–80% cost reduction depending on workload, typically landing around 50% with 98% quality retention on well-chosen model pairs. The variation is real — code generation and multi-step reasoning capture less savings than classification or extraction workloads, because the cheap-model quality drop is non-uniform across task types."
+  - q: "What are the most common failure modes when implementing LLM model routing?"
+    a: "Five failure patterns recur. (1) Threshold miscalibration — too aggressive cheap-model routing causes silent quality drops; too conservative makes routing pointless. (2) Cascade clogs and cheap-model hangs — failures on the cheap model trigger fallback chains that double or triple latency without circuit breakers. (3) Long-tail regression — the routing classifier averages well on the eval set but fails badly on the 3–5% of requests that matter most to your highest-revenue users. (4) Position bias in LLM-as-judge evaluation — first model presented wins more often unless results are randomized. (5) Missing eval set — most teams ship routing without a golden dataset and roll it back within a quarter because they cannot defend the quality story to product or customer success."
+  - q: "How do you actually ship model routing in production?"
+    a: "Five-step pattern that holds up. (1) Build an eval set of 10–20 hand-labeled golden examples on your own traffic; expand to 100–200 over time. (2) Pick the routing architecture matching your scale — rules-based for under 10K requests per day, classifier for 10K–1M, learned router above that. (3) Run the routing logic in shadow mode for 7–14 days, capturing routed-to-cheap and routed-to-capable outputs in parallel and diffing via LLM-as-judge or rules-based scoring. (4) Roll out routing live behind a feature flag with hard fallback to the previous model on any latency or error spike. (5) Instrument cost attribution by routed-model so you can measure the result. Honest timeline from 'we should route' to 'we routed and it's measurably saving money': 4–8 weeks."
+breadcrumbText: "Model Routing 101"
+pageCSS: |
+  .insight-box { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 24px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .insight-box strong { color: var(--white); }
+  .arch-table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 14px; }
+  .arch-table th { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gray); padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .arch-table td { padding: 12px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--gray-light); line-height: 1.4; vertical-align: top; }
+  .arch-table tr:last-child td { border-bottom: none; }
+  .arch-table .td-name { color: var(--white); font-weight: 600; }
+  .arch-table .td-num { font-family: var(--mono); font-weight: 700; color: var(--accent); }
+  .step-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; margin: 18px 0; display: flex; gap: 18px; align-items: flex-start; }
+  .step-num { font-family: var(--mono); font-size: 28px; font-weight: 700; color: var(--accent); flex-shrink: 0; line-height: 1; padding-top: 4px; }
+  .step-content h3 { color: var(--white); font-size: 17px; margin: 0 0 8px; font-weight: 600; }
+  .step-content p { margin: 8px 0; color: var(--gray-light); font-size: 14px; line-height: 1.6; }
+  .code-block { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; margin: 20px 0; font-family: var(--mono); font-size: 13px; color: var(--gray-light); line-height: 1.6; overflow-x: auto; }
+  .code-block .comment { color: var(--gray); }
+  .code-block .key { color: var(--accent); }
+  .code-block .str { color: #FFD93D; }
+  .code-block .yel { color: #FFD93D; }
+  .anti-row { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,107,107,0.08); }
+  .anti-row:last-child { border-bottom: none; }
+  .anti-x { color: #FF6B6B; font-weight: 700; flex-shrink: 0; font-family: var(--mono); }
+  .anti-block { background: rgba(255,107,107,0.04); border: 1px solid rgba(255,107,107,0.2); border-radius: 10px; padding: 20px 24px; margin: 28px 0; }
+  .anti-block h3 { color: #FF6B6B; margin: 0 0 14px; font-size: 17px; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>The default architecture in most production AI applications is one model handling all the traffic. That gets you to launch fastest. It also overpays the most. The 5x price gap between GPT-5 mini ($0.25 input / $2.00 output per million tokens) and GPT-5 ($1.25 / $10.00) is real money compounding on every classification and FAQ-pattern request that didn't need the capable model.</p>
+
+    <p>Model routing fixes this. The architecture is small. The savings are large. The implementation gotchas are the part that decides whether your routing rollout sticks or gets rolled back inside a quarter.</p>
+
+    <p>This post is the implementation walkthrough — three routing architectures with their latency budgets and trade-offs, the production patterns from teams running it at scale (LiteLLM, Portkey, OpenRouter, Cursor, Perplexity), and the five failure modes that cause most routing rollouts to fail.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Three routing architectures: rule-based (sub-1ms, blind to semantics), classifier-based (5–15ms, good on intent-tracked workloads), learned/ML-based (highest setup cost, best accuracy at scale). Most teams ship a hybrid.<br>
+      <strong>2.</strong> Sourced benchmarks: RouteLLM hits 95% of GPT-4 quality at 85% cost reduction on MT-Bench. Anyscale's router routes 26% of calls to GPT-4 for a 48% cost cut versus random baseline. Production teams typically land at 30–80% savings depending on workload mix.<br>
+      <strong>3.</strong> The failure mode that kills most rollouts: shipping routing without a golden dataset. The 4–8 week timeline from "we should route" to "we routed and it's saving money" is mostly eval set construction and shadow testing — not the routing code itself.</p>
+    </div>
+
+    <h2>Three Routing Architectures, Three Latency Budgets</h2>
+
+    <table class="arch-table">
+      <thead>
+        <tr>
+          <th>Architecture</th>
+          <th>Latency added</th>
+          <th>Setup effort</th>
+          <th>Where it shines</th>
+          <th>Where it fails</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="td-name">Rule-based</td>
+          <td class="td-num">&lt;1ms</td>
+          <td>Hours</td>
+          <td>Code-vs-chat splits, max-token thresholds, endpoint pinning, "summarize" prefix detection</td>
+          <td>Semantic nuance — "refactor to visitor pattern" is 8 tokens but Opus-grade work</td>
+        </tr>
+        <tr>
+          <td class="td-name">Classifier-based</td>
+          <td class="td-num">5–15ms</td>
+          <td>Days–weeks</td>
+          <td>Intent-tracked workloads, multi-class taxonomies (NVIDIA's Banking77 → 10-category routing)</td>
+          <td>Out-of-distribution requests; classifier needs retraining as your traffic evolves</td>
+        </tr>
+        <tr>
+          <td class="td-name">Learned / ML-based</td>
+          <td class="td-num">10–50ms</td>
+          <td>Weeks–quarter</td>
+          <td>High-volume workloads (&gt;10K req/day) where you have a labeled eval set</td>
+          <td>Cold start with no eval data; opaque routing decisions hard to debug</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>The rule of thumb production teams cite: keep the router under 10% of p50 end-to-end latency. A 1500ms routed call can absorb a 100ms classifier; a 200ms latency-budgeted call cannot.</p>
+
+    <h3>Rule-based: when sub-1ms latency is non-negotiable</h3>
+
+    <p>LiteLLM ships a <code>complexity_router</code> that scores requests against weighted rules — length, code-block presence, reasoning keywords — with a guard that "Reasoning markers in the system prompt do not trigger the reasoning override." This prevents <em>"think step by step"</em> in every system prompt from forcing all traffic to the expensive model. <a href="https://github.com/Zipstack/litellm/tree/main/litellm/router_strategy/complexity_router" rel="noopener">Source on GitHub</a>.</p>
+
+    <p>Rule-based works for the obvious splits: long context vs short, code vs chat, classification vs generation. It fails on semantic nuance — and that failure is silent until you're looking for it. The pattern that holds: rules as a first pass to handle the 60–70% of requests that are unambiguous, classifier or learned router for the rest.</p>
+
+    <h3>Classifier-based: the production sweet spot for most teams</h3>
+
+    <p>The classifier is a small encoder model that takes a request and emits a single-token category label. <a href="https://huggingface.co/blog/bert-cpu-scaling-part-1" rel="noopener">DistilBERT retains ~95% of BERT quality at 60% of the size and 2x the speed</a>; on optimized CPU with sequence length 128, it runs around 9.5ms. <a href="https://github.com/NVIDIA-AI-Blueprints/llm-router/blob/main/customize/router-builder/intent-router/intent_router.ipynb" rel="noopener">NVIDIA's blueprint</a> uses DeBERTa-v3 fine-tuned on the Banking77 dataset to classify into 10 routing categories, then maps each category to a model statically.</p>
+
+    <p>Helixiora reported <a href="https://helixiora.com/building-an-efficient-router-for-rag-applications/" rel="noopener">~85% routing accuracy with a DistilBERT classifier in a RAG setup</a> — directionally consistent with what most teams hit on real production traffic.</p>
+
+    <p>The classifier prompt template that works:</p>
+
+    <div class="code-block">
+<span class="key">CLASSIFIER_PROMPT</span> = <span class="str">"""
+You are a request classifier. Output exactly one of:
+SIMPLE | COMPLEX | REASONING
+
+SIMPLE = factual lookup, summarization, formatting,
+        single-step extraction.
+COMPLEX = multi-step logic, code generation,
+          retrieval-grounded answers requiring synthesis.
+REASONING = math proofs, planning, multi-file refactor,
+            agentic chains.
+
+Query: {prompt}
+Answer:
+"""</span>
+
+<span class="comment"># Static category → model mapping</span>
+<span class="key">ROUTING</span> = {
+    <span class="str">"SIMPLE"</span>: <span class="str">"gpt-5-mini"</span>,        <span class="comment"># $0.25 / $2.00</span>
+    <span class="str">"COMPLEX"</span>: <span class="str">"gpt-5"</span>,            <span class="comment"># $1.25 / $10</span>
+    <span class="str">"REASONING"</span>: <span class="str">"claude-opus-4-7"</span>, <span class="comment"># $5 / $25</span>
+}
+    </div>
+
+    <p>The constrained single-token output prevents free-text drift. If the classifier emits anything outside the expected set, you fall back to the default model rather than misroute.</p>
+
+    <h3>Learned / ML-based: when you have data and volume</h3>
+
+    <p>Berkeley's RouteLLM framework ships matrix factorization, BERT, and causal-LLM routers as drop-in OpenAI-compatible servers. The matrix factorization router was trained on Chatbot Arena preference data and demonstrates 95% of GPT-4 quality at 85% lower cost on MT-Bench. <a href="https://github.com/lm-sys/RouteLLM" rel="noopener">Source repo</a>.</p>
+
+    <div class="code-block">
+<span class="comment"># Drop-in OpenAI-compatible RouteLLM server</span>
+python -m routellm.openai_server \
+    --routers mf \
+    --strong-model gpt-5 \
+    --weak-model gpt-5-mini
+
+<span class="comment"># Now your existing OpenAI client points at this server</span>
+<span class="comment"># and gets matrix-factorization routing for free.</span>
+    </div>
+
+    <p>Learned routers earn their complexity above ~10K requests per day. Below that, the variance in routing decisions doesn't accumulate enough cost difference to justify the operational overhead. Most teams should ship a classifier-based router first and graduate to a learned router once they have enough labeled traffic.</p>
+
+    <h2>What the Production Teams Are Actually Running</h2>
+
+    <p><strong>LiteLLM</strong> is the de facto OSS routing proxy. The canonical fallback chain pattern from <a href="https://github.com/BerriAI/litellm/blob/main/proxy_server_config.yaml" rel="noopener">proxy_server_config.yaml</a>:</p>
+
+    <div class="code-block">
+<span class="key">fallbacks</span>: [{<span class="str">"sonnet-4-6"</span>: [<span class="str">"gpt-5"</span>]}]
+<span class="key">context_window_fallbacks</span>: [{
+    <span class="str">"haiku-4-5"</span>: [<span class="str">"sonnet-4-6"</span>, <span class="str">"opus-4-7"</span>]
+}]
+<span class="key">content_policy_fallbacks</span>:
+    - {<span class="str">"gpt-5"</span>: [<span class="str">"claude-sonnet-4-6"</span>]}
+<span class="key">allowed_fails</span>: <span class="yel">3</span>     <span class="comment"># cooldown after 3 failures</span>
+<span class="key">num_retries</span>: <span class="yel">2</span>       <span class="comment"># per-request retry budget</span>
+    </div>
+
+    <p>One configuration file gives you cost-aware routing, context-window fallback (auto-escalate to a longer-context model when input grows), content-policy fallback (route around a refusal), and circuit breakers. Note: the LiteLLM PyPI package <a href="https://docs.litellm.ai/blog/security-update-march-2026" rel="noopener">had a supply-chain compromise on March 24, 2026</a> (versions 1.82.7 and 1.82.8 were trojanized via a compromised Trivy GitHub Action). Pin your versions, audit your supply chain, and treat any tool sitting in your hot path as a security dependency.</p>
+
+    <p><strong>Portkey's</strong> conditional routing strategies are composable — any target can itself be a load-balancer or fallback or nested condition. Real production patterns include routing by metadata: <code>metadata.user_plan == "paid"</code> to a fine-tuned model, free tier to base; or by <code>metadata.product</code> ("bot" / "rag" / "agent") to different fallback chains. <a href="https://portkey.ai/docs/product/ai-gateway/conditional-routing" rel="noopener">Source</a>. Portkey raised a $15M Series A in February 2026 (Elevation Capital, Lightspeed) and is one of the actively-developed gateway options.</p>
+
+    <p><strong>OpenRouter's</strong> Auto Router (<code>openrouter/auto</code>) is powered by NotDiamond and selects from a curated 33-model pool. No extra fee — you pay the picked model's rate. <a href="https://openrouter.ai/docs/guides/routing/routers/auto-router" rel="noopener">Source</a>.</p>
+
+    <p><strong>Cursor</strong> exposes Auto vs Premium tiers. The Cursor docs say Auto "automatically switches models" when output quality dips. Community reports suggest Premium leans on GPT-5.3 Codex variants for general dev work and Composer models for multi-step reasoning. <a href="https://cursor.com/docs/models-and-pricing" rel="noopener">Source</a>.</p>
+
+    <p><strong>Perplexity</strong> takes the explicit-routing approach — task-specialized SKUs rather than a hidden router. <code>sonar</code> (Llama 3.3 70B on Cerebras at ~1200 tok/s for default search), <code>sonar-pro</code> (broader retrieval), <code>sonar-reasoning-pro</code> (CoT/analysis on DeepSeek R1), <code>sonar-deep-research</code>. Caller picks the SKU. <a href="https://docs.perplexity.ai/docs/sonar/models" rel="noopener">Source</a>. This is the simplest production routing model: surface the choice, don't hide it.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to know which routing decisions would actually save you money?</strong></p>
+      <p>Preto runs your last 30 days of API traffic against a routing simulator, classifies each request type for downgrade safety, and surfaces ranked routing recommendations with projected monthly savings.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Which Requests Need a Cheaper Model</a>
+      <p class="cta-micro">Preto recommends model downgrades with projected savings. Free to start.</p>
+    </div>
+
+    <h2>The Five-Step Implementation</h2>
+
+    <div class="step-card">
+      <div class="step-num">01</div>
+      <div class="step-content">
+        <h3>Build a golden eval set on your own traffic</h3>
+        <p>Take 10–20 hand-labeled production requests as a deterministic gate; expand to 100–200 over time. <a href="https://arize.com/resource/golden-dataset/" rel="noopener">Arize</a>, <a href="https://www.getmaxim.ai/articles/building-a-golden-dataset-for-ai-evaluation-a-step-by-step-guide/" rel="noopener">Maxim</a>, and <a href="https://www.confident-ai.com/" rel="noopener">Confident AI</a> all converge on the same advice — start small, expand with random production sampling for new failure modes. Most teams ship routing without this and roll back within a quarter because they cannot defend the quality story to product or customer success.</p>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num">02</div>
+      <div class="step-content">
+        <h3>Pick the routing architecture matching your scale</h3>
+        <p>Under 10K requests per day: rule-based with a 30-line classifier file. 10K–1M req/day: classifier-based with DistilBERT or DeBERTa-v3 fine-tuned on your eval set. Above 1M req/day with a labeled eval set: learned router (RouteLLM, NotDiamond, or train your own). Don't over-engineer at the bottom of this scale.</p>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num">03</div>
+      <div class="step-content">
+        <h3>Run shadow traffic for 7–14 days</h3>
+        <p>Duplicate the request to the routed path; log only, don't surface to users. Diff outputs offline via LLM-as-judge or rules-based scoring (length, schema adherence, presence of required fields). <a href="https://www.codeant.ai/blogs/llm-shadow-traffic-ab-testing" rel="noopener">Codeant's playbook</a> is the cleanest reference: 7–14 days captures full business cycles; alert if any quality metric drops below 95% of baseline; block deployment on threshold violation.</p>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num">04</div>
+      <div class="step-content">
+        <h3>Roll out behind a feature flag with hard fallback</h3>
+        <p>1% → 5% → 25% → 100% over 1–2 weeks. The feature flag has to do two jobs: (a) controllable rollback in &lt;60 seconds if quality regresses, (b) per-cohort enablement so you can route enterprise customers conservatively while testing on free tier. The hard fallback is non-negotiable — on any latency or error spike beyond your threshold, the routing layer reverts to the previous default model and pages you.</p>
+      </div>
+    </div>
+
+    <div class="step-card">
+      <div class="step-num">05</div>
+      <div class="step-content">
+        <h3>Instrument cost attribution by routed model</h3>
+        <p>Tag every request with the model it was routed to. Aggregate weekly: cost per routed-model, quality score per routed-model, escalation rate (cheap-to-capable). Without this, you cannot answer the simple question "is the routing actually saving money" — and the answer for the first month is usually "less than you think, because the classifier is escalating more than expected."</p>
+      </div>
+    </div>
+
+    <h2>The 2026 Cost-Quality Curve</h2>
+
+    <p>The lineup that matters for routing decisions today:</p>
+
+    <table class="arch-table">
+      <thead>
+        <tr>
+          <th>Tier</th>
+          <th>Model</th>
+          <th>Input $/MTok</th>
+          <th>Output $/MTok</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class="td-name">Frontier</td><td>Opus 4.7</td><td class="td-num">$5.00</td><td class="td-num">$25.00</td></tr>
+        <tr><td class="td-name">Frontier</td><td>Sonnet 4.6</td><td class="td-num">$3.00</td><td class="td-num">$15.00</td></tr>
+        <tr><td class="td-name">Capable</td><td>GPT-5</td><td class="td-num">$1.25</td><td class="td-num">$10.00</td></tr>
+        <tr><td class="td-name">Capable</td><td>Haiku 4.5</td><td class="td-num">$1.00</td><td class="td-num">$5.00</td></tr>
+        <tr><td class="td-name">Budget</td><td>GPT-5 mini</td><td class="td-num">$0.25</td><td class="td-num">$2.00</td></tr>
+        <tr><td class="td-name">Ultra-budget</td><td>GPT-5 nano</td><td class="td-num">$0.05</td><td class="td-num">$0.40</td></tr>
+      </tbody>
+    </table>
+
+    <p>Reported savings from production routing deployments:</p>
+
+    <ul>
+      <li><strong>RouteLLM:</strong> 85% cost reduction on MT-Bench, 45% on MMLU, 35% on GSM8K — at 95% of GPT-4 quality. <a href="https://www.lmsys.org/blog/2024-07-01-routellm/" rel="noopener">Source</a>.</li>
+      <li><strong>Anyscale router:</strong> 95% of GPT-4 performance with only 26% of calls actually hitting GPT-4 → 48% cost cut versus random baseline. <a href="https://www.anyscale.com/blog/building-an-llm-router-for-high-quality-and-cost-effective-responses" rel="noopener">Source</a>.</li>
+      <li><strong>Orq AI:</strong> ~50% cost reduction at ~98% quality retention with well-chosen pairs; broader range 30–80% depending on workload. <a href="https://router.orq.ai/blog/auto-router-intelligent-llm-routing" rel="noopener">Source</a>.</li>
+      <li><strong>Single support-system case:</strong> 69% savings reported — though largely from semantic caching combined with routing, not routing alone. <a href="https://www.swfte.com/blog/intelligent-llm-routing-multi-model-ai" rel="noopener">Source</a>.</li>
+    </ul>
+
+    <p>Real production teams typically land at 30–60% blended cost reduction once routing has been live for 60+ days and the rules have been tightened against the long-tail regressions surfaced in the first month. The framing in our <a href="/blog/reduce-openai-costs/">7-tactic OpenAI cost reduction pillar</a> matches this — routing is the single highest-impact lever and stacks well with prompt caching and output-token reduction.</p>
+
+    <h2>The Five Failure Modes That Kill Most Rollouts</h2>
+
+    <div class="anti-block">
+      <h3>What goes wrong</h3>
+
+      <div class="anti-row">
+        <div class="anti-x">[X]</div>
+        <div><strong>Threshold miscalibration.</strong> Too aggressive on cheap-model routing → silent quality drops. Too conservative → routing pointless. The <a href="https://files.sri.inf.ethz.ch/website/papers/dekoninck2024cascaderouting.pdf" rel="noopener">ETH Zurich cascade-routing paper</a> warns: "uncalibrated confidence either causes overpayment or quality degradation, requiring per-domain calibration." Calibrate on your traffic, not on benchmarks.</div>
+      </div>
+
+      <div class="anti-row">
+        <div class="anti-x">[X]</div>
+        <div><strong>Cascade clogs and cheap-model hangs.</strong> Failures on the cheap model trigger fallback chains that double or triple latency. LiteLLM's <code>allowed_fails</code> + cooldown (deployment auto-recovers after window) + <code>num_retries</code> is the standard mitigation. Without circuit breakers, one failing route silently degrades the whole product.</div>
+      </div>
+
+      <div class="anti-row">
+        <div class="anti-x">[X]</div>
+        <div><strong>Long-tail regression.</strong> 96% TIE-or-WIN on the eval set masks a 4% category of edge-case queries where the cheap model produces subtly wrong responses. Most teams roll back when this surfaces in production. The fix is a rules-based exception layer at the routing entry point — if the query matches certain keywords or patterns associated with the failure cluster, force the capable model.</div>
+      </div>
+
+      <div class="anti-row">
+        <div class="anti-x">[X]</div>
+        <div><strong>Position bias in LLM-as-judge.</strong> First model presented wins 5–15% more often than the second, regardless of actual quality. Always randomize which model is "A" vs "B" per call. The asymmetry is real and silent until you control for it.</div>
+      </div>
+
+      <div class="anti-row">
+        <div class="anti-x">[X]</div>
+        <div><strong>Missing eval set.</strong> The most common failure mode and the hardest to fix retroactively. Without 10–20 golden examples on your own traffic, you cannot defend the quality story when product or customer success raises concerns. Build the eval set first, ship routing second.</div>
+      </div>
+    </div>
+
+    <h2>The Honest Timeline</h2>
+
+    <p>The routing logic itself is small — a request classifier and a model selector, typically 100–300 lines. Most teams ship that in a sprint. The work that actually takes time is everything around the routing: building the eval set on your own queries (1–2 weeks), running shadow traffic to validate the routing rules (2–4 weeks), and instrumenting cost attribution by routed model so you can measure the result (1 week if you have observability already, longer if you don't).</p>
+
+    <p>Honest timeline from "we should route" to "we routed and it's measurably saving us money": 4–8 weeks for most teams. Teams that try to ship the routing without the eval set and shadow path tend to roll it back within a quarter because they cannot defend the quality story.</p>
+
+    <p>The same five-step pattern applied to a real cheap-model migration is documented in <a href="/blog/switched-70-percent-to-cheap-model/">how I shadow-tested 70% of production traffic onto GPT-5 mini</a> — the methodology is the same shape; the routing code is one config file at the end.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What is LLM model routing and why does it matter?</summary>
+        <div class="faq-answer">
+          LLM model routing is the architecture pattern of automatically directing each incoming request to the most appropriate model based on complexity, cost, and quality needs. The default of running every request through one capable model overpays by 40–85% on workloads with any meaningful share of simple traffic. Berkeley's RouteLLM demonstrates retaining 95% of GPT-4-class quality while routing only 14–26% of calls to the expensive model — a 48–85% cost reduction depending on workload mix.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is the difference between rule-based, classifier-based, and learned routing?</summary>
+        <div class="faq-answer">
+          Rule-based uses regex, length thresholds, or keyword matching — sub-millisecond latency, blind to semantics. Classifier-based uses a small encoder (DistilBERT, DeBERTa-v3) to classify into complexity categories with a static model mapping — adds 5–15ms on CPU, works on intent-tracked workloads. Learned/ML-based trains a custom router on your eval data (RouteLLM matrix factorization, NotDiamond's ranker) — most expensive to set up but most accurate when you have a labeled eval set and >10K req/day. Most production teams ship a hybrid.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How much can model routing actually save?</summary>
+        <div class="faq-answer">
+          RouteLLM achieves 85% cost reduction on MT-Bench, 45% on MMLU, 35% on GSM8K at 95% of GPT-4 quality. Anyscale's router cuts costs 48% vs random baseline by routing only 26% of calls to GPT-4. Orq AI documents 30–80% range, typically ~50% with 98% quality retention. The variation is real — code generation and multi-step reasoning capture less savings than classification or extraction workloads, because the cheap-model quality drop is non-uniform across task types.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What are the most common failure modes when implementing routing?</summary>
+        <div class="faq-answer">
+          Five patterns recur. (1) Threshold miscalibration — too aggressive causes silent drops; too conservative makes routing pointless. (2) Cascade clogs and cheap-model hangs — failures trigger fallback chains that 2–3x latency without circuit breakers. (3) Long-tail regression — classifier averages well but fails on the 3–5% of requests that matter most. (4) Position bias in LLM-as-judge evaluation — first model presented wins more often unless results are randomized. (5) Missing eval set — most teams ship routing without a golden dataset and roll it back within a quarter.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do you actually ship model routing in production?</summary>
+        <div class="faq-answer">
+          Five steps. (1) Build an eval set of 10–20 hand-labeled goldens on your own traffic; expand to 100–200. (2) Pick architecture matching your scale — rules under 10K req/day, classifier 10K–1M, learned router above. (3) Run routing logic in shadow mode 7–14 days, diffing routed vs default outputs via LLM-as-judge or rules. (4) Roll out behind a feature flag with hard fallback on latency or error spike. (5) Instrument cost attribution by routed model. Honest timeline from 'we should route' to 'measurably saving money': 4–8 weeks.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>See your routing recommendations on your actual traffic.</h3>
+      <p>Preto pulls your last 30 days of API requests, runs each through a routing simulator (rule-based + classifier), and ranks recommendations by projected monthly dollar savings. The work that takes weeks of internal eng time, run in 15 minutes.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Which Requests Need a Cheaper Model</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

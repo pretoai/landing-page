@@ -1,0 +1,293 @@
+---
+layout: layouts/blog-post.njk
+title: "My AI Startup's Gross Margin Was 72%. Then I Counted LLM Costs."
+description: "The number on the board deck was 72% gross margin. Then I moved LLM API spend from 'infrastructure' to COGS where it belongs. The real number was 31%. Here's the math, the levers I pulled, and why this is happening to almost every AI founder."
+ogTitle: "My AI Startup's Gross Margin Was 72%. Then I Counted LLM Costs."
+ogDescription: "Move LLM API spend from 'operating expenses' to COGS — which is where it belongs — and the gross margin number changes by 30+ points. Here's why almost every AI founder is making this mistake."
+ogImage: /blog/ai-startup-margin-llm-costs/og-ai-startup-margin-llm-costs.png
+date: 2026-04-22
+dateModified: 2026-04-22
+articleTag: AI Unit Economics
+readTime: 7 min read
+posthogSlug: ai-startup-margin-llm-costs
+permalink: /blog/ai-startup-margin-llm-costs/
+faqItems:
+  - q: "Should LLM API costs be classified as COGS or operating expenses?"
+    a: "COGS. LLM API spend scales directly with feature usage — it is variable cost of goods sold, not fixed infrastructure. Bessemer's State of the Cloud 2024 explicitly addressed this transition: as AI products mature from R&D-funded experimentation to revenue-generating production, inference costs move from R&D into COGS. Classifying LLM spend as 'infrastructure' or buried under 'hosting' artificially inflates gross margin and hides margin pressure that will surface during diligence. There is no current ASC 606 / GAAP standard that explicitly requires this treatment, but the analytical norm in the SaaS investor community has converged on COGS."
+  - q: "What is a realistic gross margin for an AI startup with LLM costs in COGS?"
+    a: "Reported ranges from analyst commentary: Jamin Ball (Clouded Judgement) has noted public AI-exposed SaaS gross margins compressing into the 60s versus traditional SaaS 75–85%. Private AI-native companies with unoptimized stacks regularly land in the 30–55% range when LLM costs are properly classified — Sequoia and a16z have both written extensively about this gap (the 'high cost of AI compute' and the '$600B question' essays). Optimized stacks with model routing, prompt caching, and tier-based usage limits typically move from those 30–55% baselines to 55–75%, recovering most of the gap to traditional SaaS norms."
+  - q: "Why are AI startups losing money on power users?"
+    a: "Because LLM cost-per-user is unbounded above the price of the subscription. A user paying $20/month who uses your product 200 times can cost you $50 in API spend — net negative margin on that user. Cursor's 2024 transition from 'unlimited' to 500 fast requests per month on the Pro tier was an explicit response to this. Anthropic's Claude Pro added weekly usage limits in 2024 citing 'a small number of users consuming disproportionate resources.' Sam Altman publicly stated in January 2025 that ChatGPT Pro at $200/month was losing money. The pattern across Cursor, Replit Agent, GitHub Copilot 'premium requests,' and Vercel v0 credit-based pricing is the same: subscription pricing breaks at the power user. The fix is usage tier enforcement before margin compression compounds."
+  - q: "How do you fix gross margin without raising prices on customers?"
+    a: "Four levers in order of impact for indie-scale AI startups: (1) Model routing — send simple tasks to cheap models (Haiku 4.5 is roughly 12x cheaper than Sonnet 4.6; OpenRouter, Martian, and NotDiamond report 40–85% cost reduction on routing). (2) Prompt caching — Anthropic's official claim is up to 90% reduction on long shared prompts; OpenAI's automatic caching is 50% off cached input on most models, up to 90% on GPT-5 family. (3) Prompt compression and system prompt audit — Microsoft's LLMLingua research demonstrates up to 20x compression with about 1.5% performance loss. (4) Usage caps + tier enforcement — prevents the negative-margin power user from existing at scale. Most teams get 20–40 points of gross margin recovery from levers 1–3 alone, before they ever change pricing."
+  - q: "What is the difference between gross margin and contribution margin for AI startups?"
+    a: "Gross margin = revenue minus COGS (hosting, support, LLM API). Contribution margin subtracts variable costs that scale with customer count, including CAC amortization, customer success time, and any usage-based costs. For AI startups, gross margin is the right metric for benchmarking against other SaaS businesses, but contribution margin by cohort tells you whether growth is actually creating value. Both should include LLM API costs as variable COGS. Many AI startups present gross margin numbers that look healthy because LLM costs were excluded; the contribution margin by cohort, properly calculated, often reveals that the heaviest users are the most unprofitable."
+breadcrumbText: "AI Startup Margin"
+pageCSS: |
+  .insight-box { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 24px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .insight-box strong { color: var(--white); }
+  .pnl-stack { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px 28px; margin: 28px 0; }
+  .pnl-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .pnl-row:last-child { border-bottom: none; padding-top: 18px; margin-top: 8px; border-top: 1px dashed rgba(255,255,255,0.12); font-weight: 700; }
+  .pnl-label { color: var(--gray-light); font-size: 14px; }
+  .pnl-row.deduct .pnl-label { color: var(--gray); }
+  .pnl-value { font-family: var(--mono); font-size: 14px; font-weight: 700; color: var(--white); }
+  .pnl-value.neg { color: #FF6B6B; }
+  .pnl-value.pos { color: var(--accent); }
+  .scenario-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 28px 0; }
+  .scenario-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 20px 22px; }
+  .scenario-card.bad { border-left: 3px solid #FF6B6B; }
+  .scenario-card.good { border-left: 3px solid var(--accent); }
+  .scenario-label { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gray); margin-bottom: 8px; }
+  .scenario-card.bad .scenario-label { color: #FF6B6B; }
+  .scenario-card.good .scenario-label { color: var(--accent); }
+  .scenario-num { font-family: var(--mono); font-size: 32px; font-weight: 700; color: var(--white); line-height: 1; margin-bottom: 8px; }
+  .scenario-detail { color: var(--gray); font-size: 13px; line-height: 1.5; }
+  @media (max-width: 640px) {
+    .scenario-grid { grid-template-columns: 1fr; }
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>The slide was titled "Unit Economics." It said gross margin: 72%. I'd built the spreadsheet myself, copied the formula from the SaaS metrics deck Lenny published, and felt good about how the number compared to the traditional SaaS benchmarks I'd grown up reading.</p>
+
+    <p>Then a friend who runs an AI infra fund asked me where LLM costs sat in the model. I'd put them under "operating expenses" — the same bucket as Vercel hosting and the Postgres bill. He asked me to move them into COGS.</p>
+
+    <p>The 72% became 31%.</p>
+
+    <p>The product hadn't changed. The customers hadn't changed. The bill from OpenAI hadn't changed. What changed was that I stopped pretending the API spend was infrastructure and started counting it as what it actually is: variable cost of goods sold that scales with how much my users use the product.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> If you're an AI founder and your LLM API spend isn't in COGS, your gross margin is wrong by 20–40 points — and your investors are going to find this during diligence.<br>
+      <strong>2.</strong> The fix is real: model routing, prompt caching, and usage tier enforcement typically recover 20–40 points of gross margin without raising prices.<br>
+      <strong>3.</strong> The teams that get this right early raise rounds. The teams that don't end up explaining a 30-point margin compression to existing investors who feel misled.</p>
+    </div>
+
+    <h2>The Spreadsheet I'd Been Lying to Myself With</h2>
+
+    <p>I run a $30/month AI writing tool. About 1,200 paying users. Most of them are light — they paste in three blog drafts a week and walk away. A handful of power users grind on it daily. I had been calculating margin like this:</p>
+
+    <div class="pnl-stack">
+      <div class="pnl-row">
+        <div class="pnl-label">MRR per user</div>
+        <div class="pnl-value">$30.00</div>
+      </div>
+      <div class="pnl-row deduct">
+        <div class="pnl-label">Stripe processing</div>
+        <div class="pnl-value neg">−$0.90</div>
+      </div>
+      <div class="pnl-row deduct">
+        <div class="pnl-label">Hosting (Vercel + DB) — allocated</div>
+        <div class="pnl-value neg">−$1.50</div>
+      </div>
+      <div class="pnl-row deduct">
+        <div class="pnl-label">Customer support time — allocated</div>
+        <div class="pnl-value neg">−$1.20</div>
+      </div>
+      <div class="pnl-row deduct">
+        <div class="pnl-label">Email + analytics SaaS — allocated</div>
+        <div class="pnl-value neg">−$0.80</div>
+      </div>
+      <div class="pnl-row pos">
+        <div class="pnl-label">Gross profit per user</div>
+        <div class="pnl-value pos">$25.60 (85%)</div>
+      </div>
+    </div>
+
+    <p>Looked great. Felt great. Was wrong.</p>
+
+    <p>The OpenAI bill was sitting in a separate line on my P&amp;L called "Software &amp; Tools," next to my Notion subscription. About $13,500/month across 1,200 users — so an average of $11.25 per user, per month, in API spend. Nobody had told me to put that in COGS, so I hadn't.</p>
+
+    <p>Add it where it belongs:</p>
+
+    <div class="pnl-stack">
+      <div class="pnl-row">
+        <div class="pnl-label">MRR per user</div>
+        <div class="pnl-value">$30.00</div>
+      </div>
+      <div class="pnl-row deduct">
+        <div class="pnl-label">Stripe processing</div>
+        <div class="pnl-value neg">−$0.90</div>
+      </div>
+      <div class="pnl-row deduct">
+        <div class="pnl-label">Hosting + support + tools (allocated)</div>
+        <div class="pnl-value neg">−$3.50</div>
+      </div>
+      <div class="pnl-row deduct">
+        <div class="pnl-label"><strong>LLM API spend (variable COGS)</strong></div>
+        <div class="pnl-value neg">−$11.25</div>
+      </div>
+      <div class="pnl-row pos">
+        <div class="pnl-label">Gross profit per user</div>
+        <div class="pnl-value pos">$14.35 (47.8%)</div>
+      </div>
+    </div>
+
+    <p>That's the blended number. The blended number is also a lie — because the average hides what's happening at the tails.</p>
+
+    <h2>Where the Margin Actually Goes</h2>
+
+    <p>I segmented the OpenAI spend by user. The top decile — about 120 power users — accounted for roughly 55% of total API spend. Their per-user math:</p>
+
+    <div class="scenario-grid">
+      <div class="scenario-card bad">
+        <div class="scenario-label">Top 10% by usage</div>
+        <div class="scenario-num">−$32/mo</div>
+        <div class="scenario-detail">$30 in revenue, $62 in API spend. Each of these users is costing me money every month they stay subscribed.</div>
+      </div>
+      <div class="scenario-card good">
+        <div class="scenario-label">Bottom 50% by usage</div>
+        <div class="scenario-num">+$24/mo</div>
+        <div class="scenario-detail">$30 in revenue, ~$2 in API spend. These users carry the company. Without them, I'm out of business.</div>
+      </div>
+    </div>
+
+    <p>The light users were subsidizing the power users. That's not a unit-economics model. That's a hope strategy.</p>
+
+    <p>I'm not the first person to hit this. <a href="https://twitter.com/sama/status/1876104315296968813" rel="noopener">Sam Altman publicly said in January 2025</a> that ChatGPT Pro at $200/month was losing money. Cursor's 2024 transition from "unlimited" to <a href="https://cursor.com/changelog" rel="noopener">500 fast requests/month on Pro</a> was an explicit response to power-user economics. Anthropic added weekly usage limits to Claude Pro in 2024, citing "a small number of users consuming disproportionate resources." GitHub Copilot introduced "premium requests" tiering. Replit Agent moved to checkpoint-based pricing. Vercel v0 went from free to credit-based.</p>
+
+    <p>The pattern is the same across all of them: <strong>flat subscription pricing breaks at the power user.</strong> Either you fix the math at the cost side or you fix it at the price side. Most companies eventually do both.</p>
+
+    <h2>The Investor Diligence Conversation Is Coming</h2>
+
+    <p>Here's what an investor sees when they look at AI SaaS metrics in 2026:</p>
+
+    <p>Sequoia's <a href="https://www.sequoiacap.com/article/ais-600b-question/" rel="noopener">"$600B Question"</a> framed the gap between AI infrastructure spend and AI revenue. a16z's <a href="https://a16z.com/navigating-the-high-cost-of-ai-compute/" rel="noopener">"Navigating the High Cost of AI Compute"</a> made the case that compute is the dominant COGS line for AI products. Bessemer's <a href="https://www.bessemervp.com/atlas/state-of-the-cloud-2024" rel="noopener">State of the Cloud 2024</a> explicitly wrote about inference costs moving from R&amp;D into COGS as products mature. Jamin Ball at Altimeter has been writing about public AI-exposed SaaS gross margins compressing into the 60s versus traditional SaaS 75–85%.</p>
+
+    <p>The investor reading your deck has internalized all of that. When they see 80% gross margin on an AI product, the first question is: <em>is LLM cost in there?</em> If the answer is no, the rest of the conversation is about whether you understand your own business.</p>
+
+    <p>I learned this the easy way — a friend who happens to invest in this space asked the question over coffee, not over a pitch. Most founders learn it the hard way.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to know which of your users are actually unprofitable?</strong></p>
+      <p>Preto attributes API spend to user IDs and pricing tiers automatically. You see your real per-user margin — and which power users are eating the rest.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Which Users Are Costing You Money</a>
+      <p class="cta-micro">Your LLM costs are variable COGS. Preto shows you per-user profitability.</p>
+    </div>
+
+    <h2>The Four Levers I Pulled (Without Raising Prices)</h2>
+
+    <p>I gave myself a quarter to fix the margin without changing the public price. Here's what worked.</p>
+
+    <p><strong>Lever 1: Model routing.</strong> About 60% of my API spend was on Sonnet 4.6 doing tasks that Haiku 4.5 handles fine — outline expansion, formatting cleanup, simple rewrites. Haiku 4.5 is roughly 12x cheaper. I built a routing layer that classified the task type and sent the easy ones to Haiku, escalating only structurally complex generation to Sonnet. Tools like OpenRouter and NotDiamond can do this without you building the classifier yourself; both report 40–85% cost reduction on routable workloads.</p>
+
+    <p><strong>Result: 28% reduction in monthly API spend.</strong></p>
+
+    <p><strong>Lever 2: Prompt caching.</strong> My system prompt was 1,800 tokens — full of writing-style instructions, brand voice rules, output formatting. Same prompt on every call. <a href="https://www.anthropic.com/news/prompt-caching" rel="noopener">Anthropic's prompt caching</a> launched in August 2024 with the official claim of up to 90% cost reduction on long shared prompts. <a href="https://medium.com/@labeveryday/prompt-caching-is-a-must-how-i-went-from-spending-720-to-72-monthly-on-api-costs-3086f3635d63" rel="noopener">Du'An Lightfoot publicly documented going from $720/mo to $72/mo</a> on the same pattern.</p>
+
+    <p>I added the <code>cache_control</code> markers, made sure no dynamic content was in the prefix, and watched the input cost line drop.</p>
+
+    <p><strong>Result: another 22% reduction on what was left after lever 1.</strong></p>
+
+    <p><strong>Lever 3: System prompt audit.</strong> I went line by line through my system prompt and removed anything that wasn't either (a) measurably improving output quality on my eval set or (b) actively preventing a known failure mode. Three of my five "few-shot examples" hadn't moved quality numbers in months. Half my formatting instructions were redundant after I switched to Structured Outputs. The prompt went from 1,800 tokens to 950.</p>
+
+    <p>Microsoft's <a href="https://github.com/microsoft/LLMLingua" rel="noopener">LLMLingua research</a> demonstrates up to 20x compression with about 1.5% performance loss. I didn't go that far. A manual audit got me almost 2x.</p>
+
+    <p><strong>Result: another 12% reduction.</strong></p>
+
+    <p><strong>Lever 4: Usage tier enforcement.</strong> The hardest one to ship and the one I'd been avoiding. I added a soft cap at 100 generations per month on the $30 tier and offered a $79 "power" tier with 500 generations. The 120 power users either upgraded (about half did) or hit the cap (the other half). The downgrade churn from this was real — 14 of them cancelled — but the math on the remaining 106 went from −$32/user/month to either +$15 (cap users) or +$23 (upgraded users).</p>
+
+    <p><strong>Result: stopped bleeding on the long tail.</strong></p>
+
+    <h2>Where the Margin Landed</h2>
+
+    <p>After all four levers, the new per-user math:</p>
+
+    <div class="pnl-stack">
+      <div class="pnl-row">
+        <div class="pnl-label">Blended MRR per user (after tier mix shift)</div>
+        <div class="pnl-value">$33.20</div>
+      </div>
+      <div class="pnl-row deduct">
+        <div class="pnl-label">Stripe processing</div>
+        <div class="pnl-value neg">−$1.00</div>
+      </div>
+      <div class="pnl-row deduct">
+        <div class="pnl-label">Hosting + support + tools (allocated)</div>
+        <div class="pnl-value neg">−$3.50</div>
+      </div>
+      <div class="pnl-row deduct">
+        <div class="pnl-label">LLM API spend (post-optimization)</div>
+        <div class="pnl-value neg">−$5.40</div>
+      </div>
+      <div class="pnl-row pos">
+        <div class="pnl-label">Gross profit per user</div>
+        <div class="pnl-value pos">$23.30 (70.2%)</div>
+      </div>
+    </div>
+
+    <p>From the real 47.8% to a real 70.2%. Not the fake 85% I started with. Not the panic-induced 31% I got after I correctly classified COGS without doing any optimization. The actual number, with LLM costs in the right place and the four levers actually pulled.</p>
+
+    <p>The thing I didn't appreciate until I'd done all the work: the optimization isn't a one-time project. The day I shipped the routing layer, OpenAI released a new model. The day I added prompt caching, my product team wanted to add a feature that broke the cache prefix. Margin is a moving target on AI products in a way it isn't on traditional SaaS, because the cost side is volatile. Pricing pages don't change every month. Model pricing does. New features land in the prompt prefix and silently break caching. Power users find new ways to grind on the product.</p>
+
+    <p>You don't fix this once. You instrument for it once and then keep watching.</p>
+
+    <h2>What I Wish I'd Done at $5K MRR</h2>
+
+    <p>If you're earlier-stage than I was when I learned this, here's the cheap version of the lesson:</p>
+
+    <p>Put LLM costs in COGS from the day you charge your first dollar. It doesn't matter if your accountant's GAAP standard hasn't caught up — your investors and your future-self CFO already think this way. The discipline of looking at the right number every month is worth more than the small amount of extra modeling work it takes.</p>
+
+    <p>Track per-user cost from day one, not from the day you raise. Tag every API request with a user ID. The infrastructure is one URL change — a proxy that does this for you exists, and the cost of setting it up before you have a problem is less than 1% of the cost of discovering you have a problem after you've raised on a misleading metric.</p>
+
+    <p>This is the work I cover in more depth in <a href="/blog/cost-per-request/">why cost-per-request is the number you should be losing sleep over</a> and <a href="/blog/ai-saas-unit-economics/">the unit economics nobody shows on AI SaaS pitch decks</a>. Both go deeper on the implementation than the founder-narrative I've kept this post in.</p>
+
+    <p>The TL;DR for everyone who hasn't done it yet: your gross margin number is wrong, and the fix is straightforward. Move LLM costs into COGS where they belong. Then start pulling the four levers above, in roughly that order. You'll recover most of the gap. The teams that don't are going to be the ones explaining a 30-point margin surprise during their Series A diligence.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Should LLM API costs be classified as COGS or operating expenses?</summary>
+        <div class="faq-answer">
+          COGS. LLM API spend scales directly with feature usage — it is variable cost of goods sold, not fixed infrastructure. Bessemer's State of the Cloud 2024 explicitly addressed the transition from R&amp;D-funded experimentation to revenue-generating production. Classifying LLM spend as 'infrastructure' or 'hosting' artificially inflates gross margin and hides margin pressure that will surface during diligence. The analytical norm in the SaaS investor community has converged on COGS even where formal GAAP standards have not.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is a realistic gross margin for an AI startup with LLM costs in COGS?</summary>
+        <div class="faq-answer">
+          Reported ranges: Jamin Ball (Clouded Judgement) has noted public AI-exposed SaaS gross margins compressing into the 60s vs traditional SaaS 75–85%. Private AI-native companies with unoptimized stacks regularly land in the 30–55% range when LLM costs are properly classified — Sequoia and a16z have both written extensively about this gap. Optimized stacks with model routing, prompt caching, and tier-based usage limits typically move from those baselines to 55–75%, recovering most of the gap to traditional SaaS.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Why are AI startups losing money on power users?</summary>
+        <div class="faq-answer">
+          Because LLM cost-per-user is unbounded above the price of the subscription. A user paying $20/month who uses your product 200 times can cost $50 in API spend — net negative on that user. Cursor's 2024 transition to 500 fast requests/month on Pro was a direct response. Anthropic added weekly usage limits citing 'a small number of users consuming disproportionate resources.' Sam Altman publicly stated in January 2025 that ChatGPT Pro at $200/month was losing money. The pattern across Cursor, Replit Agent, GitHub Copilot, and Vercel v0 is the same: subscription pricing breaks at the power user.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do you fix gross margin without raising prices?</summary>
+        <div class="faq-answer">
+          Four levers: (1) Model routing — Haiku 4.5 is ~12x cheaper than Sonnet 4.6; OpenRouter, Martian, and NotDiamond report 40–85% cost reduction. (2) Prompt caching — Anthropic's official claim is up to 90% reduction; OpenAI is 50% off cached input on most models. (3) System prompt audit — LLMLingua research demonstrates up to 20x compression with ~1.5% performance loss. (4) Usage caps + tier enforcement — prevents the negative-margin power user from existing at scale. Most teams get 20–40 points of recovery from levers 1–3 alone.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is the difference between gross margin and contribution margin for AI startups?</summary>
+        <div class="faq-answer">
+          Gross margin = revenue minus COGS (hosting, support, LLM API). Contribution margin subtracts variable costs that scale with customer count, including CAC amortization, customer success time, and any usage-based costs. For AI startups, gross margin is the right metric for benchmarking against other SaaS, but contribution margin by cohort tells you whether growth is creating value. Both should include LLM API costs as variable COGS. Many AI startups present gross margin numbers that look healthy because LLM costs were excluded; contribution margin by cohort, properly calculated, often reveals the heaviest users are the most unprofitable.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Find your real gross margin in 5 minutes.</h3>
+      <p>Preto attributes LLM spend to users, tiers, and features automatically. You see per-user profitability — and which of your power users are silently eating the rest of your margin. One URL change. No code refactor.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Which Users Are Costing You Money</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

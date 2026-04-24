@@ -1,0 +1,410 @@
+---
+layout: layouts/blog-post.njk
+title: "GPT-5 vs Claude Sonnet 4: Price and Performance for Production Workloads"
+description: "Real per-task cost math, head-to-head benchmark results, and the gotchas that don't show up on the pricing page. Plus: what changes when Sonnet 4 deprecates June 15, 2026 and you're choosing between GPT-5 and Sonnet 4.6 for the workload that's actually shipping."
+ogTitle: "GPT-5 vs Claude Sonnet 4 — Price and Performance for Production"
+ogDescription: "GPT-5 is roughly 2x cheaper per task than Sonnet 4 across most workloads. Sonnet 4.6 closes the benchmark gap. Here's the per-task cost table, the deprecation timeline, and the production gotchas that change the calculus."
+ogImage: /blog/gpt-5-vs-claude-sonnet-4/og-gpt-5-vs-claude-sonnet-4.png
+date: 2026-04-24
+dateModified: 2026-04-24
+articleTag: LLM Pricing Comparison
+readTime: 10 min read
+posthogSlug: gpt-5-vs-claude-sonnet-4
+permalink: /blog/gpt-5-vs-claude-sonnet-4/
+faqItems:
+  - q: "Is Claude Sonnet 4 still available in 2026, or has it been deprecated?"
+    a: "Claude Sonnet 4 (API ID claude-sonnet-4-20250514, launched May 22, 2025) is deprecated and retires on June 15, 2026. Anthropic recommends Claude Sonnet 4.6 as the migration target — same pricing as Sonnet 4 ($3 input / $15 output per million tokens), 1M token context window (vs 200K for Sonnet 4), knowledge cutoff August 2025, with extended thinking and adaptive thinking modes. Any production workload comparing GPT-5 to Sonnet 4 should be planned against Sonnet 4.6 because the migration is non-optional within weeks."
+  - q: "What is the cost difference between GPT-5 and Claude Sonnet 4 per million tokens?"
+    a: "GPT-5 is $1.25 per million input tokens and $10.00 per million output tokens. Claude Sonnet 4 (and Sonnet 4.6) is $3.00 input and $15.00 output. GPT-5 is roughly 2.4x cheaper on input and 1.5x cheaper on output, blending to a typical 1.6–2.0x cost advantage on most workload mixes. Cached input pricing changes the comparison further: GPT-5 caches at approximately 90% off (~$0.125/M), while Anthropic cache reads run at 0.1x the base rate ($0.30/M). Both batch APIs offer flat 50% discounts."
+  - q: "Which model wins on production benchmarks, GPT-5 or Claude Sonnet 4?"
+    a: "On launch-window benchmarks: GPT-5 leads on AIME 2025 math (94.6% vs 70.5% no tools), GPQA Diamond science (88.4% Pro vs 75.4%), and Aider Polyglot coding (88%). Sonnet 4 is competitive on SWE-bench Verified (72.7% standard, 80.2% high-compute) and Tau-Bench agentic workflows (80.5% retail, 60.0% airline). On the current generation, the gap narrows significantly — Sonnet 4.6 hits 79.6% SWE-bench Verified vs GPT-5.4 at approximately 80%. The honest answer: GPT-5 wins on math and science reasoning at lower cost; Sonnet 4 (and 4.6) wins on agentic tool-use reliability and tends to be the safer choice for code-review and software-engineering agents."
+  - q: "What are the production gotchas with GPT-5 reasoning tokens?"
+    a: "GPT-5 has no separate SKU for reasoning tokens — they bill as output tokens at $10/M. The reasoning_effort parameter has five levels (none, low, medium, high, xhigh), and xhigh runs roughly 3–5x the cost of low because of the hidden reasoning token volume. Set reasoning_effort explicitly in production calls. The 128K output budget includes reasoning tokens, so 'be concise' instructions don't apply — concision is enforced by reasoning_effort and max_completion_tokens, not by prompt language. Above 272K input tokens, GPT-5.4 charges a 2x rate; Sonnet 4.6 has flat pricing across its 1M context window, which is a real cost advantage for long-context workloads."
+  - q: "Which model should I use for a production workload — GPT-5 or Claude Sonnet 4?"
+    a: "Decision depends on workload characteristics. Choose GPT-5 (or GPT-5 mini) for math-heavy reasoning, science Q&A, structured-output generation at lower cost, and high-volume traffic where the 1.6–2.0x price advantage compounds. Choose Sonnet 4.6 for agentic workflows with tool-use reliability requirements, software engineering agents (code review, refactoring), long-context workloads (1M tokens flat pricing vs GPT-5's 2x above 272K), and writing-heavy tasks where Sonnet's verbose-but-coherent style is preferred. The most cost-effective production architecture is usually a routing layer that uses GPT-5 nano or Haiku 4.5 for simple classification and escalates to GPT-5 or Sonnet 4.6 only for the requests that need the capability."
+breadcrumbText: "GPT-5 vs Claude Sonnet 4"
+pageCSS: |
+  .insight-box { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 24px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .insight-box strong { color: var(--white); }
+  .deprecation-box { background: rgba(255,217,61,0.06); border-left: 3px solid #FFD93D; border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 24px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .deprecation-box strong { color: #FFD93D; }
+  .vs-table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 14px; }
+  .vs-table th { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gray); padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .vs-table th.col-gpt { color: #00D4AA; }
+  .vs-table th.col-claude { color: #FF8B40; }
+  .vs-table td { padding: 12px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--gray-light); line-height: 1.4; vertical-align: top; }
+  .vs-table tr:last-child td { border-bottom: none; }
+  .vs-table .td-name { color: var(--white); font-weight: 600; }
+  .vs-table .td-num { font-family: var(--mono); font-weight: 700; }
+  .vs-table .td-num.win { color: var(--accent); }
+  .vs-table .td-num.loss { color: var(--gray); }
+  .task-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; margin: 16px 0; }
+  .task-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .task-title { color: var(--white); font-weight: 600; font-size: 15px; }
+  .task-tokens { color: var(--gray); font-size: 12px; font-family: var(--mono); }
+  .task-cost-row { display: flex; gap: 16px; margin-top: 10px; }
+  .task-cost { flex: 1; padding: 12px 14px; border-radius: 8px; }
+  .task-cost.gpt { background: rgba(0,212,170,0.06); border: 1px solid rgba(0,212,170,0.2); }
+  .task-cost.claude { background: rgba(255,139,64,0.06); border: 1px solid rgba(255,139,64,0.2); }
+  .task-cost-label { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 4px; }
+  .task-cost.gpt .task-cost-label { color: #00D4AA; }
+  .task-cost.claude .task-cost-label { color: #FF8B40; }
+  .task-cost-value { font-family: var(--mono); font-size: 16px; font-weight: 700; color: var(--white); }
+  .verdict-row { padding: 14px 0 4px; border-top: 1px dashed rgba(255,255,255,0.1); margin-top: 14px; font-size: 13px; color: var(--gray-light); }
+  .verdict-row strong { color: var(--white); }
+  .picker-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 28px 0; }
+  .picker-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 22px 24px; }
+  .picker-card.gpt { border-left: 3px solid var(--accent); }
+  .picker-card.claude { border-left: 3px solid #FF8B40; }
+  .picker-name { font-size: 17px; font-weight: 700; color: var(--white); margin-bottom: 4px; }
+  .picker-tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; margin-bottom: 14px; }
+  .picker-card.gpt .picker-tag { background: rgba(0,212,170,0.1); color: var(--accent); }
+  .picker-card.claude .picker-tag { background: rgba(255,139,64,0.1); color: #FF8B40; }
+  .picker-list { color: var(--gray-light); font-size: 14px; line-height: 1.6; }
+  .picker-list li { margin-bottom: 8px; }
+  @media (max-width: 640px) {
+    .task-cost-row { flex-direction: column; gap: 8px; }
+    .picker-grid { grid-template-columns: 1fr; }
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>You're choosing between GPT-5 and Claude Sonnet 4 for a production workload. The pricing pages give you per-million-token numbers that are easy to compare. The benchmark leaderboards give you scores that don't always survive contact with your actual queries. The honest comparison lives in between — per-task cost on workloads that look like yours, with the gotchas that don't show up on either page.</p>
+
+    <p>This post is that comparison. Real per-task cost math across five common workloads. Head-to-head benchmark results from each model's launch window. Production gotchas you should know before signing a commitment. And the deprecation timeline that changes which Anthropic model you're actually choosing between.</p>
+
+    <div class="deprecation-box">
+      <p><strong>Deprecation note before we go further.</strong> Claude Sonnet 4 (API ID <code>claude-sonnet-4-20250514</code>, launched May 22, 2025) is deprecated and retires on <strong>June 15, 2026</strong>. The migration target Anthropic recommends is Claude Sonnet 4.6 — same pricing, larger context window, more capable. Most teams choosing between GPT-5 and "Sonnet 4" today are practically choosing between GPT-5 and Sonnet 4.6 because the original Sonnet 4 won't be in production a quarter from now. We cover both below — Sonnet 4 for context on what shipped in May 2025, Sonnet 4.6 for the decision you're making for the workload that runs after June 15.</p>
+    </div>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> GPT-5 is roughly 2x cheaper per task than Sonnet 4 / Sonnet 4.6 across most workload mixes ($1.25/$10 vs $3/$15 per MTok). At high volume the price gap dominates.<br>
+      <strong>2.</strong> GPT-5 wins on math and science reasoning (AIME 2025: 94.6% vs 70.5%; GPQA Diamond: 88.4% vs 75.4%). Sonnet 4 / 4.6 wins on agentic tool use and tends to be the safer choice for software engineering agents.<br>
+      <strong>3.</strong> The most cost-effective production architecture is usually neither alone — it's a routing layer that uses GPT-5 nano or Haiku 4.5 for simple classification and escalates to GPT-5 or Sonnet 4.6 only for requests that need the capability.</p>
+    </div>
+
+    <h2>The Pricing Reality (April 2026)</h2>
+
+    <table class="vs-table">
+      <thead>
+        <tr>
+          <th>Dimension</th>
+          <th class="col-gpt">GPT-5 (Aug 2025)</th>
+          <th class="col-claude">Sonnet 4 (May 2025, deprecating)</th>
+          <th class="col-claude">Sonnet 4.6 (current)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="td-name">Input price</td>
+          <td class="td-num win">$1.25 / MTok</td>
+          <td class="td-num">$3.00 / MTok</td>
+          <td class="td-num">$3.00 / MTok</td>
+        </tr>
+        <tr>
+          <td class="td-name">Output price</td>
+          <td class="td-num win">$10.00 / MTok</td>
+          <td class="td-num">$15.00 / MTok</td>
+          <td class="td-num">$15.00 / MTok</td>
+        </tr>
+        <tr>
+          <td class="td-name">Cached input</td>
+          <td class="td-num">~$0.125 / MTok (~90% off)</td>
+          <td class="td-num">$0.30 / MTok (cache read; write 1.25x base)</td>
+          <td class="td-num">$0.30 / MTok (cache read; write 1.25x base)</td>
+        </tr>
+        <tr>
+          <td class="td-name">Context window</td>
+          <td class="td-num">400K (2x rate above 272K on GPT-5.4)</td>
+          <td class="td-num">200K</td>
+          <td class="td-num win">1M (flat pricing)</td>
+        </tr>
+        <tr>
+          <td class="td-name">Max output</td>
+          <td class="td-num">128K</td>
+          <td class="td-num">64K</td>
+          <td class="td-num">64K</td>
+        </tr>
+        <tr>
+          <td class="td-name">Reasoning model?</td>
+          <td class="td-num">Yes — reasoning tokens billed as output; reasoning_effort: none/low/medium/high/xhigh</td>
+          <td class="td-num">Extended thinking; thinking tokens billed as output</td>
+          <td class="td-num">Extended + adaptive thinking; same billing</td>
+        </tr>
+        <tr>
+          <td class="td-name">Batch API discount</td>
+          <td class="td-num win">50% off both directions</td>
+          <td class="td-num win">50% off both directions</td>
+          <td class="td-num win">50% off both directions</td>
+        </tr>
+        <tr>
+          <td class="td-name">Knowledge cutoff</td>
+          <td class="td-num">~Sep/Oct 2024 (verify on model card)</td>
+          <td class="td-num">~Mar 2025</td>
+          <td class="td-num win">Aug 2025</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>Sources: <a href="https://platform.openai.com/docs/models/gpt-5" rel="noopener">OpenAI GPT-5 model page</a>, <a href="https://platform.claude.com/docs/en/about-claude/pricing" rel="noopener">Anthropic pricing</a>, <a href="https://platform.claude.com/docs/en/about-claude/models/overview" rel="noopener">Anthropic models overview</a>.</p>
+
+    <p>The headline pricing gap: GPT-5 is <strong>2.4x cheaper on input and 1.5x cheaper on output</strong> than Sonnet 4 / 4.6. On a typical 4:1 input-to-output workload, that blends to a 1.6–2.0x cost advantage. The picture changes when caching enters: GPT-5's 90% cached-input discount is competitive with Anthropic's 90% cache-read discount, but Anthropic charges a 1.25x premium on cache writes (5-min TTL), which front-loads the cost on the first call.</p>
+
+    <p>The long-context line is where Sonnet 4.6 quietly wins. GPT-5.4 charges <strong>2x the standard rate above 272K input tokens</strong>; Sonnet 4.6 has flat pricing across its full 1M token context. For document-heavy workloads (large codebases, long PDF analysis, research synthesis), Sonnet 4.6 is often cheaper per request despite the higher per-token rate.</p>
+
+    <h2>Head-to-Head Benchmarks (Launch Window)</h2>
+
+    <table class="vs-table">
+      <thead>
+        <tr>
+          <th>Benchmark</th>
+          <th class="col-gpt">GPT-5</th>
+          <th class="col-claude">Sonnet 4</th>
+          <th>Margin</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="td-name">SWE-bench Verified (coding)</td>
+          <td class="td-num win">74.9%</td>
+          <td class="td-num">72.7% (80.2% high-compute)</td>
+          <td>Tight; high-compute Sonnet leads</td>
+        </tr>
+        <tr>
+          <td class="td-name">AIME 2025 math (no tools)</td>
+          <td class="td-num win">94.6%</td>
+          <td class="td-num loss">70.5%</td>
+          <td>GPT-5 +24.1pp</td>
+        </tr>
+        <tr>
+          <td class="td-name">GPQA Diamond (graduate science)</td>
+          <td class="td-num win">88.4% (GPT-5 Pro)</td>
+          <td class="td-num">75.4%</td>
+          <td>GPT-5 +13.0pp</td>
+        </tr>
+        <tr>
+          <td class="td-name">MMMU (multimodal)</td>
+          <td class="td-num">84.2%</td>
+          <td class="td-num">74.4%</td>
+          <td>GPT-5 +9.8pp</td>
+        </tr>
+        <tr>
+          <td class="td-name">Aider Polyglot (coding)</td>
+          <td class="td-num">88%</td>
+          <td class="td-num">n/a published</td>
+          <td>—</td>
+        </tr>
+        <tr>
+          <td class="td-name">Tau-Bench Retail (agentic)</td>
+          <td class="td-num">n/a published</td>
+          <td class="td-num win">80.5%</td>
+          <td>Sonnet</td>
+        </tr>
+        <tr>
+          <td class="td-name">Tau-Bench Airline (agentic)</td>
+          <td class="td-num">n/a published</td>
+          <td class="td-num win">60.0%</td>
+          <td>Sonnet</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>Sources: <a href="https://openai.com/index/introducing-gpt-5/" rel="noopener">OpenAI GPT-5 launch</a>, <a href="https://www.anthropic.com/news/claude-4" rel="noopener">Anthropic Claude 4 launch</a>.</p>
+
+    <p>The pattern that emerges: GPT-5 dominates pure reasoning benchmarks (math, science, multimodal). Sonnet 4 holds its own on agentic tool-use benchmarks where reliability matters more than peak intelligence — Tau-Bench is a stronger predictor of how a model behaves inside a long agent loop than MMLU is.</p>
+
+    <p>On the current generation, the gap narrows significantly. <a href="https://localaimaster.com/models/swe-bench-explained-ai-benchmarks" rel="noopener">SWE-bench Verified results</a> for the current models: Sonnet 4.6 hits 79.6%, GPT-5.4 lands around 80%, Opus 4.5/4.6 reaches 80.8–80.9%. The difference between picking GPT-5.4 and Sonnet 4.6 for software engineering work is much smaller than the GPT-5-vs-Sonnet-4 launch numbers suggest.</p>
+
+    <h2>Cost Per Real Task: The Math That Matters</h2>
+
+    <p>Token-per-million pricing is hard to internalize. Per-task cost is what you'll actually pay. Five workloads at typical input/output sizes:</p>
+
+    <div class="task-card">
+      <div class="task-header">
+        <div class="task-title">Customer support reply</div>
+        <div class="task-tokens">200 in / 150 out</div>
+      </div>
+      <div class="task-cost-row">
+        <div class="task-cost gpt"><div class="task-cost-label">GPT-5</div><div class="task-cost-value">$0.001750</div></div>
+        <div class="task-cost claude"><div class="task-cost-label">Sonnet 4 / 4.6</div><div class="task-cost-value">$0.002850</div></div>
+      </div>
+      <div class="verdict-row"><strong>GPT-5 is 1.6x cheaper per reply.</strong> At 100K replies/month, that's $175 vs $285 — $110/month difference. Both models handle this workload well; pick on cost.</div>
+    </div>
+
+    <div class="task-card">
+      <div class="task-header">
+        <div class="task-title">Code review of a 500-line PR</div>
+        <div class="task-tokens">4,000 in / 800 out</div>
+      </div>
+      <div class="task-cost-row">
+        <div class="task-cost gpt"><div class="task-cost-label">GPT-5</div><div class="task-cost-value">$0.013000</div></div>
+        <div class="task-cost claude"><div class="task-cost-label">Sonnet 4 / 4.6</div><div class="task-cost-value">$0.024000</div></div>
+      </div>
+      <div class="verdict-row"><strong>GPT-5 is 1.85x cheaper per review.</strong> But Sonnet 4.6's SWE-bench Verified parity and stronger agentic tool-use track record make it the conventional choice for code-review agents. The premium buys you reliability on the tool-use chain, not raw intelligence.</div>
+    </div>
+
+    <div class="task-card">
+      <div class="task-header">
+        <div class="task-title">Document summarization</div>
+        <div class="task-tokens">3,000 in / 400 out</div>
+      </div>
+      <div class="task-cost-row">
+        <div class="task-cost gpt"><div class="task-cost-label">GPT-5</div><div class="task-cost-value">$0.007750</div></div>
+        <div class="task-cost claude"><div class="task-cost-label">Sonnet 4 / 4.6</div><div class="task-cost-value">$0.015000</div></div>
+      </div>
+      <div class="verdict-row"><strong>GPT-5 is 1.94x cheaper per summary.</strong> Quality is comparable for sub-200K-token documents. For long documents (above 272K tokens), Sonnet 4.6's flat 1M-context pricing flips the cost picture — it's cheaper per long-document call than GPT-5.4.</div>
+    </div>
+
+    <div class="task-card">
+      <div class="task-header">
+        <div class="task-title">RAG-enabled Q&amp;A</div>
+        <div class="task-tokens">2,500 in / 250 out</div>
+      </div>
+      <div class="task-cost-row">
+        <div class="task-cost gpt"><div class="task-cost-label">GPT-5</div><div class="task-cost-value">$0.005625</div></div>
+        <div class="task-cost claude"><div class="task-cost-label">Sonnet 4 / 4.6</div><div class="task-cost-value">$0.011250</div></div>
+      </div>
+      <div class="verdict-row"><strong>GPT-5 is 2.0x cheaper per query.</strong> Both handle RAG patterns well. Pick on cost unless you've benchmarked Sonnet 4.6 outperforming on your specific retrieval-grounded answer quality.</div>
+    </div>
+
+    <div class="task-card">
+      <div class="task-header">
+        <div class="task-title">Agentic task with 5 tool calls</div>
+        <div class="task-tokens">~8,000 in / ~3,500 out (incl. reasoning)</div>
+      </div>
+      <div class="task-cost-row">
+        <div class="task-cost gpt"><div class="task-cost-label">GPT-5</div><div class="task-cost-value">$0.045000</div></div>
+        <div class="task-cost claude"><div class="task-cost-label">Sonnet 4 / 4.6</div><div class="task-cost-value">$0.076500</div></div>
+      </div>
+      <div class="verdict-row"><strong>GPT-5 is 1.7x cheaper per agent run.</strong> Sonnet 4 / 4.6's agentic reliability advantage on Tau-Bench means production agents often pay the premium for fewer retries and tool-use failures. The cost-per-successful-task ratio narrows considerably once retry math is included.</div>
+    </div>
+
+    <div class="insight-box">
+      <strong>Reasoning token caveat:</strong> Add ~30–60% to GPT-5 output cost when running with <code>reasoning_effort &gt;= medium</code>. Reasoning tokens are silent and consume your output budget. Sonnet 4.6 extended thinking has the same dynamic — thinking tokens bill as output, configurable budget. Both pricing tables above assume <code>low</code> reasoning effort; high-effort runs change the cost picture.
+    </div>
+
+    <p>For the broader question of how to think about per-call cost beyond tokens, see <a href="/blog/cost-per-request/">why cost-per-request is the number you should be losing sleep over</a>.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Don't decide on benchmarks. Decide on your traffic.</strong></p>
+      <p>Preto runs your last 30 days of API traffic against both GPT-5 and Sonnet 4.6, surfaces per-task cost on your actual workload, and recommends which model belongs on which endpoint. No assumptions, no industry-average estimates.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Which Model You Should Actually Use</a>
+      <p class="cta-micro">Preto analyzes your traffic and recommends the right model. Free to start.</p>
+    </div>
+
+    <h2>Production Gotchas Neither Pricing Page Mentions</h2>
+
+    <p><strong>GPT-5 reasoning inflation.</strong> The <code>reasoning_effort</code> parameter has five levels (none, low, medium, high, xhigh). xhigh runs roughly 3–5x the cost of low because of hidden reasoning token volume. <code>max_completion_tokens</code> ≠ visible output for reasoning models — the budget includes the reasoning tokens you're billed for but never see. Set <code>reasoning_effort</code> explicitly on every production call. "Be concise" in the prompt does not control reasoning verbosity. Source: <a href="https://docs.bswen.com/blog/2026-04-04-gpt54-reasoning-effort-levels-guide/" rel="noopener">BSWEN GPT-5.4 reasoning effort guide</a>.</p>
+
+    <p><strong>Sonnet output verbosity.</strong> Anthropic's own model documentation notes Sonnet's "engaging responses" and recommends prompt-tuning for concision. Real-world reports consistently describe Sonnet outputs as more verbose than GPT-5 outputs. The cost implication is direct: more output tokens at $15/M. The mitigation is the same as the GPT-5 reasoning-effort fix — explicit length constraints in the system prompt, plus a <code>max_tokens</code> ceiling.</p>
+
+    <p><strong>Long-context pricing flip.</strong> Above 272K input tokens, GPT-5.4 charges 2x the standard input rate. Sonnet 4.6's 1M context window has flat pricing throughout. For workloads that regularly use long context — codebases above ~50K lines, multi-document research synthesis, RAG with large retrieval windows — Sonnet 4.6 can be cheaper per request despite the higher per-token rate.</p>
+
+    <p><strong>Rate limits.</strong> OpenAI GPT-5 (after a September 2025 increase): Tier 1 500K TPM, Tier 2 1M, Tier 3 2M, Tier 4 4M, Tier 5 40M. Source: <a href="https://x.com/OpenAIDevs/status/1966610846559134140" rel="noopener">OpenAI Devs on X</a>. Anthropic: Tier 1 (after $5 deposit) 50 RPM, Tier 2 1K, Tier 3 2K, Tier 4 4K. The structures aren't directly comparable (TPM vs RPM), but production teams hitting bursty traffic on Anthropic regularly need to plan for tier escalation earlier than equivalent OpenAI workloads.</p>
+
+    <p><strong>Reliability (December 2025 reference month).</strong> <a href="https://isdown.app/blog/llm-providers-status-report-december-2025" rel="noopener">IsDown's LLM provider report</a>: Anthropic 20 incidents (7 major), 184.5 hours total downtime. OpenAI 22 incidents (1 major), 182.7 hours. Anthropic had fewer total incidents but more severe ones; OpenAI had more frequent minor incidents. Both providers are above the reliability bar where uptime is a deciding factor for most workloads.</p>
+
+    <p><strong>Recent security incidents to be aware of.</strong> November 2025 OpenAI Mixpanel breach exposed API portal customer profiles; Anthropic had a Claude Code internal-files exposure incident. Both are public. Source: <a href="https://incidentdatabase.ai/blog/incident-report-2025-november-december-2026-january/" rel="noopener">AI Incident Database</a>. Neither is a reason to switch providers, but both inform the BAA / DPA conversation if you're in a regulated industry.</p>
+
+    <p><strong>Geographic / data residency premiums.</strong> Anthropic charges a 1.1x multiplier for US-only <code>inference_geo</code> on Opus 4.6+; Bedrock and Vertex regional endpoints add a ~10% premium for Sonnet 4.5+. Source: <a href="https://platform.claude.com/docs/en/about-claude/pricing" rel="noopener">Anthropic pricing</a>. If your compliance posture requires US-only inference, factor this into the per-task cost.</p>
+
+    <h2>The Decision Framework</h2>
+
+    <div class="picker-grid">
+      <div class="picker-card gpt">
+        <div class="picker-name">Choose GPT-5 (or GPT-5 mini)</div>
+        <div class="picker-tag">When cost-per-task wins</div>
+        <ul class="picker-list">
+          <li>Math-heavy reasoning, science Q&amp;A, technical analysis</li>
+          <li>Structured-output generation at lower cost</li>
+          <li>High-volume workloads where the 1.6–2.0x price gap compounds</li>
+          <li>RAG and document summarization on documents under 272K tokens</li>
+          <li>Customer support replies where per-reply cost matters more than peak quality</li>
+        </ul>
+      </div>
+      <div class="picker-card claude">
+        <div class="picker-name">Choose Claude Sonnet 4.6</div>
+        <div class="picker-tag">When reliability or long context wins</div>
+        <ul class="picker-list">
+          <li>Agentic workflows with tool-use reliability requirements</li>
+          <li>Software engineering agents (code review, refactoring, multi-file patches)</li>
+          <li>Long-context workloads — flat 1M pricing beats GPT-5's 2x above 272K</li>
+          <li>Writing-heavy tasks where coherent verbose output is preferred</li>
+          <li>Workloads where retry math (failed tool calls) makes "cheaper" GPT-5 more expensive in practice</li>
+        </ul>
+      </div>
+    </div>
+
+    <p><strong>Choose neither alone for production.</strong> The architecture that minimizes cost-per-task across a real product is a routing layer that uses GPT-5 nano or Haiku 4.5 for simple classification and FAQ-pattern requests, and escalates to GPT-5 or Sonnet 4.6 only for the requests that need the capability. Berkeley's RouteLLM benchmarks demonstrate ~85% cost reduction at 95% quality on routable workloads. The <a href="/blog/llm-model-routing/">model routing setup is straightforward</a>; the gain is much larger than the GPT-5-vs-Sonnet pricing gap.</p>
+
+    <h2>What the Pricing Comparison Doesn't Capture</h2>
+
+    <p>The 2x price gap between GPT-5 and Sonnet 4.6 is real but it's not the most consequential variable in your bill. The variables that matter more — in roughly this order:</p>
+
+    <ol>
+      <li><strong>Whether you're routing</strong> at all. A team running 100% on Sonnet 4.6 is paying 6–10x what a team running a routed mix of Haiku 4.5 + Sonnet 4.6 pays for the same product.</li>
+      <li><strong>Whether prompt caching is active.</strong> Up to 90% off cached input on both providers. The bug that breaks the cache (timestamps in the prefix, dynamic content at the top of the system prompt) is more expensive than picking the more expensive model.</li>
+      <li><strong>Whether reasoning_effort is set.</strong> Default reasoning settings on GPT-5 can blow your output budget by 3–5x silently. xhigh on agentic loops is the most common cause of unexpected GPT-5 cost spikes.</li>
+      <li><strong>Whether you're on the Batch API for batchable work.</strong> Flat 50% off both providers — invisible if your traffic is all real-time, enormous if any non-realtime work is in the mix.</li>
+      <li><strong>Then, finally, the per-token rate of the model you picked.</strong></li>
+    </ol>
+
+    <p>Picking the right model matters. Picking the right routing, caching, and reasoning configuration matters more. The full audit is the <a href="/blog/reduce-openai-costs/">seven-tactic playbook</a> we covered separately.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Is Claude Sonnet 4 still available in 2026?</summary>
+        <div class="faq-answer">
+          Claude Sonnet 4 (claude-sonnet-4-20250514, launched May 22, 2025) is deprecated and retires June 15, 2026. Anthropic recommends Claude Sonnet 4.6 as the migration target — same pricing as Sonnet 4 ($3 input / $15 output per MTok), 1M token context window (vs 200K for Sonnet 4), knowledge cutoff August 2025, with extended and adaptive thinking modes. Any production workload comparing GPT-5 to Sonnet 4 today should be planned against Sonnet 4.6.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is the cost difference between GPT-5 and Claude Sonnet 4 per million tokens?</summary>
+        <div class="faq-answer">
+          GPT-5 is $1.25 input / $10.00 output per million tokens. Claude Sonnet 4 (and 4.6) is $3.00 input / $15.00 output. GPT-5 is roughly 2.4x cheaper on input and 1.5x cheaper on output, blending to a typical 1.6–2.0x cost advantage on most workload mixes. Cached input changes the comparison: GPT-5 caches at ~90% off (~$0.125/M); Anthropic cache reads run at 0.1x base ($0.30/M). Both batch APIs offer flat 50% discounts.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Which model wins on production benchmarks?</summary>
+        <div class="faq-answer">
+          GPT-5 leads on AIME 2025 math (94.6% vs 70.5%), GPQA Diamond science (88.4% vs 75.4%), and Aider Polyglot (88%). Sonnet 4 is competitive on SWE-bench Verified (72.7% standard, 80.2% high-compute) and Tau-Bench agentic workflows (80.5% retail, 60.0% airline). Current generation narrows further — Sonnet 4.6 hits 79.6% SWE-bench Verified vs GPT-5.4 at ~80%. GPT-5 wins on math and science reasoning at lower cost; Sonnet 4 / 4.6 wins on agentic tool-use reliability.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What are the production gotchas with GPT-5 reasoning tokens?</summary>
+        <div class="faq-answer">
+          GPT-5 has no separate SKU for reasoning tokens — they bill as output at $10/M. The reasoning_effort parameter has five levels (none/low/medium/high/xhigh); xhigh runs roughly 3–5x the cost of low. Set reasoning_effort explicitly. The 128K output budget includes reasoning tokens, so 'be concise' instructions don't apply. Above 272K input tokens, GPT-5.4 charges 2x rate; Sonnet 4.6 has flat pricing across its 1M context, which is a real cost advantage for long-context workloads.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Which model should I use for my production workload?</summary>
+        <div class="faq-answer">
+          Choose GPT-5 (or GPT-5 mini) for math-heavy reasoning, science Q&amp;A, structured-output generation at lower cost, and high-volume workloads where the price gap compounds. Choose Sonnet 4.6 for agentic workflows with tool-use reliability requirements, software engineering agents, long-context workloads (1M flat pricing vs GPT-5's 2x above 272K), and writing-heavy tasks. The most cost-effective production architecture is usually a routing layer that uses GPT-5 nano or Haiku 4.5 for simple classification and escalates to GPT-5 or Sonnet 4.6 only for requests that need the capability.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Stop guessing. Run the comparison on your own traffic.</h3>
+      <p>Preto pulls your last 30 days of API traffic, runs each request through cost models for GPT-5, GPT-5 mini, Sonnet 4.6, Haiku 4.5, and Opus 4.7, and surfaces per-task cost and quality projection — so you pick on data, not benchmark averages.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Which Model You Should Actually Use</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

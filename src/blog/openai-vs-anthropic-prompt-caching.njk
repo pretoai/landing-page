@@ -1,0 +1,377 @@
+---
+layout: layouts/blog-post.njk
+draft: true
+title: "OpenAI Prompt Caching vs Anthropic Prompt Caching: Which Saves More?"
+description: "OpenAI is automatic with no write premium and 90% off cached input on the GPT-5 family. Anthropic charges 1.25x or 2x to write, 0.1x to read, and gives you four explicit breakpoints. Here's the per-scenario math, the gotchas, and which provider wins for which workload."
+ogTitle: "OpenAI vs Anthropic Prompt Caching — Which Saves More?"
+ogDescription: "OpenAI: automatic, 90% off, no write premium. Anthropic: 90% off reads, 1.25x or 2x write premium, four explicit breakpoints. Per-scenario math across three workload shapes — and the gotchas that make either one not work."
+ogImage: /blog/openai-vs-anthropic-prompt-caching/og-openai-vs-anthropic-prompt-caching.png
+date: 2026-04-28
+dateModified: 2026-04-28
+articleTag: LLM Pricing Comparison
+readTime: 10 min read
+posthogSlug: openai-vs-anthropic-prompt-caching
+permalink: /blog/openai-vs-anthropic-prompt-caching/
+faqItems:
+  - q: "How does OpenAI prompt caching work in 2026?"
+    a: "OpenAI prompt caching is automatic on prompts of at least 1,024 tokens, with cache hits in 128-token increments above that threshold. No code changes required, no extra fee. Cached input is discounted 90% on the GPT-5 family ($1.25 input → $0.125 cached) and 75% on the GPT-4.1 family. Default TTL is 5–10 minutes idle with a 1-hour hard cap; extended retention up to 24 hours is available via the prompt_cache_retention parameter on Responses and Chat Completions APIs. Standard in-memory caching is ZDR-compatible; extended caching writes K/V tensors to GPU-local storage and is not ZDR-eligible without explicit per-request opt-in. Verify cache hits via the usage.prompt_tokens_details.cached_tokens field in the API response."
+  - q: "How does Anthropic prompt caching work in 2026?"
+    a: "Anthropic uses explicit cache_control markers (type 'ephemeral') with two TTL tiers: 5-minute and 1-hour. Cache writes cost 1.25x base input (5-min) or 2x base (1-hour); cache reads cost 0.1x base — 90% off. You can place up to 4 breakpoints per request, ordered from tools to system prompt to messages, with a 20-block lookback window. Minimum cacheable prefix varies by model: Sonnet 4.6 caches at 2,048 tokens, Opus 4.7 and Haiku 4.5 require 4,096, legacy Sonnet 4.5 caches at 1,024. Below threshold means silent no-cache, which is the most common gotcha. Workspace-level cache isolation has been enforced since Feb 5, 2026."
+  - q: "Which provider's prompt caching saves more — OpenAI or Anthropic?"
+    a: "Anthropic's percentage savings are slightly higher because the 90% read discount applies to a more expensive base price ($3 vs $1.25 per million input tokens for the comparable Sonnet 4.6 vs GPT-5 pair). On a 100K-request-per-day workload with 2K-token system prompt and 95% cache hit rate, OpenAI saves about 45% (from ~$14,250/month down to ~$7,838/month) and Anthropic Sonnet 4.6 saves about 53% (from ~$28,800/month down to ~$13,635/month). However, GPT-5's absolute monthly cost is consistently lower because the base input and output pricing is 2.4-6x cheaper than Sonnet. Output cost dominates above ~50% cache hit rates, which means model choice still matters more than caching strategy in the final dollar figure."
+  - q: "What are the most common prompt caching gotchas across both providers?"
+    a: "Five recurring failures. (1) Dynamic content at the top of the prompt — datetime.now() in the system block, per-user identifiers, request UUIDs, randomized few-shot order all break the prefix and silently invalidate the cache on every call. (2) Anthropic cache_control marker placement — the cache covers everything before and including the marker, so placing it on a block that mutates per request writes a new cache entry every call (paying the 1.25x write premium with zero reads). (3) Anthropic minimum threshold — below 2,048 tokens (Sonnet 4.6) or 4,096 tokens (Opus 4.7 and Haiku 4.5), nothing caches at all. (4) OpenAI invisibility — caching is automatic and silent, so you have to verify via cached_tokens in the response or use a tool like Helicone, Portkey, or Preto. (5) ZDR scope — OpenAI extended caching is not ZDR-eligible without opt-in; HIPAA workloads have to use the in-memory tier and the 5–10 minute default TTL."
+  - q: "Should I use DeepSeek context caching instead of OpenAI or Anthropic?"
+    a: "DeepSeek context caching is disk-based, automatic, and significantly cheaper per token than either competitor — V4-Pro charges roughly $0.145 per million tokens on cache hits versus $1.74 on misses, a roughly 10x discount. The 64-token storage unit gives finer-grained cache hits than OpenAI's 128-token increments. There is also an off-peak window (16:30–00:30 UTC) that adds an additional 50% off V4 base pricing, stackable with the cache discount. The trade-offs are non-trivial: DeepSeek is hosted in the PRC by default, which is a hard no for most US enterprise compliance postures and most EU GDPR workloads. For latency-tolerant batch and offline workloads on stable corpora where data residency is not a constraint, DeepSeek can land a S1-shaped 100K/day workload at roughly $2,800–$3,400/month — about 60% below GPT-5 cached and 75% below Sonnet 4.6 cached."
+breadcrumbText: "Prompt Caching Comparison"
+pageCSS: |
+  .insight-box { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 24px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .insight-box strong { color: var(--white); }
+  .vs-table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 14px; }
+  .vs-table th { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gray); padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .vs-table th.col-oai { color: #00D4AA; }
+  .vs-table th.col-ant { color: #FF8B40; }
+  .vs-table td { padding: 12px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--gray-light); line-height: 1.4; vertical-align: top; }
+  .vs-table tr:last-child td { border-bottom: none; }
+  .vs-table .td-name { color: var(--white); font-weight: 600; }
+  .vs-table .td-num { font-family: var(--mono); font-weight: 700; }
+  .vs-table .td-num.win { color: var(--accent); }
+  .scenario-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 22px 26px; margin: 22px 0; }
+  .scenario-card h3 { color: var(--white); font-size: 17px; margin: 0 0 6px; font-weight: 600; }
+  .scenario-card .scenario-spec { color: var(--gray); font-size: 12px; font-family: var(--mono); margin-bottom: 14px; }
+  .scenario-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .scenario-cell { padding: 14px 16px; border-radius: 8px; }
+  .scenario-cell.oai { background: rgba(0,212,170,0.06); border: 1px solid rgba(0,212,170,0.2); }
+  .scenario-cell.ant { background: rgba(255,139,64,0.06); border: 1px solid rgba(255,139,64,0.2); }
+  .scenario-cell-label { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; }
+  .scenario-cell.oai .scenario-cell-label { color: #00D4AA; }
+  .scenario-cell.ant .scenario-cell-label { color: #FF8B40; }
+  .scenario-cell-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 13px; color: var(--gray-light); }
+  .scenario-cell-row .label { color: var(--gray); }
+  .scenario-cell-row .num { font-family: var(--mono); font-weight: 700; color: var(--white); }
+  .scenario-cell-row.save { padding-top: 10px; margin-top: 6px; border-top: 1px dashed rgba(255,255,255,0.1); color: var(--white); font-weight: 600; }
+  .scenario-cell-row.save .num { color: var(--accent); font-size: 14px; }
+  .code-block { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; margin: 20px 0; font-family: var(--mono); font-size: 13px; color: var(--gray-light); line-height: 1.6; overflow-x: auto; }
+  .code-block .comment { color: var(--gray); }
+  .code-block .key { color: var(--accent); }
+  .code-block .str { color: #FFD93D; }
+  .code-block .bad { color: #FF6B6B; }
+  @media (max-width: 640px) {
+    .scenario-grid { grid-template-columns: 1fr; }
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>Both providers ship prompt caching. Both claim up to 90% off cached input. The marketing pages make it look like a near-tie. The actual mechanics — minimum thresholds, write premiums, TTL configuration, ZDR scope — differ enough that the right answer for your workload depends on numbers neither pricing page foregrounds.</p>
+
+    <p>This post is the per-scenario math. Three real workload shapes, fully verified pricing, and the gotchas that show up when you actually ship caching to production rather than read about it.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> OpenAI is automatic, no code changes, no write premium, 90% off cached input on the GPT-5 family. Anthropic uses explicit <code>cache_control</code> markers with cache writes at 1.25x base (5-min TTL) or 2x base (1-hour), reads at 0.1x base.<br>
+      <strong>2.</strong> Anthropic's percentage savings are slightly higher (~53% vs ~45% on a typical 95%-hit-rate workload). OpenAI's absolute dollar bill is consistently lower because base input and output pricing is 2.4–6x cheaper than the comparable Sonnet model.<br>
+      <strong>3.</strong> The gotcha that kills both: dynamic content at the top of the prompt. Date, time, user ID, request UUID — anything in the cacheable prefix that changes per call invalidates the entire cache on every request. Move dynamic content to the end.</p>
+    </div>
+
+    <h2>The Mechanics, Side by Side</h2>
+
+    <table class="vs-table">
+      <thead>
+        <tr>
+          <th>Dimension</th>
+          <th class="col-oai">OpenAI Prompt Caching</th>
+          <th class="col-ant">Anthropic Prompt Caching</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="td-name">Activation</td>
+          <td class="td-num">Automatic — no code changes</td>
+          <td class="td-num">Explicit <code>cache_control</code> markers</td>
+        </tr>
+        <tr>
+          <td class="td-name">Cache write premium</td>
+          <td class="td-num win">None (pay normal input price)</td>
+          <td class="td-num">1.25x base (5-min TTL) or 2x base (1-hour TTL)</td>
+        </tr>
+        <tr>
+          <td class="td-name">Cache read discount</td>
+          <td class="td-num">90% off (GPT-5 family); 75% off (GPT-4.1 family)</td>
+          <td class="td-num">90% off (0.1x base) — uniform across models</td>
+        </tr>
+        <tr>
+          <td class="td-name">Min cacheable prefix</td>
+          <td class="td-num win">1,024 tokens</td>
+          <td class="td-num">2,048 (Sonnet 4.6); 4,096 (Opus 4.7, Haiku 4.5)</td>
+        </tr>
+        <tr>
+          <td class="td-name">Cache hit increment</td>
+          <td class="td-num win">128 tokens</td>
+          <td class="td-num">Per breakpoint (up to 4 per request)</td>
+        </tr>
+        <tr>
+          <td class="td-name">Default TTL</td>
+          <td class="td-num">5–10 min idle, 1-hour hard cap</td>
+          <td class="td-num">5-minute or 1-hour (per breakpoint)</td>
+        </tr>
+        <tr>
+          <td class="td-name">Extended TTL</td>
+          <td class="td-num">Up to 24h via <code>prompt_cache_retention</code> param</td>
+          <td class="td-num">1-hour is the longest (at 2x write premium)</td>
+        </tr>
+        <tr>
+          <td class="td-name">ZDR / HIPAA</td>
+          <td class="td-num">In-memory ZDR-compatible; extended NOT ZDR-eligible</td>
+          <td class="td-num">Cache available on API; HIPAA Enterprise scope requires written confirmation</td>
+        </tr>
+        <tr>
+          <td class="td-name">Verify hits</td>
+          <td class="td-num"><code>usage.prompt_tokens_details.cached_tokens</code></td>
+          <td class="td-num"><code>usage.cache_read_input_tokens</code> + <code>cache_creation_input_tokens</code></td>
+        </tr>
+        <tr>
+          <td class="td-name">Latency reduction claim</td>
+          <td class="td-num">Up to 80% TTFT on prompts &gt;10K tokens</td>
+          <td class="td-num">Up to 85% on long prompts</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>Sources: <a href="https://openai.com/index/api-prompt-caching/" rel="noopener">OpenAI prompt caching</a>, <a href="https://developers.openai.com/api/docs/guides/prompt-caching" rel="noopener">OpenAI guide</a>, <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching" rel="noopener">Anthropic prompt caching docs</a>, <a href="https://www.anthropic.com/news/prompt-caching" rel="noopener">Anthropic launch post</a>.</p>
+
+    <h2>The Per-Scenario Math</h2>
+
+    <p>Three workload shapes, monthly costs (30 days), comparing GPT-5 ($1.25/$10) vs Sonnet 4.6 ($3/$15) with and without caching.</p>
+
+    <div class="scenario-card">
+      <h3>Scenario 1 — Customer support chatbot at scale</h3>
+      <div class="scenario-spec">100K req/day · 2K-token system prompt (cacheable) · 200-token user message · 200-token output · 95% cache hit rate</div>
+
+      <div class="scenario-grid">
+        <div class="scenario-cell oai">
+          <div class="scenario-cell-label">GPT-5</div>
+          <div class="scenario-cell-row"><span class="label">No cache</span><span class="num">$14,250 / mo</span></div>
+          <div class="scenario-cell-row"><span class="label">Cached</span><span class="num">$7,838 / mo</span></div>
+          <div class="scenario-cell-row save"><span class="label">Savings</span><span class="num">−45%</span></div>
+        </div>
+        <div class="scenario-cell ant">
+          <div class="scenario-cell-label">Sonnet 4.6</div>
+          <div class="scenario-cell-row"><span class="label">No cache</span><span class="num">$28,800 / mo</span></div>
+          <div class="scenario-cell-row"><span class="label">Cached</span><span class="num">$13,635 / mo</span></div>
+          <div class="scenario-cell-row save"><span class="label">Savings</span><span class="num">−53%</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="scenario-card">
+      <h3>Scenario 2 — RAG-heavy knowledge base assistant</h3>
+      <div class="scenario-spec">10K req/day · 5K-token system + retrieved context (cacheable) · 100-token user · 300-token output · 70% cache hit rate</div>
+
+      <div class="scenario-grid">
+        <div class="scenario-cell oai">
+          <div class="scenario-cell-label">GPT-5</div>
+          <div class="scenario-cell-row"><span class="label">No cache</span><span class="num">$2,813 / mo</span></div>
+          <div class="scenario-cell-row"><span class="label">Cached</span><span class="num">$1,631 / mo</span></div>
+          <div class="scenario-cell-row save"><span class="label">Savings</span><span class="num">−42%</span></div>
+        </div>
+        <div class="scenario-cell ant">
+          <div class="scenario-cell-label">Sonnet 4.6</div>
+          <div class="scenario-cell-row"><span class="label">No cache</span><span class="num">$5,940 / mo</span></div>
+          <div class="scenario-cell-row"><span class="label">Cached</span><span class="num">$3,443 / mo</span></div>
+          <div class="scenario-cell-row save"><span class="label">Savings</span><span class="num">−42%</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="scenario-card">
+      <h3>Scenario 3 — Production agent workflow</h3>
+      <div class="scenario-spec">50K req/day · 3K-token tool definitions (cacheable) · 500-token dynamic per-step input · 400-token output · 90% cache hit rate</div>
+
+      <div class="scenario-grid">
+        <div class="scenario-cell oai">
+          <div class="scenario-cell-label">GPT-5</div>
+          <div class="scenario-cell-row"><span class="label">No cache</span><span class="num">$12,563 / mo</span></div>
+          <div class="scenario-cell-row"><span class="label">Cached</span><span class="num">$8,006 / mo</span></div>
+          <div class="scenario-cell-row save"><span class="label">Savings</span><span class="num">−36%</span></div>
+        </div>
+        <div class="scenario-cell ant">
+          <div class="scenario-cell-label">Sonnet 4.6</div>
+          <div class="scenario-cell-row"><span class="label">No cache</span><span class="num">$24,750 / mo</span></div>
+          <div class="scenario-cell-row"><span class="label">Cached</span><span class="num">$14,153 / mo</span></div>
+          <div class="scenario-cell-row save"><span class="label">Savings</span><span class="num">−43%</span></div>
+        </div>
+      </div>
+    </div>
+
+    <p>Two patterns the math makes obvious. <strong>Anthropic's percentage savings are equal to or higher than OpenAI's in every scenario</strong> because the 90% read discount applies to a more expensive base price. <strong>OpenAI's absolute monthly cost is consistently lower</strong> because the base input and output pricing is 2.4–6x cheaper than Sonnet 4.6. The percentage view favors Anthropic; the dollar view favors OpenAI. Both are true.</p>
+
+    <p>Output cost dominates above ~50% cache hit rates. At very high cache hit rates (Scenario 1 at 95%), output is the bigger half of the bill on both providers, so the model choice (and the output length you generate) matters more than the caching strategy in the final dollar figure.</p>
+
+    <h2>The Implementation Patterns</h2>
+
+    <h3>OpenAI: invisible, but you have to architect for it</h3>
+
+    <p>OpenAI's caching is automatic. The only thing you do explicitly is structure the prompt so the cacheable prefix is actually stable.</p>
+
+    <div class="code-block">
+<span class="comment"># Bad — kills the cache on every call</span>
+<span class="key">system</span> = <span class="bad">f</span><span class="str">"Today is {datetime.now()}. You are a customer support agent..."</span>
+
+<span class="comment"># Good — static prefix caches; dynamic context at the end</span>
+<span class="key">system</span> = <span class="str">"You are a customer support agent. &lt;2,000 tokens of stable rules&gt;"</span>
+<span class="key">user</span> = <span class="bad">f</span><span class="str">"Today is {datetime.now()}. {user_question}"</span>
+
+<span class="comment"># Verify the cache is actually working</span>
+response = client.chat.completions.create(...)
+<span class="key">cached</span> = response.usage.prompt_tokens_details.cached_tokens
+<span class="key">total_input</span> = response.usage.prompt_tokens
+<span class="key">hit_rate</span> = cached / total_input  <span class="comment"># expect &gt;0.85 at steady state</span>
+    </div>
+
+    <p>For HIPAA or other regulated workloads on ZDR endpoints, the in-memory cache works but the extended (24-hour) cache requires explicit per-request opt-in via <code>prompt_cache_retention</code> and is not ZDR-eligible by default. The relevant constraint is covered in <a href="/blog/ai-costs-healthcare-saas/">our healthcare AI cost breakdown</a>.</p>
+
+    <h3>Anthropic: explicit but more controllable</h3>
+
+    <div class="code-block">
+<span class="key">response</span> = client.messages.create(
+    model=<span class="str">"claude-sonnet-4-6"</span>,
+    system=[
+        {
+            <span class="str">"type"</span>: <span class="str">"text"</span>,
+            <span class="str">"text"</span>: <span class="str">"&lt;~3,000 tokens of stable rules&gt;"</span>,
+            <span class="str">"cache_control"</span>: {<span class="str">"type"</span>: <span class="str">"ephemeral"</span>}
+        }
+    ],
+    tools=[
+        {
+            <span class="str">"name"</span>: <span class="str">"search_kb"</span>,
+            <span class="comment"># ... 4 cache_control breakpoints can be placed</span>
+            <span class="comment"># ordered: tools → system → messages</span>
+        }
+    ],
+    messages=[{<span class="str">"role"</span>: <span class="str">"user"</span>, <span class="str">"content"</span>: user_input}]
+)
+
+<span class="comment"># Verify caching is active — both must be non-zero</span>
+<span class="key">cache_read</span> = response.usage.cache_read_input_tokens
+<span class="key">cache_create</span> = response.usage.cache_creation_input_tokens
+    </div>
+
+    <p>The 4-breakpoint budget per request is more useful than it sounds at first. A common production pattern: cache <code>tools</code> at 1-hour TTL (rarely change), cache <code>system</code> at 1-hour TTL (change weekly), cache <code>few-shot examples</code> at 5-min TTL (change per A/B test), keep <code>messages</code> uncached. Different freshness budgets for different parts of the prompt.</p>
+
+    <p>The Sonnet 4.6 minimum threshold of 2,048 tokens is the most commonly missed gotcha. Below that, nothing caches at all — silently. If you're caching a 1,500-token system prompt on Sonnet 4.6, the cache writes never happen, the cache reads never happen, and you're paying full price on every call without an error message to tell you so.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to see your actual cache hit rate and what it would save?</strong></p>
+      <p>Preto inspects every request, surfaces what's cacheable but not being cached, and projects monthly savings if you fix the prefix. One URL change, no SDK rewrites.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Your Cacheable Requests — Free</a>
+      <p class="cta-micro">Preto detects repeated prompts automatically. See your cache potential.</p>
+    </div>
+
+    <h2>The Five Gotchas That Break Both</h2>
+
+    <p><strong>1. Dynamic content at the top of the prompt.</strong> The single most common failure on both providers. <code>datetime.now()</code> in the system block, per-user names or IDs in the system prompt, request UUIDs, A/B test feature flags, randomized few-shot example order — any of these in the cacheable prefix invalidates the entire cache on every call. Move dynamic content to the end of the prompt.</p>
+
+    <p><strong>2. Anthropic <code>cache_control</code> marker placement.</strong> The cache covers everything <em>before and including</em> the marker. Place it on the <em>last stable block</em>, not on a block that mutates per request. A marker on a changing block silently writes a new cache entry on every call (paying the 1.25x or 2x write premium with zero subsequent reads).</p>
+
+    <p><strong>3. Anthropic minimum threshold.</strong> Below 2,048 tokens (Sonnet 4.6) or 4,096 tokens (Opus 4.7 and Haiku 4.5), nothing caches at all. Silent no-cache. The most common mistake on Sonnet 4.6 is structuring around the assumption it caches at 1,024 like the legacy models.</p>
+
+    <p><strong>4. OpenAI invisibility.</strong> Caching is automatic and silent. No marker, no error if it isn't working. If <code>cached_tokens</code> is 0 across many requests with the same 2K+ prefix, your prompt likely contains a hidden moving field — usually a templated timestamp, a session ID, or a randomized order. Confirm hits via the API response field, not by assumption.</p>
+
+    <p><strong>5. ZDR scope.</strong> OpenAI extended (24-hour) caching is not ZDR-eligible without explicit per-request opt-in. HIPAA and other regulated workloads default to the 5–10 minute in-memory tier. Cache hit rates on ZDR-bound workloads are meaningfully lower because the cache windows are shorter; budget against this rather than against the 24-hour tier numbers.</p>
+
+    <h2>When Each Provider Wins</h2>
+
+    <p><strong>OpenAI wins when:</strong></p>
+    <ul>
+      <li>Prompt prefixes change frequently — no write premium means churn is free</li>
+      <li>Your workload runs on ZDR / HIPAA endpoints and the in-memory cache is enough</li>
+      <li>You want zero code changes — auto-cache "just works" for any prompt above 1,024 tokens</li>
+      <li>Absolute monthly bill matters more than percentage savings (Sonnet base is 2.4x more expensive)</li>
+      <li>Your prefixes are 1,024–2,048 tokens (cacheable on OpenAI, below Anthropic's threshold)</li>
+    </ul>
+
+    <p><strong>Anthropic wins when:</strong></p>
+    <ul>
+      <li>Very stable system prompts reused millions of times — the 90% read discount on a $3 base beats 90% on a $1.25 base in pure percentage terms</li>
+      <li>You need cache persistence beyond the OpenAI 1-hour default and ZDR is not a constraint (Anthropic 1-hour TTL is a documented price tier; OpenAI extended needs opt-in)</li>
+      <li>Multi-section prompts that change at different rates — the four explicit breakpoints let you cache tools at 1-hour, system at 1-hour, few-shot at 5-min, while messages stay uncached</li>
+      <li>Latency-critical agent loops where the 1-hour cache hit rate matters more than the cost differential</li>
+    </ul>
+
+    <p><strong>Neither, depending:</strong></p>
+    <ul>
+      <li>Prompts under 2,048 tokens — Anthropic won't cache (except legacy models at 1,024); OpenAI will. Pick OpenAI.</li>
+      <li>Multi-provider routing setups — caching benefit is per-provider; routing across both means losing some of each provider's cache hit rate. Weigh routing savings against caching savings.</li>
+    </ul>
+
+    <h2>The DeepSeek Wildcard</h2>
+
+    <p>DeepSeek's context caching is disk-based, automatic, and significantly cheaper per token than either competitor. <a href="https://api-docs.deepseek.com/news/news0802" rel="noopener">V4 pricing</a>: cache hit roughly $0.028/M tokens (Flash) or $0.145/M (Pro) — about 80–92% off versus miss pricing. The 64-token storage unit gives finer-grained cache hits than OpenAI's 128-token increments. There's also an <a href="https://twitter.com/deepseek_ai/status/1894710448676884671" rel="noopener">off-peak window (16:30–00:30 UTC)</a> that adds an additional 50% off V4 pricing, stackable with the cache discount.</p>
+
+    <p>The trade-off: DeepSeek is hosted in the PRC by default. That's a hard no for most US enterprise compliance postures and most EU GDPR workloads. For latency-tolerant batch and offline workloads on stable corpora where data residency is not a constraint, the math is hard to ignore — a Scenario 1-shaped 100K/day workload lands at roughly $2,800–$3,400/month on DeepSeek V4-Pro, about 60% below GPT-5 cached and 75% below Sonnet 4.6 cached.</p>
+
+    <h2>What This All Means for Your Bill</h2>
+
+    <p>Prompt caching is one of the highest-impact tactics in the <a href="/blog/reduce-openai-costs/">7-tactic OpenAI cost reduction playbook</a> — typically the second-biggest single lever after model routing. The win is real on both providers; the difference between them is smaller than the difference between caching at all and not caching.</p>
+
+    <p>Pick OpenAI if you want zero code changes and absolute dollar savings. Pick Anthropic if you want explicit control over what caches and at what TTL, and you can pay the small write premium for the matching read discount. Combine either with prompt prefix discipline (no dynamic content at the top) and the savings stack with everything else you ship — model routing, semantic caching, batch API, output token reduction.</p>
+
+    <p>The work that pays the most isn't picking the right provider — it's actually instrumenting your cache hit rate so you can tell whether the architecture you shipped is working. Most teams don't, which is why the gap between "we use prompt caching" and "we measurably saved 40% from prompt caching" is six months of unmeasured spend.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>How does OpenAI prompt caching work?</summary>
+        <div class="faq-answer">
+          Automatic on prompts ≥1,024 tokens, with hits in 128-token increments. No code changes, no extra fee. Cached input is 90% off on the GPT-5 family ($1.25 → $0.125), 75% off on GPT-4.1 family. Default TTL 5–10 min idle, 1-hour hard cap; extended retention up to 24h via prompt_cache_retention parameter. In-memory caching is ZDR-compatible; extended caching is not ZDR-eligible without explicit per-request opt-in. Verify via usage.prompt_tokens_details.cached_tokens.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How does Anthropic prompt caching work?</summary>
+        <div class="faq-answer">
+          Explicit cache_control markers (type ephemeral) with 5-minute or 1-hour TTL. Cache writes 1.25x base (5-min) or 2x base (1-hour); reads 0.1x base — 90% off. Up to 4 breakpoints per request (tools → system → messages), 20-block lookback. Min cacheable prefix: Sonnet 4.6 = 2,048 tokens, Opus 4.7 + Haiku 4.5 = 4,096, legacy Sonnet 4.5 = 1,024. Below threshold = silent no-cache. Workspace-level isolation enforced since Feb 5, 2026.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Which provider's prompt caching saves more?</summary>
+        <div class="faq-answer">
+          Anthropic's percentage savings are higher because the 90% read discount applies to a more expensive base ($3 vs $1.25 input). On 100K req/day with 2K-token prompt and 95% hit rate: OpenAI saves 45% ($14,250 → $7,838); Sonnet 4.6 saves 53% ($28,800 → $13,635). However, GPT-5 absolute monthly cost is consistently lower because base pricing is 2.4-6x cheaper than Sonnet. Output cost dominates above ~50% cache hit rates, so model choice still matters more than caching strategy in the final dollar figure.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What are the most common prompt caching gotchas?</summary>
+        <div class="faq-answer">
+          Five recurring failures: dynamic content at the top of the prompt (datetime.now, per-user IDs, request UUIDs all silently invalidate), Anthropic cache_control marker placement on a mutating block (writes new entry every call), Anthropic minimum threshold (below 2,048 for Sonnet 4.6 or 4,096 for Opus 4.7 / Haiku 4.5 nothing caches at all), OpenAI invisibility (verify via cached_tokens or use Helicone/Portkey/Preto), and ZDR scope (OpenAI extended caching not ZDR-eligible without opt-in).
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Should I use DeepSeek context caching instead?</summary>
+        <div class="faq-answer">
+          DeepSeek context caching is disk-based, automatic, and significantly cheaper — V4-Pro ~$0.145/M tokens on hits vs $1.74/M on misses, ~10x discount. 64-token storage unit (finer than OpenAI's 128). Off-peak window (16:30–00:30 UTC) adds additional 50% off V4. Trade-off: hosted in PRC by default — hard no for most US enterprise compliance and EU GDPR. For latency-tolerant batch / offline workloads on stable corpora where data residency is not a constraint, a 100K/day workload lands at $2,800–$3,400/month on DeepSeek V4-Pro, ~60% below GPT-5 cached.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Find your real cache hit rate in 15 minutes.</h3>
+      <p>Preto inspects every API request, surfaces what's cacheable but not being cached, identifies the dynamic prefix bugs that silently invalidate your cache, and projects monthly savings if you fix the prefix. Works with OpenAI, Anthropic, and Bedrock.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Your Cacheable Requests — Free</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

@@ -1,0 +1,395 @@
+---
+layout: layouts/blog-post.njk
+title: "LLM API Costs for Healthcare SaaS: HIPAA Compliance and Token Economics"
+description: "HIPAA-bound LLM workloads pay for what consumer AI gets free: PHI redaction, restricted caching, audit logging, and BAA-tier endpoints. Here's the real per-encounter cost math for scribing, clinical decision support, and prior authorization."
+ogTitle: "LLM API Costs for Healthcare SaaS: HIPAA Compliance and Token Economics"
+ogDescription: "HIPAA reshapes LLM cost structure: PHI redaction adds an extra inference pass, ZDR endpoints lose extended prompt caching, and per-patient context kills cross-call cache hit rates. Here's the breakdown."
+ogImage: /blog/ai-costs-healthcare-saas/og-ai-costs-healthcare-saas.png
+date: 2026-04-15
+dateModified: 2026-04-15
+articleTag: Industry AI Cost Guide
+readTime: 8 min read
+posthogSlug: ai-costs-healthcare-saas
+permalink: /blog/ai-costs-healthcare-saas/
+faqItems:
+  - q: "Which LLM API providers offer HIPAA Business Associate Agreements in 2026?"
+    a: "OpenAI signs BAAs against the API but only via Zero Data Retention (ZDR) endpoints — request through baa@openai.com. Anthropic offers BAAs on the first-party API and on the HIPAA-ready Enterprise plan introduced Dec 2, 2025; pre-existing BAAs cover only the API tier. AWS Bedrock is HIPAA-eligible under the AWS BAA, which extends to Claude, Llama, and Titan models without a separate provider agreement. Azure OpenAI is HIPAA-eligible under the Microsoft Online Services DPA, but the Realtime audio API is still in preview and not in HIPAA scope. Google Vertex AI / Gemini requires both the Google Cloud BAA and a project-level regulated-data flag."
+  - q: "Why does HIPAA increase LLM API costs compared to consumer AI workloads?"
+    a: "Four cost layers stack on top of the base token bill. First, PHI redaction adds an extra inference pass before the LLM call — typically AWS Comprehend Medical at roughly $10 per million characters. Second, ZDR endpoints disqualify extended (disk-backed) prompt caching, which is where the 50–90% input discount lives on long shared system prompts. Third, per-patient context cannot be safely shared across customers, collapsing cross-request cache hit rates that consumer SaaS relies on. Fourth, audit logging requirements for inputs, outputs, and resulting clinical actions inflate storage and tracking infrastructure. Combined, these layers commonly run 60–120% above the equivalent unconstrained workload."
+  - q: "What does ambient medical scribing actually cost per encounter?"
+    a: "No major vendor (Abridge, Suki, Nuance DAX, Augmedix) publishes per-encounter token counts, so estimates vary widely. Public pricing from third-party analyses puts enterprise scribing in the $600–800 per provider per month range. The Permanente Medical Group's deployment across 7,260 physicians processed roughly 2.5 million encounters between October 2023 and December 2024, saving an estimated 16,000 documentation hours. Suki AI customers including Rush, McLeod, and FMOL report an average $1,223 per provider per month in incremental revenue, with Rush specifically seeing a 5.5 percentage point lift in same-day chart closure."
+  - q: "Can healthcare AI products use prompt caching while staying HIPAA-compliant?"
+    a: "Partially. OpenAI's in-memory prompt caching is compatible with ZDR and HIPAA accounts, but the extended (disk-backed) prompt caching tier — where the 90% discount lives on 128-token-aligned prefixes — is not ZDR-eligible. Anthropic's prompt caching is available on the API; coverage under the HIPAA-ready Enterprise plan should be confirmed in writing with Anthropic sales rather than assumed. The architectural workaround is to cache de-identified extraction schemas (document type, fields present, structured outputs) at the application layer rather than relying solely on provider-side cache, and to invalidate by patient ID for HIPAA right-to-amend."
+  - q: "What is the largest LLM cost driver in a typical healthcare SaaS product?"
+    a: "Volume-driven workloads dominate: ambient scribing runs on every encounter, prior authorization processing scales with payer interaction volume, and compliance review (medical-necessity letters, denial appeals) fans out per claim. Clinical decision support is usually mid-tier on monthly spend because it triggers per-query rather than per-encounter, but it requires the highest-capability models to limit hallucination risk on diagnostic content. Patient-facing chatbots are typically the lowest cost line because FAQ-style queries cache well — though only when PHI is correctly stripped from the cache key."
+breadcrumbText: "Healthcare AI Costs"
+pageCSS: |
+  .cost-chart { margin: 32px 0; }
+  .cost-chart-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--gray);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 16px;
+  }
+  .cost-bar-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .cost-bar-label {
+    width: 200px;
+    font-size: 13px;
+    color: var(--gray-light);
+    flex-shrink: 0;
+    text-align: right;
+    line-height: 1.3;
+  }
+  .cost-bar-track {
+    flex: 1;
+    background: rgba(255,255,255,0.04);
+    border-radius: 4px;
+    height: 30px;
+    overflow: hidden;
+  }
+  .cost-bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+  }
+  .cost-bar-value {
+    font-size: 12px;
+    font-weight: 700;
+    color: #fff;
+    font-family: var(--mono);
+    white-space: nowrap;
+  }
+  .insight-box {
+    background: var(--bg-card);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 8px 8px 0;
+    padding: 16px 20px;
+    margin: 24px 0;
+    font-size: 14px;
+    color: var(--gray-light);
+    line-height: 1.6;
+  }
+  .insight-box strong { color: var(--white); }
+  .baa-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 28px 0;
+    font-size: 14px;
+  }
+  .baa-table th {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--gray);
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  .baa-table td {
+    padding: 12px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    color: var(--gray-light);
+    line-height: 1.4;
+    vertical-align: top;
+  }
+  .baa-table tr:last-child td { border-bottom: none; }
+  .baa-table .td-vendor { color: var(--white); font-weight: 600; }
+  .baa-table .td-yes { color: var(--accent); font-weight: 700; }
+  .baa-table .td-partial { color: #FFD93D; font-weight: 700; }
+  .layer-stack {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 20px 24px;
+    margin: 28px 0;
+  }
+  .layer-row {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .layer-row:last-child { border-bottom: none; }
+  .layer-pct {
+    font-family: var(--mono);
+    font-weight: 700;
+    color: var(--accent);
+    width: 70px;
+    flex-shrink: 0;
+    font-size: 14px;
+    text-align: right;
+  }
+  .layer-name { color: var(--white); font-weight: 600; font-size: 14px; flex-shrink: 0; width: 220px; }
+  .layer-detail { color: var(--gray); font-size: 13px; line-height: 1.4; }
+  @media (max-width: 640px) {
+    .cost-bar-label { width: 130px; font-size: 12px; }
+    .layer-row { flex-wrap: wrap; }
+    .layer-name { width: 100%; }
+    .layer-pct { text-align: left; width: auto; }
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>You opened your AWS console this morning and the Comprehend Medical bill is up 40% month-over-month. Anthropic raised on you again because the BAA-eligible models don't include Haiku 4.5. The compliance team flagged that prompt caching wasn't in your last SOC 2 review. And the per-encounter cost on your ambient scribing product is still drifting up despite tighter prompts.</p>
+
+    <p>Healthcare AI carries a cost structure that consumer AI products do not. PHI redaction runs as an extra inference pass before the model ever sees the request. ZDR endpoints disqualify the most aggressive prompt-caching tier. Per-patient context cannot be shared across customers, so the cross-request cache hit rates that subsidize consumer chatbots simply do not exist for you. None of this shows up in OpenAI's pricing page.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> HIPAA constraints add 60–120% to the equivalent unconstrained LLM workload — split across PHI redaction, restricted caching, BAA-tier model selection, and audit logging overhead.<br>
+      <strong>2.</strong> The four BAA maps (OpenAI ZDR, Anthropic Enterprise, AWS Bedrock, Azure OpenAI, Google Vertex) each restrict different optimization paths. Knowing which one your stack is locked into determines which cost levers are even available.<br>
+      <strong>3.</strong> The highest-ROI optimization in healthcare AI is application-layer caching of de-identified extraction schemas — not provider-side prompt caching, which collapses under per-patient context.</p>
+    </div>
+
+    <h2>The Four Layers HIPAA Adds to Your Token Bill</h2>
+
+    <p>The base inference cost is the smallest line item in a HIPAA-bound stack. Four additional layers compound on top.</p>
+
+    <div class="layer-stack">
+      <div class="layer-row">
+        <div class="layer-pct">+15–25%</div>
+        <div class="layer-name">PHI redaction pass</div>
+        <div class="layer-detail">AWS Comprehend Medical at ~$10 per 1M characters, run before the LLM call to strip patient identifiers, MRNs, and account references.</div>
+      </div>
+      <div class="layer-row">
+        <div class="layer-pct">+20–40%</div>
+        <div class="layer-name">Lost prompt caching</div>
+        <div class="layer-detail">OpenAI extended (disk-backed) prompt caching is not ZDR-eligible. The 50–90% input-token discount on long shared system prompts is unavailable on BAA endpoints.</div>
+      </div>
+      <div class="layer-row">
+        <div class="layer-pct">+10–20%</div>
+        <div class="layer-name">Tier-restricted models</div>
+        <div class="layer-detail">Cheapest cross-region routing is blocked by US-only HIPAA region pinning. The 12x price differential between Haiku 4.5 and Opus 4.6 only matters if both are BAA-eligible in your account tier.</div>
+      </div>
+      <div class="layer-row">
+        <div class="layer-pct">+5–15%</div>
+        <div class="layer-name">Audit logging overhead</div>
+        <div class="layer-detail">Every prompt, response, recipient, and downstream clinical action is logged for HIPAA accountability. Storage and metadata-tracking infrastructure compound on every call.</div>
+      </div>
+    </div>
+
+    <p>The 60–120% HIPAA premium on equivalent workloads is a synthesis number — the exact multiplier depends on how aggressively your consumer competitors are using prompt caching and cross-region routing. Teams with cleanly architected ZDR pipelines and disciplined PHI handling tend toward the low end. Teams that bolted compliance on after the architecture was set tend toward the high end.</p>
+
+    <h2>Per-Encounter Token Economics: What the Three Big Use Cases Actually Cost</h2>
+
+    <p>Headline monthly spend for a mid-size healthcare AI product — approximately 200,000 patient encounters per month across roughly 800 active clinicians:</p>
+
+    <div class="cost-chart">
+      <div class="cost-chart-title">Monthly LLM API + compliance spend by use case — 200K encounter / 800 clinician healthcare SaaS</div>
+
+      <div class="cost-bar-row">
+        <div class="cost-bar-label">Ambient scribing<br>(encounter transcription)</div>
+        <div class="cost-bar-track">
+          <div class="cost-bar-fill" style="width:100%;background:linear-gradient(90deg,#FF6B6B,#cc4444)">
+            <span class="cost-bar-value">$18,000 – $42,000/mo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cost-bar-row">
+        <div class="cost-bar-label">Prior authorization<br>generation</div>
+        <div class="cost-bar-track">
+          <div class="cost-bar-fill" style="width:72%;background:linear-gradient(90deg,#FF6B6B,#cc4444)">
+            <span class="cost-bar-value">$8,000 – $25,000/mo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cost-bar-row">
+        <div class="cost-bar-label">Clinical decision<br>support</div>
+        <div class="cost-bar-track">
+          <div class="cost-bar-fill" style="width:55%;background:linear-gradient(90deg,#FFD93D,#cc9900)">
+            <span class="cost-bar-value">$5,000 – $18,000/mo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cost-bar-row">
+        <div class="cost-bar-label">Medical necessity<br>+ appeals letters</div>
+        <div class="cost-bar-track">
+          <div class="cost-bar-fill" style="width:38%;background:linear-gradient(90deg,#FFD93D,#cc9900)">
+            <span class="cost-bar-value">$3,000 – $12,000/mo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cost-bar-row">
+        <div class="cost-bar-label">Patient intake +<br>triage chat</div>
+        <div class="cost-bar-track">
+          <div class="cost-bar-fill" style="width:24%;background:linear-gradient(90deg,#4A9FFF,#2266cc)">
+            <span class="cost-bar-value">$1,500 – $7,000/mo</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="cost-bar-row">
+        <div class="cost-bar-label">FAQ / patient<br>support chatbot</div>
+        <div class="cost-bar-track">
+          <div class="cost-bar-fill" style="width:14%;background:linear-gradient(90deg,#00D4AA,#009977)">
+            <span class="cost-bar-value">$600 – $3,500/mo</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p>Ambient scribing dominates because it runs on every encounter — and encounters are continuous, not episodic. The Permanente Medical Group's deployment processed roughly <a href="https://permanente.org/analysis-ai-scribes-save-physicians-time-improve-patient-interactions-and-work-satisfaction/" rel="noopener">2.5 million encounters across 7,260 physicians</a> over a 14-month window. At even modest per-encounter token counts, the inference bill alone is the largest single line in a healthcare AI P&amp;L.</p>
+
+    <p>FAQ chatbots sit at the bottom because patient support questions ("how do I refill my prescription," "what does my deductible mean") are highly repetitive. With correct PHI stripping in the cache key, hit rates land near consumer-SaaS norms. Without it, the cache silently leaks PHI and you have a regulatory problem rather than a cost win.</p>
+
+    <p>For the broader picture of how these numbers fit into your full AI cost structure, see <a href="/blog/ai-costs-saas-3x/">why AI costs compound even when LLM prices fall</a> and the <a href="/blog/ai-saas-unit-economics/">unit economics breakdown for AI SaaS</a>.</p>
+
+    <h2>The BAA Map: Which Provider Lets You Do What</h2>
+
+    <p>Not all BAAs are equivalent. The constraints baked into each provider's compliance posture determine which optimization tactics are even available to you.</p>
+
+    <div class="baa-table-wrap" style="overflow-x:auto;">
+    <table class="baa-table">
+      <thead>
+        <tr>
+          <th>Provider</th>
+          <th>BAA Path</th>
+          <th>Prompt Caching Under BAA</th>
+          <th>Watch-Out</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="td-vendor">OpenAI</td>
+          <td>API via ZDR endpoints; request through baa@openai.com. ChatGPT BAA only via Enterprise/Edu sales.</td>
+          <td class="td-partial">Partial — in-memory caching only. Extended (disk-backed) caching is not ZDR-eligible.</td>
+          <td>The 50–90% input discount on long static prompts is unavailable on the cheapest tier of caching.</td>
+        </tr>
+        <tr>
+          <td class="td-vendor">Anthropic</td>
+          <td>First-party API + HIPAA-ready Enterprise plan (introduced Dec 2, 2025). Pre-Dec-2025 BAAs cover API only.</td>
+          <td class="td-partial">Available on API; Enterprise plan coverage requires written confirmation from Anthropic sales.</td>
+          <td>Old BAAs do not auto-extend to the new Enterprise tier — confirm scope before relying on it.</td>
+        </tr>
+        <tr>
+          <td class="td-vendor">AWS Bedrock</td>
+          <td>HIPAA-eligible under AWS BAA. Covers Claude, Llama, and Titan models without separate provider BAAs.</td>
+          <td class="td-yes">Yes — under the same AWS data-handling guarantees.</td>
+          <td>Single-vendor BAA simplifies legal but locks you into Bedrock's regional availability and version cadence.</td>
+        </tr>
+        <tr>
+          <td class="td-vendor">Azure OpenAI</td>
+          <td>HIPAA-eligible under Microsoft Online Services DPA (auto-included with EA/CSP).</td>
+          <td class="td-yes">Yes — but the Realtime audio API is in preview and not in HIPAA scope.</td>
+          <td>Voice-AI products that need Realtime have to fall back to text-only or self-host until Realtime hits GA with HIPAA coverage.</td>
+        </tr>
+        <tr>
+          <td class="td-vendor">Google Vertex AI</td>
+          <td>Requires both the Google Cloud BAA and a project-level regulated-data flag for Vertex/Gemini API workloads.</td>
+          <td class="td-yes">Yes — once the regulated-data flag is set on the project.</td>
+          <td>Consumer Gemini is explicitly out of scope. Confirm the project flag is set before any production traffic.</td>
+        </tr>
+      </tbody>
+    </table>
+    </div>
+
+    <p>The single most common architecture mistake we see in healthcare AI is teams assuming an old API BAA covers a new product surface (Realtime voice, agent loops, the Anthropic Enterprise plan) without re-confirming scope. The cost of finding out you were out of compliance is much higher than the cost of a single email to your provider's legal team.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to see what HIPAA overhead is actually costing per encounter?</strong></p>
+      <p>Preto attributes LLM cost by feature, model, and endpoint — so PHI redaction, BAA-tier model selection, and per-encounter token counts each surface as their own line. One URL change, no PHI ever leaves your infrastructure.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Your Cost Breakdown by Feature</a>
+      <p class="cta-micro">One URL change. See which features cost the most. Free to start.</p>
+    </div>
+
+    <h2>Why the Consumer-AI Caching Math Breaks for You</h2>
+
+    <p>Consumer AI products subsidize their token bills with two cache hit rate sources: provider-side prompt caching on long static system prompts (50–90% off the input portion), and cross-customer response caching for any prompt that's been seen before. Healthcare workloads lose access to both.</p>
+
+    <p><strong>Provider prompt caching:</strong> OpenAI's most aggressive cached-input discount lives in extended (disk-backed) caching, which is not ZDR-eligible. In-memory caching still works under ZDR — but the hit rate depends on consecutive requests against the same prefix within seconds. For ambient scribing where each encounter has a unique patient context, the in-memory hit rate is near zero.</p>
+
+    <p><strong>Cross-customer response caching:</strong> Even on consumer SaaS, sharing a cached response across customers is fine because the prompt was usually content the user typed, not data about another user. In healthcare, every prompt contains protected information about a specific patient. The "two patients with similar symptoms" case still cannot share a cache entry because the input contains identifying context.</p>
+
+    <p>The architectural workaround is to push caching one layer up — into your application — and to cache <em>de-identified analytical schemas</em> rather than raw responses.</p>
+
+    <h2>Three Patterns That Work Inside the Constraints</h2>
+
+    <p><strong>1. Schema-level result caching for repetitive document workflows</strong></p>
+
+    <p>Prior authorization letters follow templates. So do appeal letters, medical necessity justifications, and structured clinical notes. The variable content is patient-specific; the schema (sections, required clinical evidence types, payer-specific phrasing) is not. Cache the structured plan that a model produces — "for ICD-10 code X with this evidence pattern, the letter needs sections A, B, C with these supporting citations" — and then have a cheaper model fill in the patient-specific blanks. Typical reduction: 40–60% on the per-document cost without changing the output quality.</p>
+
+    <p><strong>2. Cascade routing for patient triage</strong></p>
+
+    <p>Patient intake and triage workflows have a long tail of low-acuity questions ("appointment scheduling," "prescription refill timing") and a small head of high-acuity cases that need careful reasoning. Run a fast classifier first — Haiku 4.5 or GPT-5.4 nano — to detect acuity. Route low-acuity to the cheap model with FAQ-pattern responses; escalate the genuinely clinical questions to Sonnet 4.6 or Opus 4.7. Typical blended cost reduction: 50–70%, with no measurable change in clinical accuracy because the escalation path catches the cases that need it.</p>
+
+    <p><strong>3. PHI tokenization at the proxy layer for cache safety</strong></p>
+
+    <p>The single architectural change that unlocks safe caching is tokenizing PHI at the edge before it reaches the LLM <em>or</em> the cache. Replace patient identifiers, MRNs, names, and dates with consistent tokens (PT_4F2A, MRN_9C1B, DOS_2026Q2). The model still produces clinically correct output. The cache key is computed against the tokenized prompt, so two encounters with similar clinical context but different patients will share a cache entry safely. The detokenization map stays inside your VPC and never enters the cache or the LLM provider's logs.</p>
+
+    <p>This is the same pattern fintech teams use for PCI-DSS compliance — the framework <a href="/blog/ai-costs-fintech/">we covered for cardholder data</a> generalizes cleanly to PHI.</p>
+
+    <h2>The Compliance Trade-Off Most Teams Get Wrong</h2>
+
+    <p>The instinct under HIPAA is to default to the most capable model on every call ("we can't afford a hallucination on clinical content"). The math says otherwise: a tiered architecture with cheap models for classification and capable models for reasoning has lower hallucination rates in production than a single-capable-model architecture, because the cheap model handles the cases where the capable model would have over-reasoned and the capable model handles the cases where the cheap model would have under-reasoned. Cost goes down. Quality goes up. The constraint to optimize against is not "how do we pay less" — it's "where in the workflow does each model belong."</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Which LLM API providers offer HIPAA Business Associate Agreements in 2026?</summary>
+        <div class="faq-answer">
+          OpenAI signs BAAs against the API but only via Zero Data Retention endpoints — request through baa@openai.com. Anthropic offers BAAs on the first-party API and on the HIPAA-ready Enterprise plan introduced Dec 2, 2025; pre-existing BAAs cover only the API tier. AWS Bedrock is HIPAA-eligible under the AWS BAA, which extends to Claude, Llama, and Titan models. Azure OpenAI is HIPAA-eligible under the Microsoft Online Services DPA, but the Realtime audio API is still in preview and not in scope. Google Vertex AI / Gemini requires both the Google Cloud BAA and a project-level regulated-data flag.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Why does HIPAA increase LLM API costs?</summary>
+        <div class="faq-answer">
+          Four cost layers stack on top of the base token bill: PHI redaction adds an extra inference pass (~$10/M characters on Comprehend Medical), ZDR endpoints disqualify extended prompt caching where the 50–90% input discount lives, per-patient context cannot be shared across customers (collapsing cross-request cache hit rates), and audit logging requirements inflate storage and tracking infrastructure. Combined, these layers commonly run 60–120% above the equivalent unconstrained workload.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What does ambient medical scribing actually cost per encounter?</summary>
+        <div class="faq-answer">
+          Vendors do not publish per-encounter token counts. Public pricing puts enterprise scribing in the $600–800 per provider per month range. The Permanente Medical Group processed roughly 2.5 million encounters across 7,260 physicians (October 2023 to December 2024), saving an estimated 16,000 documentation hours. Suki AI customers including Rush, McLeod, and FMOL report an average $1,223 per provider per month in incremental revenue, with Rush specifically seeing a 5.5 percentage point lift in same-day chart closure.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Can healthcare AI use prompt caching while staying HIPAA-compliant?</summary>
+        <div class="faq-answer">
+          Partially. OpenAI's in-memory prompt caching is compatible with ZDR, but extended disk-backed caching — where the deepest discount lives — is not ZDR-eligible. Anthropic prompt caching is available on the API; Enterprise plan coverage should be confirmed in writing with sales. The architectural workaround is to cache de-identified extraction schemas at the application layer and tokenize PHI at the proxy layer so cache keys are computed against patient-safe tokens.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is the largest LLM cost driver in healthcare SaaS?</summary>
+        <div class="faq-answer">
+          Volume-driven workloads dominate. Ambient scribing runs on every encounter, prior authorization scales with payer interactions, and compliance review fans out per claim. Clinical decision support is mid-tier on monthly spend because it triggers per-query rather than per-encounter, but it requires the highest-capability models. Patient-facing chatbots are typically lowest cost because FAQ-style queries cache well — provided PHI is correctly stripped from cache keys.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>See which healthcare AI features are driving your LLM bill.</h3>
+      <p>Preto attributes cost by feature, model, and endpoint in real time — so ambient scribing, prior auth, and CDS each show their own cost line. Deploy in your own VPC for ZDR-equivalent guarantees. One URL change, no PHI leaves your perimeter.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Your Cost Breakdown by Feature</a>
+      <p class="cta-trust">Self-hostable. BAA-friendly architecture. Free forever up to 10K requests.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

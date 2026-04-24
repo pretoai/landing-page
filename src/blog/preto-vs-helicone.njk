@@ -1,0 +1,314 @@
+---
+layout: layouts/blog-post.njk
+draft: true
+title: "Preto vs Helicone: Cost Intelligence vs Cost Visibility"
+description: "Helicone shows you what you spent. Preto shows you what to do about it. The honest comparison — including Helicone's actual feature set, the post-March-2026 acquisition status, and when each tool is the right answer."
+ogTitle: "Preto vs Helicone — Cost Intelligence vs Cost Visibility"
+ogDescription: "Helicone is well-built and now in Mintlify maintenance mode. Preto is actively developed and focused on savings recommendations rather than dashboards. Here's the honest comparison and the migration playbook."
+ogImage: /blog/preto-vs-helicone/og-preto-vs-helicone.png
+date: 2026-05-04
+dateModified: 2026-05-04
+articleTag: Competitor Comparison
+readTime: 9 min read
+posthogSlug: preto-vs-helicone
+permalink: /blog/preto-vs-helicone/
+faqItems:
+  - q: "What is the actual difference between Preto and Helicone?"
+    a: "Helicone is an LLM observability platform with proxy-based logging, exact-match caching, prompt management, and a recently-added AI Gateway with cost-based provider routing. It tells you what you spent. Preto is a cost intelligence platform that takes the same proxy approach as a starting point but extends it with AI-driven savings recommendations, projected dollar impact per finding, and active reduction guidance. Helicone shows the dashboard. Preto produces the ranked action list. The difference matters because most teams don't need more dashboards — they need a prioritized list of changes that will reduce the bill, with dollar amounts attached."
+  - q: "Is Helicone still being developed in 2026?"
+    a: "Helicone was acquired by Mintlify on March 3, 2026. According to Helicone's own blog post, services 'remain live for the foreseeable future in maintenance mode' with only security updates, new model support, bug fixes, and performance fixes continuing. Mintlify's announcement states they 'plan to support customers through migration to alternative platforms.' Active feature development has stopped. For existing customers, the platform is stable in the near term. For new buyers, Helicone is not a forward-looking choice — there is no roadmap commitment beyond models, security, and bugs."
+  - q: "When is Helicone the right choice over Preto?"
+    a: "Three honest scenarios. (1) Open-source requirement is hard — Helicone is Apache 2.0 and fully self-hostable behind a firewall; Preto is currently closed-source with open-source on the roadmap. (2) Existing Helicone deployment that's working well — switching costs are real (1–2 sprints of engineering time to migrate dashboards and HQL queries), and if Helicone's exact-match caching plus custom-property attribution plus hard rate limits cover your use case, the migration may not pay back. (3) Strong prompt management workflow — Helicone's versioning, environment promotion (dev/staging/prod), and Experiments features (spreadsheet-style A/B with production data) are mature; Preto does not match this depth today."
+  - q: "Can I use both Preto and Helicone together?"
+    a: "Practically, no. Both tools work as proxy-based base_url replacements — you point your OpenAI client at proxy.helicone.ai or proxy.preto.ai, but not both for the same request. Stacking would mean Helicone-in-front-of-Preto (or vice versa), which doubles proxy hops, breaks attribution, and creates two failure points in the request path. Most teams choose based on current priority: pure observability and prompt management with the Mintlify roadmap caveat (Helicone), or active cost reduction with savings recommendations (Preto). The migration between them is a base_url swap plus a few hours to re-create dashboards and rate limits in the new tool."
+  - q: "How does Preto's cost reduction approach differ from Helicone's caching feature?"
+    a: "Helicone has exact-match caching (hashes URL, body, headers, and a bucket index — header-controlled via Helicone-Cache-Enabled, TTL up to 365 days). It does not have semantic caching. Helicone Gateway has provider-level routing — picking the cheapest provider for a requested model — but does not recommend cross-model substitution (it will not suggest swapping GPT-5 calls to Haiku 4.5). Preto extends both layers: it inspects your traffic and produces ranked recommendations for routing across model families with projected dollar savings per recommendation, identifies semantic-similarity duplicates that exact-match caching misses, and flags system prompt waste, output token bloat, and missing prompt-cache prefixes. The mechanism is similar in shape (proxy + analysis); the output is different (savings actions vs spend dashboards)."
+breadcrumbText: "Preto vs Helicone"
+pageCSS: |
+  .insight-box { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 24px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .insight-box strong { color: var(--white); }
+  .alert-box { background: rgba(255,217,61,0.06); border-left: 3px solid #FFD93D; border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 24px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .alert-box strong { color: #FFD93D; }
+  .vs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 28px 0; }
+  .vs-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 22px 24px; }
+  .vs-card.preto { border-left: 3px solid var(--accent); }
+  .vs-card.heli { border-left: 3px solid #4A9FFF; }
+  .vs-name { font-size: 18px; font-weight: 700; color: var(--white); margin-bottom: 4px; }
+  .vs-tag { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 3px 8px; border-radius: 4px; margin-bottom: 14px; }
+  .vs-card.preto .vs-tag { background: rgba(0,212,170,0.1); color: var(--accent); }
+  .vs-card.heli .vs-tag { background: rgba(74,159,255,0.1); color: #4A9FFF; }
+  .vs-list { color: var(--gray-light); font-size: 14px; line-height: 1.6; padding-left: 18px; margin: 0; }
+  .vs-list li { margin-bottom: 8px; }
+  .feat-table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 13px; }
+  .feat-table th { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gray); padding: 10px 10px; text-align: left; border-bottom: 1px solid var(--border); }
+  .feat-table th.col-preto { color: var(--accent); }
+  .feat-table th.col-heli { color: #4A9FFF; }
+  .feat-table td { padding: 11px 10px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--gray-light); line-height: 1.4; vertical-align: top; }
+  .feat-table tr:last-child td { border-bottom: none; }
+  .feat-table .td-name { color: var(--white); font-weight: 600; }
+  .feat-table .td-yes { color: var(--accent); font-weight: 700; }
+  .feat-table .td-yes-blue { color: #4A9FFF; font-weight: 700; }
+  .feat-table .td-no { color: var(--gray); }
+  .feat-table .td-partial { color: #FFD93D; font-weight: 600; }
+  .migrate-list { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 20px 24px; margin: 24px 0; }
+  .migrate-row { display: flex; gap: 14px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04); align-items: flex-start; }
+  .migrate-row:last-child { border-bottom: none; }
+  .migrate-num { font-family: var(--mono); font-weight: 700; color: var(--accent); flex-shrink: 0; padding-top: 2px; }
+  .migrate-text { color: var(--gray-light); font-size: 14px; line-height: 1.5; }
+  .migrate-text strong { color: var(--white); }
+  @media (max-width: 640px) {
+    .vs-grid { grid-template-columns: 1fr; }
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>Helicone is the most-cited tool in this category. There's a good reason for that — it's well-built, mature, OSS, and has a generous free tier that gets teams to first value in under an hour. The honest version of "why pick Preto over Helicone" starts with acknowledging all of that.</p>
+
+    <p>The honest version also acknowledges what changed in March 2026: Helicone was acquired by Mintlify and is now in maintenance mode. Active feature development has stopped. For existing customers, the platform is stable in the near term. For new buyers choosing today, the question of "where will this tool be in 18 months" has a different answer than it did a quarter ago.</p>
+
+    <p>This post is the comparison that takes both seriously — Helicone's real strengths, Preto's actual differentiation, and the framework for picking the right one for your specific situation.</p>
+
+    <div class="alert-box">
+      <p><strong>Acquisition context (March 3, 2026).</strong> Helicone's <a href="https://www.helicone.ai/blog/joining-mintlify" rel="noopener">own announcement</a> states services "remain live for the foreseeable future in maintenance mode" with only security updates, new model support, bug and performance fixes continuing. <a href="https://www.mintlify.com/blog/mintlify-acquires-helicone" rel="noopener">Mintlify's post</a> says they "plan to support customers through migration to alternative platforms." This isn't a failure — it's a successful exit. But the implication for new buyers is real: roadmap velocity is effectively zero.</p>
+    </div>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Helicone is excellent at observability and prompt management. It tells you what you spent. It is also, as of March 2026, in maintenance mode under Mintlify ownership.<br>
+      <strong>2.</strong> Preto is a cost intelligence tool. It takes the same proxy approach as a base, then extends it with AI-driven savings recommendations and projected dollar impact per finding. The output is a ranked action list, not a dashboard.<br>
+      <strong>3.</strong> Three scenarios where Helicone is still the honest answer: hard open-source requirement, existing deployment that's working, or strong dependency on Helicone's prompt management workflow. For everyone else considering both tools today, Preto is the actively-developed forward-looking choice.</p>
+    </div>
+
+    <h2>The Positioning Difference in One Sentence</h2>
+
+    <div class="vs-grid">
+      <div class="vs-card heli">
+        <div class="vs-name">Helicone</div>
+        <div class="vs-tag">Cost Visibility</div>
+        <p style="color:var(--gray-light);font-size:14px;line-height:1.6;margin:0;">"Build Reliable AI Apps" — route, debug, and analyze. The dashboard tells you total spend, per-request cost, latency, and error rates. You decide what to do next.</p>
+      </div>
+      <div class="vs-card preto">
+        <div class="vs-name">Preto</div>
+        <div class="vs-tag">Cost Intelligence</div>
+        <p style="color:var(--gray-light);font-size:14px;line-height:1.6;margin:0;">"See where every AI dollar goes. Cut 40–60% without changing your code." Ranked action list with projected dollar savings per recommendation. The decision is made for you; the work is to ship the changes.</p>
+      </div>
+    </div>
+
+    <p>Both tools sit in the proxy layer. Both are "one URL change" to integrate. The difference is what happens after the data lands.</p>
+
+    <h2>What Helicone Actually Does (Honestly)</h2>
+
+    <p>The trap in any comparison post is to strawman the alternative. Helicone has real, mature capabilities that should be on the table:</p>
+
+    <ul>
+      <li><strong>Observability and logging:</strong> Requests appear in the dashboard within seconds. HQL query language, segments, sessions, datasets, playground. Mature and battle-tested.</li>
+      <li><strong>Exact-match caching:</strong> Hashes URL + body + headers + bucket index. Header-controlled (<code>Helicone-Cache-Enabled: true</code>), TTL up to 365 days, bucket size up to 20 (higher on enterprise). Note: exact-match only — no semantic caching.</li>
+      <li><strong>Prompt management:</strong> Built-in versioning with rollback, environment promotion (dev/staging/prod), <code>{% raw %}{{hc:name:type}}{% endraw %}</code> variable syntax including in tool schemas, deploy by <code>prompt_id</code> via Gateway. Has Experiments (spreadsheet-style A/B with production data). This is one of the most polished prompt management workflows in the OSS space.</li>
+      <li><strong>Cost attribution:</strong> <code>Helicone-Property-*</code> headers (per-user, per-feature, per-tenant). <code>Helicone-User-Id</code> is a reserved property for per-user analytics. Queryable via API.</li>
+      <li><strong>AI Gateway routing:</strong> Cost-based routing (cheapest provider for the requested model), weighted distribution, P2C+PeakEWMA latency routing, manual fallback chains. <strong>Important caveat:</strong> routes at the <em>provider</em> level for a given model — does not recommend cross-model substitution like "switch from GPT-5 to GPT-5 mini."</li>
+      <li><strong>Hard rate limits with cost units:</strong> Custom Rate Limits supports cost units (<code>u=cents</code>) — e.g., <code>"500;w=3600;u=cents"</code> = $5/hour cap. Per-global, per-user, or per-custom-property. Returns 429 to block. Don't strawman this — Helicone has hard spend caps.</li>
+      <li><strong>Open source:</strong> Apache 2.0, fully self-hostable behind a firewall. Recent self-hosting Docker Compose was rebuilt from 12 → 4 containers. Production Helm chart available.</li>
+      <li><strong>Pricing:</strong> Free 10K req/mo → Pro $79/mo → Team $799/mo (SOC-2 + HIPAA) → Enterprise custom. Startups get 50% off year 1; OSS $100/yr credit; students free.</li>
+    </ul>
+
+    <p>This is a real platform. Anyone who tells you Helicone is "just a logging tool" is selling something.</p>
+
+    <h2>Where Preto Differentiates</h2>
+
+    <p>Preto's wedge isn't observability — it's the layer above observability. Once you have request data, what changes? Helicone's answer is dashboards. Preto's answer is ranked recommendations with dollar amounts.</p>
+
+    <table class="feat-table">
+      <thead>
+        <tr>
+          <th>Capability</th>
+          <th class="col-preto">Preto</th>
+          <th class="col-heli">Helicone</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="td-name">Request logging + dashboards</td>
+          <td class="td-yes">Yes</td>
+          <td class="td-yes-blue">Yes (mature)</td>
+        </tr>
+        <tr>
+          <td class="td-name">Per-feature / per-user cost attribution</td>
+          <td class="td-yes">Yes (auto-detected)</td>
+          <td class="td-yes-blue">Yes (custom property headers)</td>
+        </tr>
+        <tr>
+          <td class="td-name">Hard budget enforcement</td>
+          <td class="td-yes">Yes (per-key, per-feature)</td>
+          <td class="td-yes-blue">Yes (cost-unit rate limits)</td>
+        </tr>
+        <tr>
+          <td class="td-name">Exact-match caching</td>
+          <td class="td-yes">Yes</td>
+          <td class="td-yes-blue">Yes</td>
+        </tr>
+        <tr>
+          <td class="td-name">Semantic caching (embedding-based)</td>
+          <td class="td-yes">Yes</td>
+          <td class="td-no">No (exact-match only)</td>
+        </tr>
+        <tr>
+          <td class="td-name">Cross-model routing recommendations</td>
+          <td class="td-yes">Yes (with projected savings)</td>
+          <td class="td-no">No (provider-level only)</td>
+        </tr>
+        <tr>
+          <td class="td-name">Ranked savings recommendations with $ impact</td>
+          <td class="td-yes">Yes (7-tactic audit)</td>
+          <td class="td-no">No</td>
+        </tr>
+        <tr>
+          <td class="td-name">System prompt waste detection</td>
+          <td class="td-yes">Yes</td>
+          <td class="td-no">No</td>
+        </tr>
+        <tr>
+          <td class="td-name">Prompt-cache prefix audit (auto-detect dynamic content breaks)</td>
+          <td class="td-yes">Yes</td>
+          <td class="td-no">No</td>
+        </tr>
+        <tr>
+          <td class="td-name">Output token bloat detection</td>
+          <td class="td-yes">Yes</td>
+          <td class="td-no">No</td>
+        </tr>
+        <tr>
+          <td class="td-name">Prompt management (versioning, environments, A/B)</td>
+          <td class="td-partial">Basic</td>
+          <td class="td-yes-blue">Yes (mature)</td>
+        </tr>
+        <tr>
+          <td class="td-name">Open source</td>
+          <td class="td-partial">On roadmap</td>
+          <td class="td-yes-blue">Yes (Apache 2.0)</td>
+        </tr>
+        <tr>
+          <td class="td-name">Active feature development in 2026</td>
+          <td class="td-yes">Yes</td>
+          <td class="td-no">Maintenance mode (Mintlify)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>The four rows where Preto is the only "Yes" are the ones that matter for the cost reduction question. The four rows where Helicone is the only "Yes" matter if your priorities are open source, mature prompt management, or staying with an incumbent stack.</p>
+
+    <p>The seven-tactic cost reduction audit is documented in detail in <a href="/blog/reduce-openai-costs/">our analysis of 1M API requests</a> — model routing, prompt caching, semantic caching, system prompt audits, output token reduction, batch API, and budget enforcement. Helicone shows you the data those tactics work against. Preto runs the analysis and surfaces the action list.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want the savings recommendations Preto would generate on your traffic?</strong></p>
+      <p>Run the seven-tactic cost audit on your last 30 days of API data. Output is a ranked list of changes with projected monthly dollar savings per recommendation.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">Start Your Free Cost Audit</a>
+      <p class="cta-micro">Helicone shows what you spent. Preto shows what to do about it.</p>
+    </div>
+
+    <h2>When Helicone Is Still the Right Answer</h2>
+
+    <p>The honest list of scenarios where Helicone wins, even with the maintenance-mode disclosure:</p>
+
+    <p><strong>1. Open-source requirement is a hard constraint.</strong> Helicone is Apache 2.0 and fully self-hostable behind a firewall. The Docker Compose setup is mature, the Helm chart is production-grade, and the community for self-hosting is well-established. Preto is currently closed-source with open-source on the roadmap. If your security or procurement team requires OSS today, this is dispositive.</p>
+
+    <p><strong>2. Existing Helicone deployment that's working.</strong> Switching costs are real. 1–2 sprints of engineering time to migrate dashboards, re-build HQL queries, re-create custom property attributions, re-configure rate limits in the new tool. If Helicone's exact-match caching plus custom-property attribution plus hard rate limits already cover your use case, the migration may not pay back. The cost-reduction recommendations Preto generates are the most likely thing to change the calculus — but only if your bill is large enough that the recommendations meaningfully exceed the migration cost.</p>
+
+    <p><strong>3. Strong dependency on Helicone's prompt management workflow.</strong> Helicone's prompt versioning, environment promotion (dev/staging/prod), variable templating, and Experiments (spreadsheet-style A/B with production data) are mature in a way Preto doesn't currently match. If your team's daily workflow is built around prompt iteration in the Helicone UI, that's a real anchor. Preto's prompt management is functional but not the same depth.</p>
+
+    <h2>The Migration Playbook (If You Decide to Switch)</h2>
+
+    <div class="migrate-list">
+      <div class="migrate-row">
+        <div class="migrate-num">01</div>
+        <div class="migrate-text"><strong>Export your Helicone data.</strong> Helicone offers data export on paid tiers (gated on Hobby). Get a 30-day archive of request logs, properties, and any dashboards you've built. Save these even if you decide not to migrate — they're useful baseline data for any tool you do choose.</div>
+      </div>
+      <div class="migrate-row">
+        <div class="migrate-num">02</div>
+        <div class="migrate-text"><strong>Swap the base_url.</strong> Both tools work as <code>base_url</code> proxies. The application code change is one line — point your OpenAI client at <code>proxy.preto.ai/v1</code> instead of <code>api.helicone.ai/v1</code>. SDK code stays identical.</div>
+      </div>
+      <div class="migrate-row">
+        <div class="migrate-num">03</div>
+        <div class="migrate-text"><strong>Re-create your custom property attribution.</strong> Helicone's <code>Helicone-Property-*</code> headers map to Preto's metadata fields. Tag the same dimensions (user_id, feature, tenant) in the new format. This is usually 1–2 hours of work.</div>
+      </div>
+      <div class="migrate-row">
+        <div class="migrate-num">04</div>
+        <div class="migrate-text"><strong>Re-create your hard rate limits.</strong> Helicone's cost-unit rate limits (e.g., $5/hour cap) map to Preto's per-key budget enforcement. Configure the equivalent caps. Test with a deliberate over-budget request to verify the 429 fires.</div>
+      </div>
+      <div class="migrate-row">
+        <div class="migrate-num">05</div>
+        <div class="migrate-text"><strong>Run the seven-tactic audit.</strong> This is the part that's net-new in the migration — the savings recommendations Preto generates against your historical traffic. Use this as the migration ROI calculation: if the recommendations would save more in month one than the migration cost in engineering time, the switch pays back.</div>
+      </div>
+    </div>
+
+    <p>Stacking both tools is not viable. Both are <code>base_url</code> proxies — using both in the same request path doubles proxy hops, breaks attribution, and creates two failure points. Pick one.</p>
+
+    <h2>The Decision Framework</h2>
+
+    <p>One question, three possible answers.</p>
+
+    <p><strong>What's your primary goal in adopting an LLM cost tool?</strong></p>
+
+    <p>If the answer is <em>"I need to see what we're spending and where"</em> — Helicone is excellent. Mature dashboards, fast time-to-value, OSS, generous free tier. The maintenance-mode caveat applies but doesn't disqualify it for short-term observability needs.</p>
+
+    <p>If the answer is <em>"I need to actually reduce the bill, not just see it"</em> — Preto is the dedicated tool for that. Helicone shows you the data; Preto produces the ranked action list with projected dollar savings. The cost-reduction recommendations are the differentiator.</p>
+
+    <p>If the answer is <em>"I need both"</em> — most teams choose Preto and pair it with a separate, lighter-weight observability layer if they need traces (Langfuse SDK is a common pairing). The combination of Preto for cost intelligence + Langfuse for traces covers both needs without putting two proxies in the request path.</p>
+
+    <p>For the broader category context — what else is in this market and what changed in Q1 2026 — see <a href="/blog/llm-cost-tools-buyers-guide-2026/">our 12-vendor buyer's guide to LLM cost intelligence tools</a>. The acquisition wave changed the calculus for several vendors in this space, not just Helicone.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What is the actual difference between Preto and Helicone?</summary>
+        <div class="faq-answer">
+          Helicone is an LLM observability platform with proxy-based logging, exact-match caching, prompt management, and a recently-added AI Gateway with cost-based provider routing. It tells you what you spent. Preto is a cost intelligence platform that takes the same proxy approach but extends it with AI-driven savings recommendations and projected dollar impact per finding. Helicone shows the dashboard. Preto produces the ranked action list. The difference matters because most teams don't need more dashboards — they need a prioritized list of changes with dollar amounts.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Is Helicone still being developed in 2026?</summary>
+        <div class="faq-answer">
+          Helicone was acquired by Mintlify on March 3, 2026. Helicone's blog states services "remain live for the foreseeable future in maintenance mode" with only security updates, new model support, bug and performance fixes continuing. Mintlify states they "plan to support customers through migration to alternative platforms." Active feature development has stopped. For existing customers, the platform is stable. For new buyers, Helicone is not a forward-looking choice — there is no roadmap commitment beyond models, security, and bugs.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>When is Helicone the right choice over Preto?</summary>
+        <div class="faq-answer">
+          Three scenarios. (1) Open-source requirement is hard — Helicone is Apache 2.0 and fully self-hostable; Preto is currently closed-source with OSS on the roadmap. (2) Existing Helicone deployment that's working — switching costs are real (1–2 sprints to migrate dashboards and HQL queries), and if Helicone's exact-match caching + custom-property attribution + hard rate limits cover your use case, the migration may not pay back. (3) Strong dependency on Helicone's mature prompt management workflow (versioning, environment promotion, Experiments).
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Can I use both Preto and Helicone together?</summary>
+        <div class="faq-answer">
+          Practically, no. Both work as proxy-based base_url replacements — point your OpenAI client at proxy.helicone.ai or proxy.preto.ai, but not both for the same request. Stacking would mean Helicone-in-front-of-Preto (or vice versa), which doubles proxy hops, breaks attribution, and creates two failure points. Most teams choose based on current priority: pure observability with the Mintlify roadmap caveat (Helicone), or active cost reduction with savings recommendations (Preto).
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How does Preto's cost reduction differ from Helicone's caching?</summary>
+        <div class="faq-answer">
+          Helicone has exact-match caching (hashes URL + body + headers + bucket index, header-controlled, TTL up to 365 days). No semantic caching. Helicone Gateway has provider-level routing — picks cheapest provider for a requested model — but does not recommend cross-model substitution (won't suggest swapping GPT-5 calls to Haiku 4.5). Preto extends both: ranked recommendations for routing across model families with projected dollar savings, semantic-similarity duplicates that exact-match misses, system prompt waste, output token bloat, and missing prompt-cache prefixes. Same shape (proxy + analysis); different output (savings actions vs spend dashboards).
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Run the cost audit on your traffic in 15 minutes.</h3>
+      <p>Preto pulls your last 30 days of API requests, runs the seven-tactic audit (model routing, caching, prompt audit, output reduction, batch, budget enforcement), and surfaces ranked recommendations with projected monthly dollar savings. Compare it side-by-side with what your current tool tells you.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">Start Your Free Cost Audit</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

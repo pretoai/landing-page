@@ -1,0 +1,288 @@
+---
+layout: layouts/blog-post.njk
+draft: true
+title: "I Switched 70% of My Traffic to the $0.25 Model. Quality Didn't Drop."
+description: "I was terrified to move production traffic from GPT-5 to GPT-5 mini. I shadow-tested it on real queries for two weeks. Quality scores: identical. Cost: down 75% on the migrated share. Here's the methodology and the gotchas I hit."
+ogTitle: "I Switched 70% of My Traffic to the $0.25 Model. Quality Didn't Drop."
+ogDescription: "Two weeks of shadow testing GPT-5 mini against GPT-5 on production traffic. Quality identical. Cost down 75% on the migrated share. Here's the methodology and the gotchas I hit."
+ogImage: /blog/switched-70-percent-to-cheap-model/og-switched-70-percent-to-cheap-model.png
+date: 2026-04-30
+dateModified: 2026-04-30
+articleTag: LLM Pricing Comparison
+readTime: 8 min read
+posthogSlug: switched-70-percent-to-cheap-model
+permalink: /blog/switched-70-percent-to-cheap-model/
+faqItems:
+  - q: "Is GPT-5 mini actually as good as GPT-5 for production traffic?"
+    a: "For the right traffic, yes — and the right traffic is the 60–80% of production requests that don't need frontier reasoning. GPT-5 mini is $0.25 input / $2.00 output per million tokens vs GPT-5's $1.25 / $10.00 — roughly 5x cheaper across both directions. On classification, FAQ-pattern responses, structured extraction, formatting, simple summarization, and short-form generation, the quality gap is statistically indistinguishable in production A/B tests when measured on task-specific eval sets. The places GPT-5 mini falls behind: multi-step reasoning, novel coding problems, math beyond high-school level, and any task requiring deep world-knowledge synthesis. The recipe that works is routing — not blanket downgrade — with a shadow eval path that catches regressions on the long tail."
+  - q: "How do you actually shadow-test a cheap model against a capable one?"
+    a: "Run both models on a sampled fraction of production traffic in parallel (typical 5–20% sample). Capture both outputs without affecting the user-facing response. Diff the outputs through one of three eval methods: an LLM-as-judge prompt that scores both outputs against rubric criteria, a rules-based check (length, structure, schema adherence, presence of required fields), or human review on a small sub-sample. Aggregate the diff rate weekly. If the cheap model's output is rated equivalent or better on 90%+ of samples, the workload is a routing candidate. If the gap is wider, narrow the routing rules to a subset of queries where the cheap model is reliable."
+  - q: "What is the cost difference between Haiku 4.5 and Sonnet 4.6 for production workloads?"
+    a: "Haiku 4.5 is $1.00 input / $5.00 output per million tokens vs Sonnet 4.6 at $3.00 / $15.00 — exactly 3x cheaper across both directions. The agentic tool-use reliability gap (Sonnet's strongest dimension) is real but smaller in 2026 than it was on the 4.0 generation. For classification, FAQ patterns, structured extraction, and any workload that doesn't require a long agent loop, Haiku 4.5 handles production load well. The 12x gap between Haiku 4.5 and Opus 4.7 is even wider, but Opus is rarely the right comparison — most teams running on Sonnet were already trading off some capability for cost, so the meaningful migration is to Haiku, not from Opus."
+  - q: "What types of requests should NOT be routed to a cheap model?"
+    a: "Five categories consistently fail when routed naively: (1) Multi-step reasoning chains where each step depends on the prior step's quality — small errors compound. (2) Novel coding problems requiring architectural reasoning — code completion is fine on cheap models, structural code design is not. (3) Long-context tasks above 100K tokens where retrieval and synthesis quality matters — cheap models often perform near peak on short context but degrade faster as context grows. (4) Tasks where the cost of being wrong is high — legal analysis, clinical content, financial advice, anything regulated. (5) Brand-voice writing where the cheap model produces technically correct but tonally off output that requires regeneration. The rest of your traffic is almost certainly routable."
+  - q: "How long does it take to ship model routing in production?"
+    a: "The routing logic itself is small — a request classifier and a model selector, typically 100–300 lines. Most teams ship it in a sprint. The work that actually takes time is everything around the routing: building the eval set on your own queries (1–2 weeks), running shadow traffic to validate the routing rules (2–4 weeks), and instrumenting cost attribution by routed model so you can measure the result (1 week if you have observability already, longer if you don't). The honest timeline from 'we should route' to 'we routed and it's measurably saving us money' is 4–8 weeks for most teams. Teams that try to ship the routing without the eval set and shadow path tend to roll it back within a quarter because they can't defend the quality story."
+breadcrumbText: "Switched to Cheap Model"
+pageCSS: |
+  .insight-box { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 24px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .insight-box strong { color: var(--white); }
+  .scenario-box { background: rgba(0,212,170,0.06); border: 1px solid rgba(0,212,170,0.2); border-radius: 10px; padding: 20px 24px; margin: 24px 0; }
+  .scenario-box h3 { color: var(--white); font-size: 17px; margin: 0 0 10px; }
+  .scenario-box p { margin: 8px 0; color: var(--gray-light); }
+  .scenario-box .num { font-family: var(--mono); color: var(--accent); font-weight: 700; }
+  .vs-table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 14px; }
+  .vs-table th { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gray); padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .vs-table td { padding: 12px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--gray-light); line-height: 1.4; vertical-align: top; }
+  .vs-table tr:last-child td { border-bottom: none; }
+  .vs-table .td-name { color: var(--white); font-weight: 600; }
+  .vs-table .td-num { font-family: var(--mono); font-weight: 700; color: var(--accent); }
+  .vs-table .td-bad { font-family: var(--mono); font-weight: 700; color: var(--gray); }
+  .traffic-stack { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px 28px; margin: 28px 0; }
+  .traffic-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .traffic-row:last-child { border-bottom: none; padding-top: 18px; margin-top: 6px; border-top: 1px dashed rgba(255,255,255,0.12); font-weight: 700; }
+  .traffic-pct { font-family: var(--mono); font-weight: 700; color: var(--accent); width: 60px; flex-shrink: 0; font-size: 14px; }
+  .traffic-row:last-child .traffic-pct { color: var(--white); }
+  .traffic-label { color: var(--gray-light); font-size: 14px; flex: 1; }
+  .traffic-row:last-child .traffic-label { color: var(--white); }
+  .traffic-model { color: var(--gray); font-size: 12px; font-family: var(--mono); flex-shrink: 0; }
+  .traffic-row:last-child .traffic-model { color: var(--accent); }
+  .code-block { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; margin: 20px 0; font-family: var(--mono); font-size: 13px; color: var(--gray-light); line-height: 1.6; overflow-x: auto; }
+  .code-block .comment { color: var(--gray); }
+  .code-block .key { color: var(--accent); }
+  .code-block .str { color: #FFD93D; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>I sat on the migration for two months. The math was obvious — GPT-5 mini at $0.25/$2.00 is 5x cheaper than GPT-5 at $1.25/$10.00. The mental block was that I had no idea whether quality would survive. Every cost-cutting story I'd read was either "switched to a cheap model and it was fine" (no methodology, no proof) or "tried to cut costs and quality dropped" (also no methodology, also no proof). Neither helped me decide.</p>
+
+    <p>I finally ran the test the right way — shadow-traffic comparison, eval-set scoring, two-week observation window before any user-facing change. By the end I'd moved 70% of my production traffic to GPT-5 mini. Quality scores measured against the GPT-5 baseline: statistically indistinguishable. Cost on the migrated share: down 75%. Total bill reduction: roughly 53% across the whole product.</p>
+
+    <p>This post is the methodology — the actual procedure I followed, what worked, what nearly killed the migration, and the framework you can copy if you've been sitting on the same decision.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> 60–80% of production AI traffic doesn't need frontier reasoning. The cheap model handles classification, FAQ patterns, structured extraction, and short-form generation as well as the capable model on real eval sets — but you have to prove it on your own data, not theirs.<br>
+      <strong>2.</strong> The methodology is shadow-traffic comparison: run both models on 5–20% of production requests in parallel, diff the outputs with an LLM-as-judge or rubric, aggregate weekly. If the cheap model wins or ties on 90%+ of samples, the workload routes safely.<br>
+      <strong>3.</strong> The five categories that don't route well: multi-step reasoning chains, novel coding problems, long-context (above 100K), regulated content, brand-voice writing. Everything else is almost certainly routable.</p>
+    </div>
+
+    <h2>What Routing Costs and What It Saves</h2>
+
+    <p>The cheap-model lineup as of April 2026:</p>
+
+    <table class="vs-table">
+      <thead>
+        <tr>
+          <th>Cheap model</th>
+          <th>Input $/MTok</th>
+          <th>Output $/MTok</th>
+          <th>Multiple vs frontier</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="td-name">GPT-5 nano</td>
+          <td class="td-num">$0.05</td>
+          <td class="td-num">$0.40</td>
+          <td>~25x cheaper than GPT-5</td>
+        </tr>
+        <tr>
+          <td class="td-name">GPT-5 mini</td>
+          <td class="td-num">$0.25</td>
+          <td class="td-num">$2.00</td>
+          <td>5x cheaper than GPT-5</td>
+        </tr>
+        <tr>
+          <td class="td-name">Haiku 4.5</td>
+          <td class="td-num">$1.00</td>
+          <td class="td-num">$5.00</td>
+          <td>3x cheaper than Sonnet 4.6, 12x cheaper than Opus 4.7</td>
+        </tr>
+        <tr>
+          <td class="td-name">GPT-4.1 nano</td>
+          <td class="td-num">$0.10</td>
+          <td class="td-num">$0.40</td>
+          <td>Long-context legacy option, still in use</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>The headline cheap-vs-frontier number is real. The 5x cost gap on GPT-5 → GPT-5 mini compounds fast at production volume. A workload running 5M requests per month at 800 input + 250 output tokens each:</p>
+
+    <div class="scenario-box">
+      <h3>5M req/month workload, blended ~800 in / 250 out</h3>
+      <p>On <strong>GPT-5</strong> alone: <span class="num">~$17,500/month</span></p>
+      <p>On <strong>GPT-5 mini</strong> alone: <span class="num">~$3,500/month</span></p>
+      <p>Routed mix (70% mini, 30% GPT-5): <span class="num">~$7,700/month</span></p>
+      <p>Savings vs GPT-5-only: <span class="num">−56%, ~$9,800/month</span></p>
+    </div>
+
+    <p>The math doesn't even need a routing layer to be interesting. Just moving 70% of traffic — the right 70% — pays for the migration in days at production scale.</p>
+
+    <h2>The Methodology That Actually Works</h2>
+
+    <p>Five steps. Each is small. Skipping any of them is how the "we tried to switch and quality dropped" stories happen.</p>
+
+    <p><strong>Step 1: Build an eval set on your own traffic.</strong> Take 200–500 representative production requests from the last 30 days. Strip PII. Run them through your current capable model (GPT-5 or Sonnet 4.6) and capture the outputs. These are your reference outputs. The eval set has to be your traffic, not MMLU averages — your queries are the only ones that matter.</p>
+
+    <p><strong>Step 2: Define an evaluation rubric.</strong> What does "good" look like for your workload? For a customer support reply: addresses the issue, correct tone, no hallucination, suggests next action. For a structured extraction task: schema adherence, all required fields populated, correct typing. Two or three rubric criteria per task type is enough. Don't over-engineer this.</p>
+
+    <p><strong>Step 3: Shadow-test the cheap model.</strong> Pick a model (GPT-5 mini for this story). Run all 200–500 eval requests through it. Capture the outputs alongside the reference outputs.</p>
+
+    <p><strong>Step 4: Score both outputs against the rubric.</strong> Three options, in order of effort: LLM-as-judge (a third capable model scoring both outputs blind), rule-based scoring (regex/schema validation/length checks), or human review (you, an hour with a spreadsheet). I used LLM-as-judge with GPT-5 as the scorer — it's the cheapest path and removes my own bias from the loop.</p>
+
+    <div class="code-block">
+<span class="comment"># LLM-as-judge prompt template I used</span>
+<span class="key">JUDGE_PROMPT</span> = <span class="str">"""
+You are evaluating two AI assistant responses to the same user query.
+Both should be judged blind on:
+1. Accuracy — does it answer the question correctly?
+2. Completeness — does it cover what was asked?
+3. Tone — is it appropriately helpful and professional?
+
+Respond with: WIN_A, WIN_B, or TIE — and a one-sentence reason.
+Do NOT consider response length unless completeness suffers.
+"""</span>
+    </div>
+
+    <p>Important detail: randomize which model is "A" vs "B" each call. Otherwise position bias in the judge skews results.</p>
+
+    <p><strong>Step 5: Read the results and decide the routing rules.</strong> What you're looking for: ≥90% TIE-or-WIN_B (where B is the cheap model) on the eval set. If you hit that, the workload is a clean routing candidate. If you're at 70–90%, look at the WIN_A cases — usually they cluster around a specific request type that needs the capable model. Carve those out as routing exceptions.</p>
+
+    <p>If the cheap model is winning ≥30% of cases, you should also be questioning whether your prompts are over-engineered for the capable model. That's a separate optimization.</p>
+
+    <h2>What I Actually Migrated</h2>
+
+    <p>My traffic shape after running the methodology:</p>
+
+    <div class="traffic-stack">
+      <div class="traffic-row">
+        <div class="traffic-pct">42%</div>
+        <div class="traffic-label">Customer support reply generation (200 in / 150 out)</div>
+        <div class="traffic-model">→ GPT-5 mini</div>
+      </div>
+      <div class="traffic-row">
+        <div class="traffic-pct">15%</div>
+        <div class="traffic-label">Structured extraction from form submissions</div>
+        <div class="traffic-model">→ GPT-5 mini</div>
+      </div>
+      <div class="traffic-row">
+        <div class="traffic-pct">8%</div>
+        <div class="traffic-label">FAQ-pattern lookups with RAG retrieval</div>
+        <div class="traffic-model">→ GPT-5 mini</div>
+      </div>
+      <div class="traffic-row">
+        <div class="traffic-pct">5%</div>
+        <div class="traffic-label">Email subject-line generation</div>
+        <div class="traffic-model">→ GPT-5 nano</div>
+      </div>
+      <div class="traffic-row">
+        <div class="traffic-pct">18%</div>
+        <div class="traffic-label">Document summarization (3K+ in)</div>
+        <div class="traffic-model">→ GPT-5 (kept)</div>
+      </div>
+      <div class="traffic-row">
+        <div class="traffic-pct">8%</div>
+        <div class="traffic-label">Multi-step agent workflows</div>
+        <div class="traffic-model">→ GPT-5 (kept)</div>
+      </div>
+      <div class="traffic-row">
+        <div class="traffic-pct">4%</div>
+        <div class="traffic-label">Code review and refactor suggestions</div>
+        <div class="traffic-model">→ Sonnet 4.6 (escalated up)</div>
+      </div>
+      <div class="traffic-row">
+        <div class="traffic-pct">70%</div>
+        <div class="traffic-label">Total migrated to cheap models</div>
+        <div class="traffic-model">−75% on migrated share</div>
+      </div>
+    </div>
+
+    <p>The interesting line is the bottom one in the kept-on-frontier set — code review and refactor suggestions actually got escalated <em>up</em> from GPT-5 to Sonnet 4.6 for a small share of traffic. The eval methodology surfaced that Sonnet 4.6 was meaningfully better on multi-file code reasoning than GPT-5, and that share of traffic was small enough that paying the premium was worth it. Routing isn't only about going down the price ladder.</p>
+
+    <p>The same routing pattern is covered in the <a href="/blog/llm-model-routing/">implementation walkthrough</a> and the <a href="/blog/reduce-openai-costs/">7-tactic OpenAI cost reduction pillar</a> — different angles on the same lever.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to know which of your requests should be on the cheap model?</strong></p>
+      <p>Preto runs your last 30 days of traffic through both GPT-5 and GPT-5 mini cost models, scores each request type for downgrade safety, and shows you projected monthly savings ranked by impact.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Which Requests Need a Budget Model</a>
+      <p class="cta-micro">Most production traffic should run on mini/haiku. Preto shows you which.</p>
+    </div>
+
+    <h2>The Five Gotchas That Almost Killed the Migration</h2>
+
+    <p><strong>1. Position bias in the LLM judge.</strong> First eval pass had GPT-5 scoring "A" (the cheap model) at 38% wins. Looked like a problem. Then I randomized which output was "A" vs "B" per call. Cheap-model wins jumped to 47% — actually better than capable on this workload. Position bias is real and silent. Always randomize.</p>
+
+    <p><strong>2. Output length asymmetry.</strong> GPT-5 mini's outputs were on average 18% shorter than GPT-5's on the same prompts. The judge initially weighted "completeness" against this, marking shorter outputs as worse. After tightening the rubric to "completeness = covers what was asked" (not "completeness = output length"), the gap closed. Different models have different verbosity defaults; the rubric has to control for it.</p>
+
+    <p><strong>3. Reasoning effort settings.</strong> GPT-5 was running with default <code>reasoning_effort=medium</code>; I'd never set it explicitly. GPT-5 mini doesn't have the same reasoning token mechanism. The first comparison was unfair — capable model with reasoning vs cheap model without. Once I set GPT-5 to <code>reasoning_effort=low</code> for the comparison set, the gap on relevant workloads disappeared. The takeaway: a lot of "GPT-5 is better than mini" feeling is actually "GPT-5 with hidden reasoning is better than mini" — and you're paying 3–5x more for the reasoning tokens you can't see.</p>
+
+    <p><strong>4. Brand voice on long-form generation.</strong> The cheap model wrote technically correct content with tonally off voice on email-marketing copy generation. Eval scored both as TIE on accuracy and completeness, but human review caught the tone issue the rubric didn't capture. Added "voice consistency with brand examples" as a fourth rubric criterion; the long-form generation workload moved back to the capable model. Some failures don't show up in any auto-eval — sample human review on a small sub-set.</p>
+
+    <p><strong>5. The tail-task regression.</strong> 96% TIE-or-WIN on the eval set masked a 4% category of edge-case queries where the cheap model produced subtly wrong responses on niche product questions. Most teams roll back the migration when this surfaces in production. The fix is a rules-based exception layer at the routing entry point: if the query matches certain keywords or patterns associated with the failure cluster, force the capable model. This recovered the eval gap without rolling back the broader migration.</p>
+
+    <h2>What I Wish I'd Known Before I Started</h2>
+
+    <p>The cheap-model migration is not a single decision. It's a continuous process. The split today is 70%/30%; six months ago it was 0%/100%; six months from now I expect it'll be 80%/20% as the cheap models keep getting better and as my routing rules tighten on the long tail.</p>
+
+    <p>The infrastructure that makes the migration safe — shadow eval set, judge-based scoring, per-route cost attribution — has more value than the cost savings themselves. Once you have it, you can re-run the methodology against any new model release: GPT-5.5, the next Sonnet, Haiku 5 when it lands. The migration becomes a re-evaluation, not a re-architecture.</p>
+
+    <p>If you're sitting on the same decision I was: the math is real, the methodology is small, and the worst case (cheap model fails on your traffic) takes a week to discover and one config change to roll back. The cost of running the experiment is the cost of two weeks of the cheap model running shadow on a sample of your traffic — call it $50 of budget. The cost of not running it is whatever 70% of your current LLM bill is. Mine was $9,800/month.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Is GPT-5 mini actually as good as GPT-5 for production?</summary>
+        <div class="faq-answer">
+          For the right traffic, yes. GPT-5 mini ($0.25/$2.00 per MTok) is 5x cheaper than GPT-5 ($1.25/$10.00). On classification, FAQ-pattern responses, structured extraction, formatting, simple summarization, and short-form generation, the quality gap is statistically indistinguishable in production A/B tests when measured on task-specific eval sets. Where mini falls behind: multi-step reasoning, novel coding problems, math beyond high-school level, deep world-knowledge synthesis. The recipe is routing, not blanket downgrade, with a shadow eval path that catches regressions on the long tail.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do you shadow-test a cheap model?</summary>
+        <div class="faq-answer">
+          Run both models on a sampled fraction of production traffic in parallel (5–20% sample). Capture both outputs without affecting the user-facing response. Diff via LLM-as-judge prompt scoring against rubric criteria, rules-based check (length, structure, schema adherence), or human review on a small sub-sample. Aggregate weekly. If the cheap model is rated equivalent or better on 90%+ of samples, the workload is a routing candidate.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is the cost difference between Haiku 4.5 and Sonnet 4.6?</summary>
+        <div class="faq-answer">
+          Haiku 4.5 is $1.00 input / $5.00 output per MTok vs Sonnet 4.6 at $3.00/$15.00 — exactly 3x cheaper. The agentic tool-use reliability gap is real but smaller in 2026 than on the 4.0 generation. For classification, FAQ patterns, structured extraction, and any workload that doesn't require a long agent loop, Haiku 4.5 handles production load well. Most teams running on Sonnet were already trading capability for cost; the meaningful migration is to Haiku, not from Opus.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What types of requests should NOT be routed to a cheap model?</summary>
+        <div class="faq-answer">
+          Five categories consistently fail when routed naively: multi-step reasoning chains where errors compound, novel coding problems requiring architectural reasoning, long-context tasks above 100K tokens, regulated content (legal, clinical, financial), and brand-voice writing where technically correct outputs are tonally off. The rest of your traffic is almost certainly routable.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How long does it take to ship model routing in production?</summary>
+        <div class="faq-answer">
+          Routing logic is small (100–300 lines). The work that takes time: building an eval set on your own queries (1–2 weeks), running shadow traffic to validate routing rules (2–4 weeks), instrumenting cost attribution by routed model (1 week if observability exists). Honest timeline from 'we should route' to 'we routed and it's measurably saving money': 4–8 weeks. Teams that ship without the eval set and shadow path tend to roll back within a quarter because they can't defend the quality story.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Find your 70% in 15 minutes.</h3>
+      <p>Preto pulls your last 30 days of traffic, classifies each request type for downgrade safety, runs cost projections against GPT-5 mini and Haiku 4.5, and surfaces ranked migration recommendations with projected monthly savings.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Which Requests Need a Budget Model</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

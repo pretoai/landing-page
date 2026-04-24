@@ -1,0 +1,290 @@
+---
+layout: layouts/blog-post.njk
+title: "Your Cost-Per-Request Is the Number You Should Be Losing Sleep Over"
+description: "Total LLM spend tells you what you owe. Cost-per-request tells you whether your product makes economic sense. Here's how to calculate it across tokens, retries, infrastructure, and the multi-call workflows that hide most of the bill."
+ogTitle: "Your Cost-Per-Request Is the Number You Should Be Losing Sleep Over"
+ogDescription: "Token cost is roughly half of what a request actually costs you. Retries, multi-call workflows, RAG infra, and engineering time make up the rest. Here's the full math — and the metric most founders are missing."
+ogImage: /blog/cost-per-request/og-cost-per-request.png
+date: 2026-04-17
+dateModified: 2026-04-17
+articleTag: AI Unit Economics
+readTime: 9 min read
+posthogSlug: cost-per-request
+permalink: /blog/cost-per-request/
+faqItems:
+  - q: "What is the difference between cost per token and cost per request?"
+    a: "Cost per token is the unit price your provider bills you — roughly $1.25/$10 per million tokens for GPT-5, $3/$15 for Claude Sonnet 4.6. Cost per request is the all-in cost to serve one user-facing interaction, which includes the visible LLM call plus retries, multi-call agentic loops, RAG infrastructure (vector DB queries, embedding generation), and any function-calling chain that fans out from the original request. Token cost is typically 40–60% of total request cost in production. Teams that budget on token cost alone consistently under-forecast by 1.5–3x."
+  - q: "How do you calculate cost per request including retries and tool calls?"
+    a: "Track three separate metrics per user-facing request: (1) Direct token cost across every LLM call triggered by the request — original call plus all internal evaluation, judge, retry, and tool-handler calls. (2) Infrastructure cost — vector DB queries for RAG, embedding generation, proxy compute, log writes. (3) Failure cost — full token cost of any call that produced an unusable output and was retried or regenerated. Sum the three, divide by user-facing request count. The cleanest implementation propagates a single request_id through every internal call so you can aggregate after the fact rather than estimating."
+  - q: "What is a typical cost per request for a production AI application?"
+    a: "Reported ranges vary by use case. Simple RAG lookups run $0.001–$0.005 per query. Complex agent workflows run $0.01–$0.05. AI-resolved support tickets benchmark at around $0.99 per resolution (Intercom Fin), $2.00 per conversation (Salesforce Agentforce), and $0.60–$1.27 across Gorgias tiers. AI invoice processing runs about $2.36 per invoice versus roughly $22.75 manual. The number you actually care about is your own per-request cost relative to the revenue it generates — not an industry average."
+  - q: "Why do agentic workflows blow up cost per request so dramatically?"
+    a: "An agent loop can fan out to 5–50 LLM calls per user-facing action, with the majority being internal evaluation, judge, and tool-handler calls rather than the visible response. A 50-turn Claude Sonnet 4.5 session benchmarks around $0.90; running 100 of those per hour is $2,100 per day. The amplification gets worse when retry logic is added: a documented April 2026 incident saw an agent instructed to 'keep trying until it works' loop on a 429 rate limit for 63 hours, burning $4,200 against an expected $50 budget. Without per-request budget caps enforced at the proxy or orchestration layer, the worst-case cost is unbounded."
+  - q: "What metric should I track instead of total monthly LLM spend?"
+    a: "Three metrics, weekly: cost per active user (the per-DAU number, not per-MAU — power users distort blended figures), cost as percentage of revenue (target below 20%; above 30% needs active intervention), and cost per unit of delivered value relevant to your product (cost per resolved ticket, cost per qualified lead, cost per code suggestion accepted, cost per generated document). Total monthly spend is a lagging indicator. The three above are leading indicators of margin pressure."
+breadcrumbText: "Cost Per Request"
+pageCSS: |
+  .cost-stack { margin: 32px 0; background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 24px; }
+  .cost-stack-row { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .cost-stack-row:last-child { border-bottom: none; padding-top: 18px; margin-top: 6px; border-top: 1px dashed rgba(255,255,255,0.12); }
+  .cost-stack-label { width: 200px; color: var(--gray-light); font-size: 14px; flex-shrink: 0; }
+  .cost-stack-row:last-child .cost-stack-label { color: var(--white); font-weight: 700; }
+  .cost-stack-bar-track { flex: 1; background: rgba(255,255,255,0.04); height: 22px; border-radius: 4px; overflow: hidden; }
+  .cost-stack-bar-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding: 0 8px; }
+  .cost-stack-value { font-family: var(--mono); font-size: 12px; font-weight: 700; color: #fff; white-space: nowrap; }
+  .insight-box { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 24px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .insight-box strong { color: var(--white); }
+  .incident-box { background: rgba(255,107,107,0.06); border-left: 3px solid #FF6B6B; border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 24px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .incident-box strong { color: #FF6B6B; }
+  .cpr-table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 14px; }
+  .cpr-table th { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gray); padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .cpr-table td { padding: 12px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--gray-light); line-height: 1.4; vertical-align: top; }
+  .cpr-table tr:last-child td { border-bottom: none; }
+  .cpr-table .td-name { color: var(--white); font-weight: 500; }
+  .cpr-table .td-cost { font-family: var(--mono); font-weight: 700; color: var(--accent); }
+  .code-block { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; margin: 20px 0; font-family: var(--mono); font-size: 13px; color: var(--gray-light); line-height: 1.6; overflow-x: auto; }
+  .code-block .comment { color: var(--gray); }
+  .code-block .key { color: var(--accent); }
+  .code-block .str { color: #FFD93D; }
+  @media (max-width: 640px) {
+    .cost-stack-label { width: 130px; font-size: 13px; }
+    .cost-stack-row { flex-wrap: wrap; }
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>You know your monthly LLM bill. You probably know your blended token cost. Here's the question your finance team is going to ask you next: <em>what does one user-facing request actually cost?</em></p>
+
+    <p>Most AI teams cannot answer this within an order of magnitude. The token bill is visible — it shows up in OpenAI's dashboard. Everything else is invisible: the silent retries that triple the call count under load, the multi-step agent loops that fan one user action out to fifteen LLM calls, the RAG infrastructure that doubles the per-query cost before you ever generate a response. Your provider doesn't tell you any of this, because from their side it's all just billable tokens.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Token cost is typically 40–60% of total cost-per-request in production. Retries, multi-call workflows, RAG infrastructure, and failure regeneration make up the rest.<br>
+      <strong>2.</strong> Agentic workflows blow up cost-per-request 10–50x compared to single-call inference. A documented April 2026 incident burned $4,200 in 63 hours when a "retry until it works" loop hit a rate limit.<br>
+      <strong>3.</strong> The metric that actually matters is cost per unit of delivered value (per resolved ticket, per qualified lead, per generated document) — not raw cost-per-request and definitely not total monthly spend.</p>
+    </div>
+
+    <h2>The Anatomy of a Cost-Per-Request Calculation</h2>
+
+    <p>What people <em>think</em> a request costs:</p>
+
+    <div class="code-block">
+<span class="comment"># What most teams measure</span>
+cost_per_request = (input_tokens * input_price) + (output_tokens * output_price)
+    </div>
+
+    <p>What it actually costs in production:</p>
+
+    <div class="code-block">
+<span class="comment"># What teams should be measuring</span>
+cost_per_request = (
+    direct_llm_token_cost           <span class="comment"># original call</span>
+  + retry_token_cost                <span class="comment"># 429s, network errors, validation failures</span>
+  + multi_call_token_cost           <span class="comment"># tool calls, judge/eval calls, RAG synthesis</span>
+  + failed_output_token_cost        <span class="comment"># regenerations from quality fails</span>
+  + embedding_cost                  <span class="comment"># RAG retrieval embeddings</span>
+  + vector_db_query_cost            <span class="comment"># pgvector / Pinecone / Turbopuffer ops</span>
+  + proxy_compute_cost              <span class="comment"># gateway, logging, observability</span>
+  + amortized_engineering_cost      <span class="comment"># ongoing prompt/eval maintenance</span>
+)
+    </div>
+
+    <p>The first equation gives you a number. The second gives you the truth. The gap between them is where your gross margin disappears.</p>
+
+    <h2>Where the Hidden 40% Lives</h2>
+
+    <p>Five components consistently account for the cost most teams under-attribute:</p>
+
+    <div class="cost-stack">
+      <div class="cost-stack-row">
+        <div class="cost-stack-label">Visible token cost</div>
+        <div class="cost-stack-bar-track"><div class="cost-stack-bar-fill" style="width:55%;background:linear-gradient(90deg,#00D4AA,#009977)"><span class="cost-stack-value">~55%</span></div></div>
+      </div>
+      <div class="cost-stack-row">
+        <div class="cost-stack-label">Retries (silent)</div>
+        <div class="cost-stack-bar-track"><div class="cost-stack-bar-fill" style="width:15%;background:linear-gradient(90deg,#FFD93D,#cc9900)"><span class="cost-stack-value">~15%</span></div></div>
+      </div>
+      <div class="cost-stack-row">
+        <div class="cost-stack-label">Multi-call fan-out</div>
+        <div class="cost-stack-bar-track"><div class="cost-stack-bar-fill" style="width:14%;background:linear-gradient(90deg,#FF6B6B,#cc4444)"><span class="cost-stack-value">~14%</span></div></div>
+      </div>
+      <div class="cost-stack-row">
+        <div class="cost-stack-label">RAG infra (vector DB + embeddings)</div>
+        <div class="cost-stack-bar-track"><div class="cost-stack-bar-fill" style="width:9%;background:linear-gradient(90deg,#4A9FFF,#2266cc)"><span class="cost-stack-value">~9%</span></div></div>
+      </div>
+      <div class="cost-stack-row">
+        <div class="cost-stack-label">Regenerations on quality fail</div>
+        <div class="cost-stack-bar-track"><div class="cost-stack-bar-fill" style="width:7%;background:linear-gradient(90deg,#8B95A5,#5a6573)"><span class="cost-stack-value">~7%</span></div></div>
+      </div>
+      <div class="cost-stack-row">
+        <div class="cost-stack-label">True cost-per-request</div>
+        <div class="cost-stack-bar-track"><div class="cost-stack-bar-fill" style="width:100%;background:linear-gradient(90deg,#00D4AA,#009977,#FF6B6B)"><span class="cost-stack-value">100%</span></div></div>
+      </div>
+    </div>
+
+    <p>The percentages are a working composite — exact splits vary by use case. RAG-heavy products skew higher on infrastructure and embeddings. Pure chat products skew higher on retries because TCP failures concentrate on streaming responses. Agentic products skew dramatically higher on multi-call fan-out, sometimes to the point where the original visible call is less than 5% of the total bill.</p>
+
+    <p>The single biggest under-attribution is retries. Network errors trigger a full inference run. Rate-limit (429) retries replay the entire prompt. Tool-call validation failures regenerate. <a href="https://portkey.ai/blog/ai-cost-observability-a-practical-guide-to-understanding-and-managing-llm-spend/" rel="noopener">Production observability data from Portkey</a> shows silent retries multiplying tokens 2–5x in failure modes — and almost no team's dashboard surfaces this until they go looking.</p>
+
+    <h2>The $4,200 Agent: Why the Cost-Per-Request Math Has Tails</h2>
+
+    <div class="incident-box">
+      <p><strong>April 2026 production incident.</strong> An autonomous agent was instructed to "keep trying until it works." It hit a persistent 429 rate-limit, retried in a tight loop for 63 hours, and burned $4,200 against an expected $50 budget — an 84x overrun on a single failure mode. The original cost-per-request estimate was three orders of magnitude lower than what actually shipped. Source: <a href="https://medium.com/@sattyamjain96/the-agent-that-burned-4-200-in-63-hours-a-production-ai-postmortem-d38fd9586a85" rel="noopener">Sattyam Jain, Medium</a>.</p>
+    </div>
+
+    <p>This is not an outlier. It's the recurring failure pattern of agentic systems shipped without per-request budget enforcement.</p>
+
+    <p>The math: a 50-turn Claude Sonnet 4.5 session benchmarks around $0.90 per session. Running 100 sessions per hour is $2,100 per day. A separate documented case showed a single runaway execution costing $4.80 versus a $0.31 normal — a 15x blow-up over a 2-week window from one missing step limit.</p>
+
+    <p>The reason this keeps happening: agentic workflows fan out one user-facing action into 5–50 internal LLM calls. Most of those calls are evaluation, judging, planning, and tool-handler invocations — invisible to the user, fully visible to your bill. <a href="https://www.fiddler.ai/blog/hidden-costs-calling-external-llms" rel="noopener">Fiddler's analysis</a> calls this the "trust tax" — every invisible eval call is a hedge against the visible call going wrong.</p>
+
+    <p>If your product ships agents and your cost-per-request estimate doesn't include a worst-case tail (typically 10–20x the median), you're not measuring cost-per-request. You're measuring cost-per-happy-path.</p>
+
+    <h2>Industry Benchmarks: What Real Cost-Per-Request Looks Like</h2>
+
+    <table class="cpr-table">
+      <thead>
+        <tr>
+          <th>Use case</th>
+          <th>Reported cost</th>
+          <th>Reference</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="td-name">RAG lookup (simple)</td>
+          <td class="td-cost">$0.001 – $0.005</td>
+          <td>AlphaCorp 2026 RAG benchmarks</td>
+        </tr>
+        <tr>
+          <td class="td-name">Complex agent workflow</td>
+          <td class="td-cost">$0.01 – $0.05</td>
+          <td>AlphaCorp 2026 RAG benchmarks</td>
+        </tr>
+        <tr>
+          <td class="td-name">AI-resolved support ticket (Intercom Fin)</td>
+          <td class="td-cost">$0.99 / resolution</td>
+          <td>fin.ai pricing page</td>
+        </tr>
+        <tr>
+          <td class="td-name">AI conversation (Salesforce Agentforce)</td>
+          <td class="td-cost">$2.00 / conversation</td>
+          <td>Salesforce Agentforce pricing</td>
+        </tr>
+        <tr>
+          <td class="td-name">Gorgias AI ticket</td>
+          <td class="td-cost">$0.60 – $1.27</td>
+          <td>Gorgias tiered pricing</td>
+        </tr>
+        <tr>
+          <td class="td-name">AI invoice processing</td>
+          <td class="td-cost">$2.36 / invoice</td>
+          <td>Parseur 2026 benchmarks</td>
+        </tr>
+        <tr>
+          <td class="td-name">Manual invoice processing (comparison)</td>
+          <td class="td-cost">$22.75 / invoice</td>
+          <td>Parseur 2026 benchmarks</td>
+        </tr>
+        <tr>
+          <td class="td-name">GitHub Copilot premium request overage</td>
+          <td class="td-cost">$0.04 / request</td>
+          <td>github.com/features/copilot/plans</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>The most-quoted number on this list is Intercom Fin at $0.99 per resolved ticket. That number is not just a price — it's a unit-economics frame. It's why Fin scaled from $1M ARR to over $100M while Intercom's classic seat-based revenue model would have struggled to. <em>Cost per resolution</em> is the denominator that maps directly to customer value: a ticket resolved is a support cost saved. Everything else is internal accounting.</p>
+
+    <p>The contrast is the cautionary tale on the other end of the spectrum. <a href="https://aifundingtracker.com/cursor-revenue-valuation/" rel="noopener">Investor commentary on Cursor</a> reportedly described the company as "spending 100% of its revenue on Anthropic" — a phrase that is not audited financials but captures a real category problem. When cost-per-request scales linearly with engagement and price doesn't, gross margin collapses at the moment your product is succeeding.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to see your true cost-per-request?</strong></p>
+      <p>Preto attributes every LLM call to a request_id, tracks retries and multi-call fan-out automatically, and surfaces per-feature and per-user cost without you instrumenting anything.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Your Cost Per Request — Free</a>
+      <p class="cta-micro">Not just tokens. Preto tracks full-stack cost per request automatically.</p>
+    </div>
+
+    <h2>How to Actually Track It (Without Building Observability From Scratch)</h2>
+
+    <p>The implementation pattern that holds up in production:</p>
+
+    <p><strong>1. Propagate a single request_id through every internal call.</strong> One user action gets one ID. Every LLM call, vector DB query, and embedding lookup downstream of that action carries the same ID in metadata. OpenAI's <code>user</code> and <code>metadata</code> fields are the recommended attribution primitives — <code>user</code> for the actor, <code>metadata</code> for trace_id, feature_id, tenant_id. <a href="https://developers.openai.com/api/docs/guides/production-best-practices" rel="noopener">OpenAI's production best practices</a> documents the convention.</p>
+
+    <p><strong>2. Adopt the OpenTelemetry GenAI semantic conventions.</strong> The spec defines <code>gen_ai.usage.input_tokens</code> and <code>gen_ai.usage.output_tokens</code> at the metric level, with billable token reporting (not just used) when both are present. Datadog already emits these natively for LLM spans. The advantage of using a standard: aggregation across multi-vendor stacks (OpenAI + Anthropic + self-hosted) without writing custom collectors.</p>
+
+    <p><strong>3. Pick observability based on the workflow shape.</strong> Helicone is the lowest-friction path for proxy-based attribution — drop in an alternate base URL, get per-request cost out of the box. Langfuse is tracing-first and better suited to multi-step agent workflows where the parent-child call graph matters more than the per-call cost. The trade-off is real but neither is wrong.</p>
+
+    <p><strong>4. Compute the four metrics that actually matter, weekly:</strong></p>
+
+    <ul>
+      <li><strong>Cost per active user (DAU, not MAU)</strong> — power users distort blended figures. A user opening your product once per month costs near zero. A daily user running 50 queries can cost $10–30/month.</li>
+      <li><strong>Cost as % of revenue</strong> — target below 20%; above 30% needs active intervention. <a href="https://www.drivetrain.ai/post/unit-economics-of-ai-saas-companies-cfo-guide-for-managing-token-based-costs-and-margins" rel="noopener">Drivetrain's CFO guide for AI SaaS</a> uses this framing explicitly.</li>
+      <li><strong>Cost per unit of delivered value</strong> — per resolved ticket, per qualified lead, per generated document, per accepted code completion. The denominator that ties to revenue.</li>
+      <li><strong>p99 cost-per-request</strong> — the agentic tail. If p50 is $0.04 and p99 is $4.00, you have a budget enforcement problem masked by a healthy median.</li>
+    </ul>
+
+    <h2>The Number Most Founders Are Missing</h2>
+
+    <p>Total monthly LLM spend is a lagging indicator of margin pressure. It tells you what already happened. The four metrics above are leading indicators — they tell you what will happen to your gross margin in the next 30 days at your current trajectory.</p>
+
+    <p>The teams that build durable AI products track them. The teams that don't, eventually present a 70% gross margin in a board deck and discover during diligence that the real number was 38%. That's the gap covered in <a href="/blog/ai-saas-unit-economics/">our breakdown of the unit economics nobody shows on AI SaaS pitch decks</a>. The reason that gap exists is the cost-per-request math is wrong by default — and stays wrong until someone instruments for it.</p>
+
+    <p>The metadata tag fix is the smallest, fastest version of this. <a href="/blog/prompt-hashing-duplicate-detection/">One feature flag tagged on every request</a> can reveal four-figure waste in a single afternoon. The cost-per-request work is the bigger version of the same idea: instrument the dimension that matters, then act on what you find.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What is the difference between cost per token and cost per request?</summary>
+        <div class="faq-answer">
+          Cost per token is the unit price your provider bills you. Cost per request is the all-in cost to serve one user-facing interaction — the visible LLM call plus retries, multi-call agentic loops, RAG infrastructure (vector DB queries, embeddings), and any function-calling chain. Token cost is typically 40–60% of total request cost in production. Teams that budget on token cost alone consistently under-forecast by 1.5–3x.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do you calculate cost per request including retries and tool calls?</summary>
+        <div class="faq-answer">
+          Track three metrics per user-facing request: direct token cost across every LLM call triggered (original plus all internal eval/judge/retry/tool-handler calls), infrastructure cost (vector DB queries, embedding generation, proxy compute, log writes), and failure cost (full token cost of any unusable output that was regenerated). Sum and divide by user-facing request count. The cleanest implementation propagates a single request_id through every internal call.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is a typical cost per request for a production AI application?</summary>
+        <div class="faq-answer">
+          Reported ranges: simple RAG lookups $0.001–$0.005, complex agent workflows $0.01–$0.05, AI-resolved support tickets ~$0.99 (Intercom Fin), AI conversations ~$2.00 (Salesforce Agentforce), Gorgias AI tickets $0.60–$1.27, AI invoice processing ~$2.36 versus ~$22.75 manual. The number you actually care about is your own per-request cost relative to the revenue it generates, not an industry average.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Why do agentic workflows blow up cost per request?</summary>
+        <div class="faq-answer">
+          An agent loop fans out 5–50 LLM calls per user-facing action — most are internal eval, judge, and tool-handler calls rather than visible response. A 50-turn Claude Sonnet 4.5 session benchmarks around $0.90; 100 per hour is $2,100/day. The amplification gets worse with retry logic: one April 2026 incident saw an agent loop on a 429 rate limit for 63 hours, burning $4,200 against an expected $50 budget. Without per-request budget caps at the proxy or orchestration layer, worst-case cost is unbounded.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What metric should I track instead of total monthly LLM spend?</summary>
+        <div class="faq-answer">
+          Three metrics, weekly: cost per active user (per-DAU, not per-MAU), cost as percentage of revenue (target below 20%; above 30% needs intervention), and cost per unit of delivered value relevant to your product (cost per resolved ticket, per qualified lead, per code suggestion accepted, per generated document). Total monthly spend is a lagging indicator. The three above are leading indicators of margin pressure.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Stop estimating. Start measuring cost per request.</h3>
+      <p>Preto attributes every LLM call — original, retry, tool, judge, eval — to a single request_id. You see the median, the p99, and the per-feature breakdown without instrumenting any of it yourself.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Your Cost Per Request — Free</a>
+      <p class="cta-trust">Works with OpenAI, Anthropic, Bedrock, Vertex. Free forever up to 10K requests.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

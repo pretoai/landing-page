@@ -1,0 +1,381 @@
+---
+layout: layouts/blog-post.njk
+draft: true
+title: "The 2026 Buyer's Guide to LLM Cost Intelligence Tools (We Evaluated 12)"
+description: "Q1 2026 reshaped the LLM observability market — Helicone, Langfuse, and Traceloop were all acquired in 8 weeks; LiteLLM had a supply-chain incident. Here's the honest 12-tool scorecard, the four-lane category map, and the buyer's framework that survives the consolidation."
+ogTitle: "2026 Buyer's Guide: LLM Cost Intelligence Tools (12 Evaluated)"
+ogDescription: "Q1 2026 acquisitions reshape the market: Helicone (Mintlify), Langfuse (ClickHouse), Traceloop (ServiceNow). LiteLLM had a supply-chain incident. Honest 12-tool scorecard with pricing, OSS status, and the buyer's framework."
+ogImage: /blog/llm-cost-tools-buyers-guide-2026/og-llm-cost-tools-buyers-guide-2026.png
+date: 2026-05-02
+dateModified: 2026-05-02
+articleTag: Buyer's Guide
+readTime: 16 min read
+posthogSlug: llm-cost-tools-buyers-guide-2026
+permalink: /blog/llm-cost-tools-buyers-guide-2026/
+faqItems:
+  - q: "Which LLM cost intelligence tool should I choose in 2026?"
+    a: "There is no single right answer — the best tool depends on your scale, deployment posture, and primary need (cost reduction, observability, evals, or governance). For OSS self-hostable observability with active development: Langfuse (now ClickHouse-owned, still MIT-licensed). For an actively-funded AI gateway with routing and guardrails: Portkey (raised $15M Series A in February 2026). For LangChain-heavy stacks: LangSmith (LangChain hit $1.25B valuation in October 2025). For multi-provider routing with the simplest billing model: OpenRouter. For dedicated cost intelligence with savings recommendations rather than dashboards: Preto. Helicone, while excellent, was acquired by Mintlify in March 2026 and is in maintenance mode — not a forward-looking choice for new buyers."
+  - q: "What is the difference between LLM observability, LLM cost intelligence, and LLM evals?"
+    a: "Three adjacent but distinct categories. Observability (Langfuse, LangSmith, Phoenix, Datadog LLM Obs, Lunary, Traceloop) tracks requests, traces, and latency for debugging and incident response — cost is usually a dimension but not the focus. Evals (Galileo, parts of Langfuse, parts of LangSmith) measure output quality, hallucination rates, and guardrails — independent of cost. Cost intelligence (Preto and a small emerging segment) is attribution, forecasting, and active reduction of inference spend with ranked recommendations and projected dollar impact. AI gateways (Portkey, LiteLLM, OpenRouter, Helicone Gateway) cut across these by sitting in the request path and shaping routing, caching, and fallback. Most production teams need 2–3 of these layers, not just one."
+  - q: "Did Helicone really get acquired? Should I still use it?"
+    a: "Yes. Helicone was acquired by Mintlify on March 3, 2026. According to Helicone's own announcement, services 'remain live for the foreseeable future in maintenance mode' with only security updates, new model support, bug and performance fixes continuing — active feature development has stopped. Mintlify has stated they 'plan to support customers through migration to alternative platforms.' For existing Helicone customers, the platform is stable in the near term but feature velocity is effectively zero. For new buyers, Helicone is not a forward-looking choice — Langfuse (now ClickHouse-owned, actively developed) is the closest OSS equivalent."
+  - q: "What happened with the LiteLLM PyPI incident in March 2026?"
+    a: "On March 24, 2026, LiteLLM PyPI versions 1.82.7 and 1.82.8 were trojanized in a supply-chain attack via a compromised Trivy GitHub Action that stole the maintainer's PYPI_PUBLISH token. The compromised packages were live for approximately 3 hours. The incident is part of the TeamPCP campaign that also affected Telnyx and KICS. LiteLLM gets roughly 3.4 million downloads per day, so the blast radius was significant. BerriAI (LiteLLM's maintainer) has shipped a remediation advisory. The practical takeaway for production teams: pin your LiteLLM versions, audit your supply chain, and treat any tool sitting in your hot proxy path as a security dependency. Reference advisories: LiteLLM official blog post, Snyk writeup, Trend Micro Research, Datadog Security Labs."
+  - q: "Is there a Gartner Magic Quadrant for LLM cost intelligence tools?"
+    a: "Not yet. Gartner's official emerging category is 'AI Evaluation and Observability Platforms' (AEOPs); Gartner predicts that by 2028, LLM observability investments will hit 50% of GenAI deployments — up from 15% as of 2026. There is no Magic Quadrant published for the LLM observability category yet, and Forrester has not published a Wave for it as of April 2026. The market is too young for analyst rankings; momentum signals like GitHub stars, SDK install counts, and funding rounds are more useful than analyst reports today. Langfuse reports 26 million monthly SDK installs and adoption by 19 of the Fortune 50 — the strongest OSS momentum signal in this market. LangChain's $1.25 billion valuation (October 2025) is the strongest commercial momentum signal."
+breadcrumbText: "LLM Cost Tools Buyer's Guide"
+pageCSS: |
+  .insight-box { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 24px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .insight-box strong { color: var(--white); }
+  .alert-box { background: rgba(255,217,61,0.06); border-left: 3px solid #FFD93D; border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 24px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .alert-box strong { color: #FFD93D; }
+  .lane-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 28px 0; }
+  .lane-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; }
+  .lane-name { color: var(--white); font-weight: 700; font-size: 16px; margin-bottom: 6px; }
+  .lane-desc { color: var(--gray); font-size: 13px; margin-bottom: 10px; line-height: 1.5; }
+  .lane-tools { color: var(--gray-light); font-size: 13px; line-height: 1.6; }
+  .lane-tools strong { color: var(--accent); }
+  .vendor-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 22px 26px; margin: 22px 0; }
+  .vendor-card.acq { border-left: 3px solid #FFD93D; }
+  .vendor-card.sec { border-left: 3px solid #FF6B6B; }
+  .vendor-card.act { border-left: 3px solid var(--accent); }
+  .vendor-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; gap: 14px; flex-wrap: wrap; }
+  .vendor-name { color: var(--white); font-size: 19px; font-weight: 700; }
+  .vendor-status { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 3px 10px; border-radius: 4px; }
+  .vendor-status.acq { background: rgba(255,217,61,0.1); color: #FFD93D; }
+  .vendor-status.sec { background: rgba(255,107,107,0.1); color: #FF6B6B; }
+  .vendor-status.act { background: rgba(0,212,170,0.1); color: var(--accent); }
+  .vendor-detail { font-size: 14px; color: var(--gray-light); line-height: 1.6; margin: 8px 0; }
+  .vendor-detail strong { color: var(--white); }
+  .vendor-fits { background: rgba(255,255,255,0.02); border-radius: 6px; padding: 10px 14px; margin-top: 12px; font-size: 13px; color: var(--gray-light); }
+  .vendor-fits strong { color: var(--accent); }
+  .scorecard-table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 13px; }
+  .scorecard-table th { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gray); padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--border); }
+  .scorecard-table td { padding: 10px 8px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--gray-light); line-height: 1.4; vertical-align: top; }
+  .scorecard-table tr:last-child td { border-bottom: none; }
+  .scorecard-table .td-vendor { color: var(--white); font-weight: 600; }
+  .scorecard-table .td-yes { color: var(--accent); font-weight: 700; }
+  .scorecard-table .td-no { color: var(--gray); }
+  .scorecard-table .td-partial { color: #FFD93D; }
+  @media (max-width: 640px) {
+    .lane-grid { grid-template-columns: 1fr; }
+    .vendor-header { flex-direction: column; align-items: flex-start; gap: 6px; }
+  }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>Q1 2026 reshaped the LLM cost tooling market. In an eight-week window, three of the most-cited observability vendors got acquired — Helicone by Mintlify, Langfuse by ClickHouse, Traceloop by ServiceNow. LiteLLM had a serious PyPI supply-chain incident on March 24. Portkey closed a $15M Series A. LangChain hit $1.25B valuation. The category that didn't exist as a buyer's category two years ago is now consolidating, fragmenting, and diversifying simultaneously.</p>
+
+    <p>If you're choosing a tool today, the comparison articles you'll find online were mostly written before the consolidation wave hit. This is the buyer's guide that accounts for it. Twelve vendors evaluated against the criteria that actually matter for production teams making a decision in 2026.</p>
+
+    <div class="alert-box">
+      <p><strong>Q1 2026 acquisition wave (read this first).</strong> Three of the twelve vendors below have undergone material change in the last 4 months. Any 2026 buyer's guide that omits these is out of date.</p>
+      <ul style="margin:12px 0 0 16px;color:var(--gray-light);">
+        <li><strong>Helicone</strong> — acquired by <a href="https://www.helicone.ai/blog/joining-mintlify" rel="noopener">Mintlify on March 3, 2026</a>; in maintenance mode (security + new models + bugs only).</li>
+        <li><strong>Langfuse</strong> — acquired by <a href="https://langfuse.com/blog/joining-clickhouse" rel="noopener">ClickHouse on January 16, 2026</a>; remains MIT-licensed and self-hostable; Cloud runs as-is.</li>
+        <li><strong>Traceloop</strong> — acquired by <a href="https://traceloop.com/blog/traceloop-is-joining-servicenow" rel="noopener">ServiceNow on March 3, 2026</a> (~$60–80M); folding into ServiceNow AI Control Tower.</li>
+        <li><strong>LiteLLM</strong> — <a href="https://docs.litellm.ai/blog/security-update-march-2026" rel="noopener">supply-chain attack on March 24, 2026</a> (PyPI versions 1.82.7 and 1.82.8 trojanized via a compromised Trivy GitHub Action). ~3.4M daily downloads — pin versions and audit your supply chain.</li>
+      </ul>
+    </div>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Four lanes in the market: AI gateways, observability/evals, product platforms, and cost intelligence. Most production teams need 2–3 of these layers, not one tool that claims to do all four.<br>
+      <strong>2.</strong> No Gartner Magic Quadrant exists for this category yet. Use developer signals (GitHub stars, SDK installs, funding velocity) instead — Langfuse leads OSS momentum (26M monthly SDK installs); LangChain leads commercial momentum ($1.25B Oct 2025).<br>
+      <strong>3.</strong> The single biggest decision criterion most buyers underweight: "is this tool actively developed in 2026?" Helicone is in maintenance mode. Traceloop's commercial product is now part of ServiceNow. New buyers need to factor roadmap risk explicitly.</p>
+    </div>
+
+    <h2>The Four Lanes</h2>
+
+    <p>"LLM cost intelligence" isn't a category Gartner uses. The official Gartner segment is <a href="https://www.gartner.com/en/newsroom/press-releases/2026-03-30-gartner-predicts-by-2028-explainable-ai-will-drive-llm-observability-investments-to-50-percent-for-secure-genai-deployment" rel="noopener">"AI Evaluation and Observability Platforms" (AEOPs)</a>, with a March 2026 forecast that LLM observability investment will hit 50% of GenAI deployments by 2028. Cost is one of five tracked dimensions (latency, drift, token usage and cost, error rates, output quality), not its own category.</p>
+
+    <p>Within that broad segment, the practical lanes:</p>
+
+    <div class="lane-grid">
+      <div class="lane-card">
+        <div class="lane-name">AI Gateways</div>
+        <div class="lane-desc">Sit in the request path. Shape routing, caching, fallback, guardrails, budget enforcement.</div>
+        <div class="lane-tools"><strong>Portkey, LiteLLM, OpenRouter, Helicone Gateway</strong></div>
+      </div>
+      <div class="lane-card">
+        <div class="lane-name">Observability + Evals</div>
+        <div class="lane-desc">Track requests, traces, latency, quality. Debug and improve. Cost is a dimension, not the focus.</div>
+        <div class="lane-tools"><strong>Langfuse, LangSmith, Phoenix, Datadog LLM Obs, Lunary, Traceloop, Galileo</strong></div>
+      </div>
+      <div class="lane-card">
+        <div class="lane-name">Product Platforms</div>
+        <div class="lane-desc">End-to-end prompt-to-prod toolchain. Visual builders, eval, deployment, observability in one.</div>
+        <div class="lane-tools"><strong>Vellum</strong></div>
+      </div>
+      <div class="lane-card">
+        <div class="lane-name">Cost Intelligence</div>
+        <div class="lane-desc">Attribution, forecasting, and active reduction. Ranked recommendations with projected dollar impact.</div>
+        <div class="lane-tools"><strong>Preto</strong> (the lane is small and emerging)</div>
+      </div>
+    </div>
+
+    <p>Most production teams end up with two or three layers — for example, Portkey as the gateway, Langfuse for traces and evals, Preto for cost intelligence. A single tool that does all four well doesn't exist yet, and any vendor claiming it does is overselling at least one of them.</p>
+
+    <h2>The Twelve-Vendor Scorecard</h2>
+
+    <table class="scorecard-table">
+      <thead>
+        <tr>
+          <th>Vendor</th>
+          <th>Lane</th>
+          <th>OSS</th>
+          <th>Self-host</th>
+          <th>Free tier</th>
+          <th>Status (2026)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class="td-vendor">Helicone</td><td>Gateway + Obs</td><td class="td-yes">Apache 2.0</td><td class="td-yes">Yes</td><td>10K req/mo</td><td class="td-partial">Maintenance (Mintlify)</td></tr>
+        <tr><td class="td-vendor">Langfuse</td><td>Observability</td><td class="td-yes">MIT</td><td class="td-yes">Yes</td><td>50K units/mo</td><td class="td-yes">Active (ClickHouse)</td></tr>
+        <tr><td class="td-vendor">LangSmith</td><td>Observability</td><td class="td-no">No</td><td class="td-partial">Enterprise only</td><td>5K traces/mo</td><td class="td-yes">Active ($1.25B)</td></tr>
+        <tr><td class="td-vendor">Portkey</td><td>Gateway</td><td class="td-yes">Apache 2.0</td><td class="td-yes">Yes (3 modes)</td><td>10K req/mo</td><td class="td-yes">Active ($15M Series A)</td></tr>
+        <tr><td class="td-vendor">LiteLLM</td><td>Gateway</td><td class="td-yes">MIT</td><td class="td-yes">Yes</td><td>OSS free</td><td class="td-partial">Active (post-incident)</td></tr>
+        <tr><td class="td-vendor">OpenRouter</td><td>Gateway</td><td class="td-no">No</td><td class="td-no">Hosted only</td><td>Pay-as-you-go</td><td class="td-yes">Active ($1.3B)</td></tr>
+        <tr><td class="td-vendor">Datadog LLM Obs</td><td>Observability</td><td class="td-no">No</td><td class="td-no">Hosted only</td><td>Trial only</td><td class="td-yes">Active</td></tr>
+        <tr><td class="td-vendor">Arize / Phoenix</td><td>Observability + Eval</td><td class="td-yes">Apache 2.0 (Phoenix)</td><td class="td-yes">Yes (Phoenix)</td><td>Phoenix free</td><td class="td-yes">Active ($131M total)</td></tr>
+        <tr><td class="td-vendor">Traceloop</td><td>Observability (OTel)</td><td class="td-yes">Apache 2.0 (OpenLLMetry)</td><td class="td-yes">Yes</td><td>Sales-led</td><td class="td-partial">Maintenance (ServiceNow)</td></tr>
+        <tr><td class="td-vendor">Galileo</td><td>Evals</td><td class="td-no">No</td><td class="td-no">Hosted only</td><td>Free Agent Reliability Platform</td><td class="td-yes">Active ($68M total)</td></tr>
+        <tr><td class="td-vendor">Lunary</td><td>Observability</td><td class="td-yes">Apache 2.0</td><td class="td-yes">Yes</td><td>10K events/mo</td><td class="td-yes">Active</td></tr>
+        <tr><td class="td-vendor">Vellum</td><td>Product Platform</td><td class="td-no">No</td><td class="td-partial">Enterprise only</td><td>50 builder credits/mo</td><td class="td-yes">Active ($25.5M total)</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Vendor-by-Vendor</h2>
+
+    <div class="vendor-card acq">
+      <div class="vendor-header">
+        <div class="vendor-name">1. Helicone</div>
+        <div class="vendor-status acq">Maintenance mode</div>
+      </div>
+      <div class="vendor-detail"><strong>Acquired by Mintlify, March 3, 2026.</strong> Active feature development stopped; security patches and new model support continue. Mintlify is helping customers migrate.</div>
+      <div class="vendor-detail"><strong>Pricing (pre-acquisition):</strong> Free 10K req/mo → Pro $79/mo → Team $799/mo (SOC-2 + HIPAA) → Enterprise custom. <a href="https://www.helicone.ai/pricing" rel="noopener">Source</a>.</div>
+      <div class="vendor-detail"><strong>Killer feature:</strong> Fastest time-to-value of the OSS observability group. AI Gateway with cost-based routing, weighted distribution, and P2C+PeakEWMA latency routing. Hard rate limits with cost units (e.g., $5/hour cap returning 429).</div>
+      <div class="vendor-detail"><strong>Limitation:</strong> No semantic caching (exact-match only). No actionable cost recommendations — shows spend, doesn't suggest changes. Maintenance mode means roadmap velocity is effectively zero.</div>
+      <div class="vendor-fits"><strong>Best fit:</strong> No new buyers. Only relevant for incumbents weighing migration timeline.</div>
+    </div>
+
+    <div class="vendor-card act">
+      <div class="vendor-header">
+        <div class="vendor-name">2. Langfuse</div>
+        <div class="vendor-status act">Active development</div>
+      </div>
+      <div class="vendor-detail"><strong>Acquired by ClickHouse, January 16, 2026.</strong> Remains MIT-licensed and self-hostable; Cloud runs as-is, no licensing changes. Used by 19 of Fortune 50; 26M+ SDK installs/month; 2,000+ paying customers.</div>
+      <div class="vendor-detail"><strong>Pricing:</strong> Hobby free (50K units/mo) → Core $29/mo → Pro $199/mo (SOC2/ISO27001/HIPAA-BAA) → Teams add-on $300/mo (SSO/RBAC) → Enterprise $2,499/mo. <a href="https://langfuse.com/pricing" rel="noopener">Source</a>.</div>
+      <div class="vendor-detail"><strong>Killer feature:</strong> Most complete OSS LLM engineering platform — tracing + evals + prompt management + datasets + playground in one. SDK breadth is unmatched in OSS.</div>
+      <div class="vendor-detail"><strong>Limitation:</strong> Cost analytics are basic (token counts × static price). No active spend forecasting or unit-economics view. Self-host at scale needs ClickHouse expertise (now more so post-acquisition).</div>
+      <div class="vendor-fits"><strong>Best fit:</strong> Engineering teams that want tracing + evals in one OSS tool and are comfortable in ClickHouse's orbit.</div>
+    </div>
+
+    <div class="vendor-card act">
+      <div class="vendor-header">
+        <div class="vendor-name">3. LangSmith</div>
+        <div class="vendor-status act">Active development</div>
+      </div>
+      <div class="vendor-detail"><strong>LangChain hit $1.25B valuation in October 2025</strong> (after $25M Series A from Sequoia at LangSmith GA, $100M Series B led by IVP, $125M most-recent at $1.25B). Closed source.</div>
+      <div class="vendor-detail"><strong>Pricing:</strong> Developer free (5K base traces/mo, single seat) → Plus $39/seat/mo (10K base traces, unlimited seats, 3 workspaces, dev deployment) → Enterprise custom (hybrid/self-hosted in customer VPC, SSO, RBAC, SLA). <a href="https://www.langchain.com/pricing-langsmith" rel="noopener">Source</a>.</div>
+      <div class="vendor-detail"><strong>Killer feature:</strong> Tightest integration with LangChain/LangGraph — best-in-class for teams already on that stack. Eval framework is mature.</div>
+      <div class="vendor-detail"><strong>Limitation:</strong> Per-trace pricing scales painfully on chatty agent workloads. Less compelling for non-LangChain stacks. Cost analytics are surface-level.</div>
+      <div class="vendor-fits"><strong>Best fit:</strong> LangChain-heavy teams who value the seamless SDK pairing more than open source.</div>
+    </div>
+
+    <div class="vendor-card act">
+      <div class="vendor-header">
+        <div class="vendor-name">4. Portkey</div>
+        <div class="vendor-status act">Active ($15M Series A)</div>
+      </div>
+      <div class="vendor-detail"><strong>Closed $15M Series A on February 19, 2026</strong>, led by Elevation Capital with Lightspeed participating. <a href="https://portkey.ai/blog/series-a-funding/" rel="noopener">Source</a>.</div>
+      <div class="vendor-detail"><strong>Pricing:</strong> Free Dev tier (10K req/mo, 10K logs) → Pro from $99/mo (100K logs, $9 per extra 100K, 30-day log retention/90-day metrics, basic guardrails) → Enterprise typically $2K–$10K+/mo. <a href="https://portkey.ai/pricing" rel="noopener">Source</a>. Gateway core is OSS — Portkey announced the enterprise gateway is free to self-host.</div>
+      <div class="vendor-detail"><strong>Killer feature:</strong> Full control plane — routing + guardrails + observability + governance (RBAC, budgets) in one. 200+ LLMs, 50+ guardrails, three deployment modes (SaaS / hybrid / air-gapped).</div>
+      <div class="vendor-detail"><strong>Limitation:</strong> 10K-log Dev tier becomes blind to production traffic fast (~330 req/day). Cost insights are gateway-centric (per-request) rather than business-unit attribution.</div>
+      <div class="vendor-fits"><strong>Best fit:</strong> Mid-market and enterprise teams that want one vendor for gateway + governance, especially with compliance constraints.</div>
+    </div>
+
+    <div class="vendor-card sec">
+      <div class="vendor-header">
+        <div class="vendor-name">5. LiteLLM (BerriAI)</div>
+        <div class="vendor-status sec">Active (post-incident)</div>
+      </div>
+      <div class="vendor-detail"><strong>March 24, 2026 supply-chain compromise</strong> — PyPI versions 1.82.7 and 1.82.8 were trojanized via a compromised Trivy GitHub Action that stole the maintainer's PYPI_PUBLISH token. ~3 hours live; credential stealer exfiltrating to <code>models.litellm.cloud</code>. Part of the TeamPCP campaign that also hit Telnyx and KICS. ~3.4M daily downloads — blast radius is huge. <a href="https://docs.litellm.ai/blog/security-update-march-2026" rel="noopener">LiteLLM advisory</a>, <a href="https://snyk.io/blog/poisoned-security-scanner-backdooring-litellm/" rel="noopener">Snyk</a>, <a href="https://securitylabs.datadoghq.com/articles/litellm-compromised-pypi-teampcp-supply-chain-campaign/" rel="noopener">Datadog Security Labs</a>.</div>
+      <div class="vendor-detail"><strong>Pricing:</strong> OSS free (MIT). Enterprise: SSO free up to 5 users; beyond that custom pricing for orgs with 100+ users or 10+ AI use cases. YC W23, hit $2.5M ARR in 2024.</div>
+      <div class="vendor-detail"><strong>Killer feature:</strong> Universal OpenAI-format adapter — the de facto standard for "talk to any LLM." Routing, fallback chains, content-policy fallback, circuit breakers in one yaml config.</div>
+      <div class="vendor-detail"><strong>Limitation:</strong> Pre-March 2026 it was thin on observability/dashboards. Post-March, supply-chain risk is the dominant question for security-conscious procurement.</div>
+      <div class="vendor-fits"><strong>Best fit:</strong> Teams that want OSS abstraction over many providers and have CI/CD security maturity to pin versions and audit dependencies.</div>
+    </div>
+
+    <div class="vendor-card act">
+      <div class="vendor-header">
+        <div class="vendor-name">6. OpenRouter</div>
+        <div class="vendor-status act">Active ($1.3B post-money)</div>
+      </div>
+      <div class="vendor-detail"><strong>$40M combined Seed + Series A, June 2025</strong>, led by a16z and Menlo Ventures with Sequoia, at $1.3B post-money. From $10M ARR (Oct 2024) to $100M+ run rate (May 2025).</div>
+      <div class="vendor-detail"><strong>Pricing:</strong> No inference markup — passes through provider rates. Fee on credit purchase (varies by payment method, higher for crypto). BYOK: first monthly threshold free, then percentage fee from credits. <a href="https://openrouter.ai/docs/faq" rel="noopener">Source</a>.</div>
+      <div class="vendor-detail"><strong>Killer feature:</strong> 300+ models behind one API key with automatic provider fallback and unified billing. Auto Router (powered by NotDiamond) selects from a 33-model curated pool with no extra fee. Ops simplicity at scale.</div>
+      <div class="vendor-detail"><strong>Limitation:</strong> Observability is usage-analytics-only — no tracing, no eval, no prompt management, no per-customer attribution. OpenRouter is a billing and gateway layer, not an observability tool.</div>
+      <div class="vendor-fits"><strong>Best fit:</strong> Product teams that want one API + one bill across many model providers, paired with a separate observability tool.</div>
+    </div>
+
+    <div class="vendor-card act">
+      <div class="vendor-header">
+        <div class="vendor-name">7. Datadog LLM Observability</div>
+        <div class="vendor-status act">Active</div>
+      </div>
+      <div class="vendor-detail"><strong>New pricing effective May 1, 2026: $8 per 10,000 monitored LLM requests/mo.</strong> Bills based on LLM span count (each provider call = 1 span). <a href="https://docs.datadoghq.com/llm_observability/monitoring/cost/" rel="noopener">Source</a>.</div>
+      <div class="vendor-detail"><strong>Killer feature:</strong> Native into the broader Datadog APM stack — LLM traces correlate with infra, frontend RUM, and logs in one pane. The "single vendor" story for enterprises already on Datadog.</div>
+      <div class="vendor-detail"><strong>Limitation:</strong> Datadog bill explosion is a meme for a reason. Agent workloads with multi-step traces multiply spans fast, and the $8 / 10K spans pricing model penalizes exactly the workloads where LLM Obs is most useful (long agent loops). Only attractive if you're already deep in the Datadog ecosystem.</div>
+      <div class="vendor-fits"><strong>Best fit:</strong> Enterprises already on Datadog APM that want LLM in the same single-vendor pane.</div>
+    </div>
+
+    <div class="vendor-card act">
+      <div class="vendor-header">
+        <div class="vendor-name">8. Arize AI / Phoenix</div>
+        <div class="vendor-status act">Active ($131M total)</div>
+      </div>
+      <div class="vendor-detail"><strong>$70M Series C closed February 20, 2025</strong>, led by Adams Street with M12, Datadog (strategic), PagerDuty, OMERS. Phoenix (OSS, Apache 2.0) has 8,800+ GitHub stars.</div>
+      <div class="vendor-detail"><strong>Pricing:</strong> Phoenix free, fully self-hostable, no feature gates. Arize AX (commercial) starts ~$50K/year, charged on span count + data volume; AX-Generative for LLM, AX-ML for traditional ML. <a href="https://github.com/Arize-ai/phoenix" rel="noopener">Phoenix repo</a>.</div>
+      <div class="vendor-detail"><strong>Killer feature:</strong> The most mature ML + LLM observability platform. Strong eval framework and drift detection lineage from classical ML — built by people who shipped MLOps tools before LLMOps was a category.</div>
+      <div class="vendor-detail"><strong>Limitation:</strong> AX pricing prices out startups; Phoenix-only deployments need engineering investment to operationalize at scale.</div>
+      <div class="vendor-fits"><strong>Best fit:</strong> Enterprise data science teams already running models in prod that need both LLM and classical ML in one platform.</div>
+    </div>
+
+    <div class="vendor-card acq">
+      <div class="vendor-header">
+        <div class="vendor-name">9. Traceloop / OpenLLMetry</div>
+        <div class="vendor-status acq">Maintenance (ServiceNow)</div>
+      </div>
+      <div class="vendor-detail"><strong>Acquired by ServiceNow on March 3, 2026 (~$60–80M).</strong> Folding into ServiceNow AI Control Tower. OpenLLMetry remains Apache 2.0 and OpenTelemetry-native.</div>
+      <div class="vendor-detail"><strong>Killer feature:</strong> OpenTelemetry-purist approach — your traces aren't trapped in a vendor format. You can swap backends (Datadog, Honeycomb, New Relic) without losing instrumentation.</div>
+      <div class="vendor-detail"><strong>Limitation:</strong> Commercial product is now part of ServiceNow AI Control Tower; independent buyers face roadmap uncertainty similar to Helicone.</div>
+      <div class="vendor-fits"><strong>Best fit:</strong> ServiceNow shops, or OSS-only teams using OpenLLMetry standalone with their existing OTel backend.</div>
+    </div>
+
+    <div class="vendor-card act">
+      <div class="vendor-header">
+        <div class="vendor-name">10. Galileo AI</div>
+        <div class="vendor-status act">Active ($68M total)</div>
+      </div>
+      <div class="vendor-detail"><strong>$45M Series B October 15, 2024</strong>, led by Scale Venture Partners with Premji Invest, plus strategic Databricks Ventures, ServiceNow Ventures, Citi, Amex. 834% revenue growth in 2024.</div>
+      <div class="vendor-detail"><strong>Pricing:</strong> Free tier (Agent Reliability Platform free as of 2025 — no sales call needed); enterprise paid. Luna-2 evaluation models priced ~$0.02 per 1M tokens.</div>
+      <div class="vendor-detail"><strong>Killer feature:</strong> Eval-first. Luna evaluation models score 100% of production traffic at sub-200ms latency for ~97% lower cost than LLM-as-judge approaches.</div>
+      <div class="vendor-detail"><strong>Limitation:</strong> Cost attribution is a secondary concern; eval depth costs onboarding time.</div>
+      <div class="vendor-fits"><strong>Best fit:</strong> AI teams whose top problem is hallucination/quality, not spend attribution.</div>
+    </div>
+
+    <div class="vendor-card act">
+      <div class="vendor-header">
+        <div class="vendor-name">11. Lunary</div>
+        <div class="vendor-status act">Active (OSS)</div>
+      </div>
+      <div class="vendor-detail"><strong>Pricing:</strong> Free tier 10K events/month, 30-day retention, 3 projects; paid + self-host options. Apache 2.0, formerly known as LLMonitor.</div>
+      <div class="vendor-detail"><strong>Killer feature:</strong> Lightweight, fastest path to basic observability for chatbots and RAG. Built-in guardrails, agent tracing, user analytics. Deploy via Docker or K8s in your VPC in under an hour.</div>
+      <div class="vendor-detail"><strong>Limitation:</strong> Smaller community than Langfuse or Phoenix. Thinner enterprise features (some require Enterprise license). No public funding announcements found — momentum signal is muted.</div>
+      <div class="vendor-fits"><strong>Best fit:</strong> Indie devs and small teams shipping chatbots who want OSS observability in under an hour.</div>
+    </div>
+
+    <div class="vendor-card act">
+      <div class="vendor-header">
+        <div class="vendor-name">12. Vellum</div>
+        <div class="vendor-status act">Active ($25.5M total)</div>
+      </div>
+      <div class="vendor-detail"><strong>YC W23. $20M Series A July 2025</strong>, led by Leaders Fund. $5M seed July 2023 (YC, Rebel, Pioneer, Eastlink, angels Arash Ferdowsi/Dharmesh Shah).</div>
+      <div class="vendor-detail"><strong>Pricing:</strong> Free (50 builder credits/mo, 1 seat, 20 docs in KB) → Pro ~$500/mo (5-seat cap is the well-known forcing function) → Enterprise custom. <a href="https://www.vellum.ai/pricing" rel="noopener">Source</a>.</div>
+      <div class="vendor-detail"><strong>Killer feature:</strong> End-to-end LLM product platform — prompt management + workflows + evals + deployment + observability in one. Bring your own model credentials (Azure OpenAI, etc.).</div>
+      <div class="vendor-detail"><strong>Limitation:</strong> Not a pure observability or cost tool — broader "AI product dev" platform. Cost analytics are workflow-execution-focused, not request-attribution-focused.</div>
+      <div class="vendor-fits"><strong>Best fit:</strong> Product teams (not just engineering) building LLM features who want the full prompt-to-prod toolchain in one place.</div>
+    </div>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want the scorecard as a Google Sheet?</strong></p>
+      <p>Score every tool on 12 criteria — pricing, OSS, self-host, integration, killer feature, roadmap risk, deployment fit, support quality. Make your decision in one meeting instead of four.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">Get the Vendor Evaluation Scorecard</a>
+      <p class="cta-micro">Score each tool on 12 criteria. Make your decision in one meeting.</p>
+    </div>
+
+    <h2>The Buyer's Framework</h2>
+
+    <p>Three questions to start with. The tool that fits depends on your answers.</p>
+
+    <p><strong>Question 1: What's your primary failure mode today?</strong> If your bill is the problem and you don't know where the spend goes — cost intelligence (Preto). If your latency or quality is the problem and you can't debug it — observability (Langfuse, Phoenix, LangSmith). If your traffic is fragmented across providers and ops is the problem — gateway (Portkey, OpenRouter, LiteLLM).</p>
+
+    <p><strong>Question 2: What's your deployment posture?</strong> If you must self-host on your own infra — Langfuse (MIT), Phoenix (Apache 2.0), Portkey OSS, Lunary (Apache 2.0), or LiteLLM (MIT, with the supply-chain caveat). If you're fine with hosted SaaS — every vendor on the list. If you need air-gapped enterprise — Portkey enterprise, Phoenix self-host, Vellum enterprise, or Datadog enterprise.</p>
+
+    <p><strong>Question 3: What's your roadmap risk tolerance?</strong> Helicone is in maintenance mode; Traceloop's commercial product is now ServiceNow's; LiteLLM had a March 2026 supply-chain incident. If you're choosing today and you'll regret it in 18 months when the tool you picked goes acquired or unmaintained, weight active development heavily. The actively-developed-and-funded short list is: Langfuse, LangSmith, Portkey, OpenRouter, Arize/Phoenix, Galileo, Vellum.</p>
+
+    <h2>What the Comparison Tables Don't Tell You</h2>
+
+    <p>Three things every buyer underweights and every vendor under-discloses.</p>
+
+    <p><strong>Migration cost is real.</strong> No automated migration exists between LangSmith and Langfuse for historical trace data. SDK swap takes hours, not days. Custom property dashboards and HQL queries on Helicone won't directly map to Langfuse views. Plan for 1–2 sprints of one engineer's time to migrate observability stacks and re-validate dashboards. Picking the right tool the first time is cheaper than switching.</p>
+
+    <p><strong>Free tier blindness.</strong> Most free tiers cap at 10K requests per month or fewer. A production app doing 10K requests per <em>day</em> hits the limit in three days and goes blind. Pick a vendor whose free tier matches your actual production volume, or budget the paid tier into your evaluation up front. The "we'll start free and upgrade later" plan usually means "we'll lose visibility for two weeks at a critical moment."</p>
+
+    <p><strong>The proxy-in-hot-path question.</strong> Any gateway tool (LiteLLM, Portkey, OpenRouter, Helicone Gateway, Preto's proxy) sits in your request path. That's a latency dependency, an availability dependency, and — as the LiteLLM March 2026 incident reminded everyone — a supply-chain dependency. Tools that operate as async log shippers (Langfuse SDK, Phoenix, Lunary) have lower blast radius but worse routing/budget enforcement capabilities. There's no free lunch; understand which tradeoff you're making.</p>
+
+    <h2>Where Preto Fits</h2>
+
+    <p>The cost intelligence lane is where the existing tooling has the largest gap. Helicone shows you what you spent. Langfuse shows you what you spent and what your traces look like. Portkey shows you what you spent and lets you enforce budgets at the gateway. None of them tell you <em>what to do about it</em> — what to route, what to cache, what system prompt to compress, which requests are over-provisioned, projected dollar savings per recommendation, ranked by impact.</p>
+
+    <p>That's the work Preto handles. One URL change, the seven-tactic audit (covered in <a href="/blog/reduce-openai-costs/">our 1M-request analysis</a>) runs against your actual API traffic, and the output is a prioritized list of fixes with dollar amounts. Most teams find at least three changes that pay for themselves inside a week.</p>
+
+    <p>For a deeper comparison against the most-cited tool in this guide, see <a href="/blog/preto-vs-helicone/">Preto vs Helicone: Cost Intelligence vs Cost Visibility</a>. The honest version of "when to choose Helicone" includes its open-source story, its mature prompt management, and the fact that — for now — it still works. The honest version of "when to choose Preto" is when your problem is bill reduction, not bill visualization, and when you want roadmap velocity behind the tool you're betting on.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Which LLM cost intelligence tool should I choose in 2026?</summary>
+        <div class="faq-answer">
+          Depends on scale, deployment posture, and primary need. OSS self-hostable observability with active development → Langfuse (ClickHouse-owned, MIT). Actively-funded AI gateway with routing and guardrails → Portkey ($15M Series A Feb 2026). LangChain-heavy stacks → LangSmith ($1.25B unicorn). Multi-provider routing with simplest billing → OpenRouter. Cost intelligence with savings recommendations → Preto. Helicone (acquired Mintlify, maintenance mode) is not a forward-looking choice for new buyers.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is the difference between LLM observability, cost intelligence, and evals?</summary>
+        <div class="faq-answer">
+          Three adjacent categories. Observability (Langfuse, LangSmith, Phoenix, Datadog, Lunary, Traceloop) tracks requests, traces, latency for debugging — cost is a dimension but not focus. Evals (Galileo, parts of Langfuse / LangSmith) measure quality and hallucination — independent of cost. Cost intelligence (Preto and a small emerging segment) is attribution + forecasting + active reduction with ranked recommendations. AI gateways (Portkey, LiteLLM, OpenRouter, Helicone Gateway) cut across these. Most teams need 2–3 of these layers.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Did Helicone really get acquired? Should I still use it?</summary>
+        <div class="faq-answer">
+          Yes. Acquired by Mintlify on March 3, 2026. Helicone's announcement says services "remain live for the foreseeable future in maintenance mode" with only security updates, new model support, bug and performance fixes continuing. Mintlify states they "plan to support customers through migration to alternative platforms." For existing customers, stable in the near term but feature velocity is effectively zero. For new buyers, Helicone is not a forward-looking choice — Langfuse (now ClickHouse-owned, actively developed) is the closest OSS equivalent.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What happened with the LiteLLM PyPI incident in March 2026?</summary>
+        <div class="faq-answer">
+          March 24, 2026: LiteLLM PyPI versions 1.82.7 and 1.82.8 were trojanized in a supply-chain attack via a compromised Trivy GitHub Action that stole the maintainer's PYPI_PUBLISH token. Compromised packages live ~3 hours. Part of TeamPCP campaign that also affected Telnyx and KICS. ~3.4M daily downloads — significant blast radius. BerriAI shipped a remediation advisory. Practical takeaway: pin LiteLLM versions, audit your supply chain, treat any tool in your hot proxy path as a security dependency.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Is there a Gartner Magic Quadrant for LLM cost intelligence?</summary>
+        <div class="faq-answer">
+          Not yet. Gartner's official emerging category is "AI Evaluation and Observability Platforms" (AEOPs); Gartner predicts LLM observability investment will hit 50% of GenAI deployments by 2028 (up from 15%). No MQ published, no Forrester Wave as of April 2026. Market too young for analyst rankings. Use developer signals — GitHub stars, SDK installs, funding rounds — instead. Langfuse leads OSS momentum (26M monthly SDK installs, 19/Fortune 50). LangChain leads commercial momentum ($1.25B Oct 2025).
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Score every tool in one meeting.</h3>
+      <p>Get the Vendor Evaluation Scorecard — a Google Sheet with all 12 vendors and 12 evaluation criteria pre-filled. Add your own weights, fill in your dealbreakers, walk into your decision meeting with a defensible ranked shortlist.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">Get the Vendor Evaluation Scorecard</a>
+      <p class="cta-trust">Free PDF + Google Sheet. No signup required for the scorecard.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>
