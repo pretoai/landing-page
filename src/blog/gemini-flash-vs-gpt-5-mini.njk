@@ -122,6 +122,8 @@ pageCSS: |
 
     <p>For workloads well under 400K tokens per request — which is the large majority of classification, extraction, and short-to-medium generation tasks — the context window advantage doesn't apply, and GPT-5 Mini's lower token price is the more relevant number.</p>
 
+    <p>This is one comparison in a much larger pricing landscape — see <a href="/blog/llm-api-pricing-2026/">the full 2026 LLM pricing cheat sheet</a> for every major model side by side. And if you're running a frontier model on a task either of these cheap-tier models would handle identically, <a href="/blog/wrong-model-cost-waste/">that gap is usually the single largest waste source</a> in production LLM traffic.</p>
+
     <h2>The Practical Rule</h2>
 
     <p>If your typical request comfortably fits under roughly 300K tokens of context, GPT-5 Mini's consistent 17-20% per-token savings make it the default choice. If your workload regularly needs more context than that in a single call — large document analysis, RAG over big corpora without aggressive chunking — model the cost of the extra retrieval passes GPT-5 Mini's smaller window would force, and compare that total against Gemini's higher token rate. The right answer is workload-dependent, but it's a calculation worth actually running rather than defaulting to whichever provider you're already using.</p>

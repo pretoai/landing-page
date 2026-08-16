@@ -114,6 +114,8 @@ pageCSS: |
 
     <p>Once you've identified a batch-eligible endpoint, the migration is mechanical: collect requests into a JSONL file, submit as a batch job, poll or webhook for completion, and process results asynchronously instead of blocking on a response. The 24-hour window is a ceiling, not a target — most batches complete in a fraction of that time, so the user-facing latency cost of switching is usually smaller than it sounds.</p>
 
+    <p>Batch is one of five recurring patterns behind most cost-reduction results — see <a href="/blog/llm-cost-reduction-patterns/">how it stacks with routing and caching</a> for the full before/after picture. And if the caching side of your stack isn't set up yet, <a href="/blog/llm-response-caching-guide/">the response caching implementation guide</a> covers the other big non-realtime win.</p>
+
     <!-- ─── FAQ ─── -->
     <section class="faq-section">
       <h2>Frequently Asked Questions</h2>

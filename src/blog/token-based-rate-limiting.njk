@@ -119,6 +119,8 @@ def record_actual_usage(user_id, actual_tokens, estimated_tokens, window_seconds
 
     <p>Token-based rate limiting caps sustained per-identity usage. It doesn't replace budget enforcement at the workspace or organization level — a hard cutoff when total monthly spend crosses a threshold, regardless of which user is responsible. The two are complementary: token-based limits prevent any single user or integration from consuming a disproportionate share of the budget, while workspace-level budget enforcement caps the total regardless of how usage is distributed. Teams that implement only one tend to be surprised by the failure mode the other one would have caught.</p>
 
+    <p>This kind of enforcement lives at the proxy layer — see <a href="/blog/llm-proxy-architecture/">the full architecture behind LLM proxies</a> for where rate limiting and budget checks sit relative to caching, routing, and logging. And if you haven't run a structured pass over your cost data recently, <a href="/blog/weekly-llm-cost-review/">a weekly cost review</a> is where a rate-limiting gap like this usually gets caught first.</p>
+
     <!-- ─── FAQ ─── -->
     <section class="faq-section">
       <h2>Frequently Asked Questions</h2>

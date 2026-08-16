@@ -162,6 +162,8 @@ def store_response(prompt, model, params, response, ttl_seconds=3600):
 
     <p>The caching layer pays for its implementation effort almost immediately for any team running meaningful volume: the embedding and storage costs are a rounding error against the LLM calls it prevents.</p>
 
+    <p>For a deeper look at the semantic caching architecture specifically — thresholds, embedding models, and production hit-rate benchmarks — see <a href="/blog/semantic-caching-llm/">the full semantic caching deep dive</a>. And if you want to know exactly how much of your traffic is duplicate before building anything, <a href="/blog/prompt-hashing-duplicate-detection/">prompt hashing and duplicate detection</a> covers the detection side in detail.</p>
+
     <!-- ─── FAQ ─── -->
     <section class="faq-section">
       <h2>Frequently Asked Questions</h2>

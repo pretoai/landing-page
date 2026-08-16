@@ -123,6 +123,8 @@ pageCSS: |
 
     <p>A workload that starts on Opus by default, with no caching, no batching, and default global routing, moved to: Haiku 4.5 for the classification-shaped portion of the traffic, prompt caching on the stable system prompt, and Batch API for anything that isn't user-facing in real time — the combined effect compounds each individual discount rather than adding them linearly. Model tier selection alone (Opus → Haiku) is a 5x reduction on affected traffic. Caching adds a further discount on top of whichever tier is selected. Batch adds another 50% on top of both, for anything that qualifies. None of these are exotic optimizations — they're documented, supported features that most Anthropic API usage simply hasn't been configured to use yet.</p>
 
+    <p>This mirrors <a href="/blog/reduce-openai-costs/">the same seven-tactic audit on the OpenAI side</a> — if you're running both providers, the underlying patterns (routing, caching, batching) transfer directly even though the exact multipliers differ. And if you're deciding between Claude and GPT-5 for a specific workload, <a href="/blog/gpt-5-vs-claude-sonnet-4/">the price-and-performance comparison</a> covers that tradeoff directly.</p>
+
     <!-- ─── FAQ ─── -->
     <section class="faq-section">
       <h2>Frequently Asked Questions</h2>
