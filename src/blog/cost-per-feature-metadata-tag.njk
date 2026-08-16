@@ -1,0 +1,148 @@
+---
+layout: layouts/blog-post.njk
+title: "The Metadata Tag That Revealed $4,200 Per Month in Hidden LLM Waste"
+description: "One HTTP header on every request is the difference between 'our LLM bill is $18K' and knowing exactly which feature is responsible for each dollar."
+ogTitle: "The Metadata Tag That Revealed $4,200 Per Month in Hidden LLM Waste"
+ogDescription: "Feature-level cost attribution isn't a dashboard feature — it's a tagging decision made once, at the proxy layer. The pattern and what it surfaces."
+ogImage: /og-image.png
+date: 2026-09-20
+dateModified: 2026-09-20
+articleTag: Technical Deep Dive
+readTime: 8 min read
+posthogSlug: cost-per-feature-metadata-tag
+permalink: /blog/cost-per-feature-metadata-tag/
+faqItems:
+  - q: "What is feature-level cost attribution for LLM spend?"
+    a: "Tagging every LLM request with an identifier for which part of your app triggered it — a feature name, an endpoint, a team — so cost can be aggregated and compared by that dimension after the fact, rather than showing up only as one undifferentiated total."
+  - q: "Why can't I get this from my provider's dashboard directly?"
+    a: "Provider dashboards typically offer only coarse fields like 'user' or 'project' for attribution — they have no visibility into your application's internal structure, so they can't tell you that 60% of spend comes from a specific feature unless you tell them, which requires tagging at the point the request is made."
+  - q: "How much overhead does adding a metadata tag to every request add?"
+    a: "Effectively none. It's a single additional header or parameter on a request you're already making — no extra round trip, no meaningful latency, and no change to the actual LLM call itself. The cost is entirely in remembering to set it consistently across every code path that calls the LLM."
+  - q: "What usually gets found once feature-level attribution is turned on?"
+    a: "Almost universally, cost concentrates more than teams expect — 2-3 features typically account for 60-80% of total spend, and at least one of those features is usually running a more expensive model than its task complexity requires. The specific dollar figure varies by team size and usage, but the shape of the finding is remarkably consistent."
+breadcrumbText: "Cost Per Feature"
+pageCSS: |
+  pre { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; overflow-x: auto; font-size: 13px; line-height: 1.6; margin: 16px 0; }
+  code { font-family: var(--mono); }
+  .before-after { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 24px 0; }
+  .ba-card { border-radius: 12px; padding: 20px 24px; }
+  .ba-before { background: rgba(255,107,107,0.04); border: 1px solid rgba(255,107,107,0.2); }
+  .ba-after { background: rgba(0,212,170,0.06); border: 1px solid rgba(0,212,170,0.25); }
+  .ba-card h4 { font-size: 14px; margin: 0 0 10px; font-weight: 700; }
+  .ba-before h4 { color: #FF6B6B; }
+  .ba-after h4 { color: var(--accent); }
+  .ba-card p { font-size: 14px; color: var(--gray-light); line-height: 1.6; margin: 0; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>Our LLM bill was $18,000 a month, and the honest answer to "what's driving it" was a shrug. The OpenAI dashboard showed total spend by model, which told us GPT-5 was expensive — something we already knew. It didn't tell us which of our 40+ endpoints was actually responsible. One HTTP header, added once, changed that entirely.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Provider dashboards can't attribute cost to your app's internal structure — they have no visibility into what a "feature" means to you.<br>
+      <strong>2.</strong> A single metadata tag, added to every request at the proxy layer, is enough to unlock cost-by-feature breakdowns retroactively.<br>
+      <strong>3.</strong> Once attribution is in place, cost almost always concentrates more than expected — 2-3 features usually account for the majority of spend.</p>
+    </div>
+
+    <h2>The Before and After</h2>
+
+    <div class="before-after">
+      <div class="ba-card ba-before">
+        <h4>BEFORE: One Number</h4>
+        <p>"Our LLM bill is $18,000/month." No breakdown by feature, no way to know if that's normal, growing, or concentrated in one place. Every conversation about cost starts and ends with the same unhelpful total.</p>
+      </div>
+      <div class="ba-card ba-after">
+        <h4>AFTER: A Ranked List</h4>
+        <p>"Our LLM bill is $18,000/month. $7,400 is the AI-generated summary feature. $4,200 of that is running GPT-5 on a task a cheaper model handles identically." Now there's a specific, actionable target.</p>
+      </div>
+    </div>
+
+    <h2>The Tag Itself</h2>
+
+    <p>The mechanism is deliberately simple: attach an identifier to each request that names which part of your app triggered it, at the point the request passes through your proxy.</p>
+
+<pre><code># Before — no way to distinguish this call from any other
+response = client.chat.completions.create(
+    model="gpt-5",
+    messages=[...],
+)
+
+# After — tagged with the feature that triggered it
+response = client.chat.completions.create(
+    model="gpt-5",
+    messages=[...],
+    extra_headers={"X-Preto-Feature": "document-summarization"},
+)</code></pre>
+
+    <p>That's the entire technical change. No new infrastructure, no separate logging pipeline — the tag rides along on a request you're already making, and the proxy layer aggregates by it afterward. The cost of adding this is close to zero; the cost of <em>not</em> having it is every future cost conversation defaulting back to a single undifferentiated number.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to see this on your own traffic?</strong></p>
+      <p>Add one header to your API calls. See costs by feature in about 5 minutes.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Your Cost Per Feature — Free</a>
+      <p class="cta-micro">Add one header to your API calls. See costs by feature in 5 minutes.</p>
+    </div>
+
+    <h2>What This Reveals, Almost Every Time</h2>
+
+    <p>The specific dollar figures vary by team, but the shape of what feature-level attribution surfaces is strikingly consistent: cost concentrates far more than intuition suggests. Two or three features typically account for 60-80% of total spend, and at least one of those top features is usually running on a model more capable — and expensive — than its actual task complexity requires. This is the same pattern behind <a href="/blog/wrong-model-cost-waste/">the single most common LLM cost-waste source</a>, and feature-level tagging is the prerequisite for finding it, because "which specific feature is overpowered" is not answerable from a total-spend number alone.</p>
+
+    <p>In our case, the $4,200/month figure came from exactly that pattern: a document-summarization feature running GPT-5 on inputs that a mid-tier model handled with no measurable quality difference on our own eval set. The waste had been there the entire time — the tag didn't create it, it just made it visible enough to fix.</p>
+
+    <h2>Why Retroactive Attribution Doesn't Work</h2>
+
+    <p>It's tempting to think this data could be reconstructed later from application logs — correlate timestamps, guess at which endpoint was active, stitch together a rough picture after the fact. In practice this is fragile: it depends on logging discipline staying consistent across every code path that ever calls an LLM, and as a codebase grows past a handful of endpoints, that consistency erodes. A new engineer adds a new feature without knowing the logging convention exists; a refactor moves a call site and the log line doesn't follow. Tagging at the infrastructure layer — once, at the proxy — removes that dependency on everyone remembering to do it right, everywhere, forever.</p>
+
+    <h2>Beyond the First Tag</h2>
+
+    <p>Once feature-level tagging is in place, the same pattern extends naturally: tag by team if multiple teams share a workspace, tag by user if <a href="/blog/llm-cost-per-user/">per-user cost matters for your pricing model</a>, tag by environment (staging vs. production) if that distinction matters for your budget. None of these require new infrastructure — they're all the same header pattern, applied to a different dimension of "what caused this request."</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What is feature-level cost attribution for LLM spend?</summary>
+        <div class="faq-answer">
+          Tagging every LLM request with an identifier for which part of your app triggered it, so cost can be aggregated and compared by that dimension after the fact, rather than showing up only as one undifferentiated total.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Why can't I get this from my provider's dashboard directly?</summary>
+        <div class="faq-answer">
+          Provider dashboards typically offer only coarse fields like "user" or "project" — they have no visibility into your application's internal structure and can't attribute cost to a feature unless you tell them, which requires tagging at the point the request is made.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How much overhead does adding a metadata tag add?</summary>
+        <div class="faq-answer">
+          Effectively none. It's a single additional header on a request you're already making — no extra round trip, no meaningful latency. The cost is entirely in remembering to set it consistently.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What usually gets found once feature-level attribution is turned on?</summary>
+        <div class="faq-answer">
+          Cost almost always concentrates more than expected — 2-3 features typically account for 60-80% of total spend, and at least one of those is usually running a more expensive model than its task requires.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Add the tag. See the breakdown.</h3>
+      <p>One header, added at the proxy layer, turns "our LLM bill is $18K" into a ranked list of exactly what's driving it.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Your Cost Per Feature — Free</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

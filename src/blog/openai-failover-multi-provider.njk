@@ -1,0 +1,162 @@
+---
+layout: layouts/blog-post.njk
+title: "Your OpenAI Integration Will Go Down. Here's How to Failover Without Losing a Single Request"
+description: "OpenAI had multiple multi-hour incidents in 2026. A proxy-layer failover pattern routes around an outage in milliseconds — the architecture, not just advice."
+ogTitle: "Your OpenAI Integration Will Go Down. Here's How to Failover Without Losing a Single Request"
+ogDescription: "Circuit breakers, provider health checks, and the retry pattern that survives a real OpenAI outage. Architecture, not just advice."
+ogImage: /og-image.png
+date: 2026-08-16
+dateModified: 2026-08-16
+articleTag: Technical Deep Dive
+readTime: 7 min read
+posthogSlug: openai-failover-multi-provider
+permalink: /blog/openai-failover-multi-provider/
+faqItems:
+  - q: "How often does OpenAI's API actually go down?"
+    a: "More often than most teams plan for. 2026 alone included a multi-hour image-generation outage in July and separate incidents affecting the Realtime API and Codex in the May-June window. None of these were rare, once-a-decade events — they were the normal cadence of running production infrastructure on a single upstream provider."
+  - q: "What's the difference between a retry and a failover?"
+    a: "A retry sends the same request to the same provider again, hoping the failure was transient. A failover sends the request to a different provider entirely once the primary has failed enough times to be considered down. Retries handle blips; failover handles outages. Production systems need both, in that order."
+  - q: "Do I need a circuit breaker if I already have retry logic?"
+    a: "Yes. Retry logic alone means every request during an outage burns through its full retry budget against a provider that isn't coming back for the next several minutes — adding latency and load without improving the outcome. A circuit breaker stops sending requests to a known-down provider after a failure threshold, until a cooldown period passes, so retries only fire against providers that have a real chance of succeeding."
+  - q: "Will failing over to a different model change my output quality?"
+    a: "It can, which is why the failover target should be a comparable-tier model, not just any available API. Route GPT-5-class traffic to Claude Sonnet 5 or Gemini 3.5, not to whatever's cheapest. Test the failover path in advance — the first time it fires shouldn't be the first time anyone's seen its output."
+breadcrumbText: "Multi-Provider Failover"
+pageCSS: |
+  .fail-step { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 22px 26px; margin: 20px 0; }
+  .fail-step h3 { font-size: 16px; color: var(--white); margin: 0 0 8px; }
+  .fail-step p { font-size: 14px; color: var(--gray-light); line-height: 1.65; margin: 0; }
+  pre { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; overflow-x: auto; font-size: 13px; line-height: 1.6; margin: 16px 0; }
+  code { font-family: var(--mono); }
+  .incident-box { background: rgba(255,107,107,0.06); border-left: 3px solid #FF6B6B; border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 20px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .incident-box strong { color: #FF6B6B; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>OpenAI went down for the better part of a day in July 2026 — image generation across ChatGPT and the API was affected for over 13 hours before full recovery. Separate incidents in the same year hit the Realtime API and Codex. If your app calls OpenAI directly with no fallback, every one of those windows was an outage in your product too, whether or not the root cause was your code.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> OpenAI outages in 2026 weren't rare — multiple multi-hour incidents hit different parts of the API surface across the year.<br>
+      <strong>2.</strong> Retry logic alone isn't failover — it just burns time against a provider that isn't coming back yet.<br>
+      <strong>3.</strong> A circuit breaker plus a comparable-tier fallback model, both at the proxy layer, is what actually keeps requests succeeding during a real outage.</p>
+    </div>
+
+    <h2>The Incidents That Make This Concrete</h2>
+
+    <div class="incident-box">
+      <p><strong>July 2026:</strong> An outage affecting image generation across ChatGPT and the API began July 21 and wasn't fully resolved until the following day — well over 13 hours of degraded or unavailable service on that surface.</p>
+    </div>
+
+    <div class="incident-box">
+      <p><strong>May-June 2026:</strong> Separate tracked incidents hit the Realtime API and SIP/WebRTC flows, plus elevated error rates on newer model versions and Codex engine problems — different failure surfaces, same underlying lesson: no single provider is available 100% of the time, and the parts that fail aren't always the same parts.</p>
+    </div>
+
+    <p>None of this is a knock on OpenAI specifically — every major API provider has comparable incident histories. The point isn't "avoid OpenAI," it's "don't build a system where OpenAI's incident becomes your incident by default."</p>
+
+    <h2>Retry Isn't Failover</h2>
+
+    <p>The most common half-measure is retry logic with no fallback provider: catch the error, wait, try again, maybe with exponential backoff. This handles transient blips — a single dropped connection, a momentary rate-limit bump — but during an actual outage, every retry hits the same down provider. You're adding latency and load without improving the outcome, and your users are waiting through the full retry budget before the request fails anyway.</p>
+
+    <h2>The Pattern That Actually Works</h2>
+
+    <div class="fail-step">
+      <h3>1. Circuit breaker on the primary provider</h3>
+      <p>Track the failure rate per provider over a rolling window. Once it crosses a threshold — say, more than 50% of requests failing over the last 30 seconds — trip the breaker and stop sending new requests to that provider for a cooldown period. This is what prevents every request from wasting its retry budget against a provider that's known to be down right now.</p>
+    </div>
+
+    <div class="fail-step">
+      <h3>2. Failover to a comparable-tier model</h3>
+      <p>When the breaker is open, route to a fallback provider — Claude Sonnet 5 or Gemini 3.5 as a GPT-5-class fallback, not whatever happens to be cheapest. Test this path before you need it. The first time your failover fires in production shouldn't be the first time anyone has seen its output quality.</p>
+    </div>
+
+    <div class="fail-step">
+      <h3>3. Half-open retry after cooldown</h3>
+      <p>After the cooldown window, let a small percentage of traffic back through to the primary provider to test recovery, rather than an all-or-nothing flip. If those test requests succeed, close the breaker and resume normal routing. If they fail again, stay on the fallback and extend the cooldown.</p>
+    </div>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want failover across OpenAI, Anthropic, and NVIDIA in one proxy?</strong></p>
+      <p>Preto proxies to every major provider from a single dashboard — see your cost and health across all of them in one place.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See What Your LLM Spend Looks Like</a>
+      <p class="cta-micro">Preto proxies to OpenAI + Anthropic + NVIDIA. One dashboard.</p>
+    </div>
+
+    <h2>Where This Logic Should Live</h2>
+
+    <p>Circuit breaking and failover belong at the proxy layer, not scattered across every call site in your application. <a href="/blog/llm-proxy-architecture/">The proxy sits between your app and every provider</a> — it's the natural place to track per-provider health, make the failover decision once, and keep that logic out of individual feature code. Implementing it per-endpoint means reimplementing the same breaker logic N times and having it drift out of sync as your codebase grows.</p>
+
+    <p>A minimal circuit breaker check, conceptually:</p>
+
+<pre><code>class ProviderBreaker:
+    def __init__(self, failure_threshold=0.5, window_seconds=30, cooldown_seconds=60):
+        self.failure_threshold = failure_threshold
+        self.window_seconds = window_seconds
+        self.cooldown_seconds = cooldown_seconds
+        self.state = "closed"  # closed, open, half_open
+        self.opened_at = None
+
+    def record_result(self, success: bool):
+        # update rolling failure rate; trip to "open" if threshold exceeded
+        ...
+
+    def should_route_to_primary(self):
+        if self.state == "open":
+            if time.time() - self.opened_at > self.cooldown_seconds:
+                self.state = "half_open"
+                return True  # allow a test request through
+            return False
+        return True</code></pre>
+
+    <h2>What This Doesn't Solve</h2>
+
+    <p>Failover protects against a provider-wide outage. It doesn't protect against a bug in your own prompt logic, a malformed request that fails against every provider identically, or a runaway cost spike from either provider — that's a separate problem, covered by <a href="/blog/weekly-llm-cost-review/">budget enforcement and monitoring</a>, not failover routing. The two are complementary: failover keeps requests succeeding when a provider goes down, budget controls keep costs bounded when something goes wrong on your side.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>How often does OpenAI's API actually go down?</summary>
+        <div class="faq-answer">
+          More often than most teams plan for. 2026 alone included a multi-hour image-generation outage in July and separate incidents affecting the Realtime API and Codex in the May-June window — the normal cadence of production infrastructure, not rare events.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What's the difference between a retry and a failover?</summary>
+        <div class="faq-answer">
+          A retry sends the same request to the same provider again. A failover sends it to a different provider once the primary has failed enough times to be considered down. Retries handle blips; failover handles outages — production systems need both, in that order.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Do I need a circuit breaker if I already have retry logic?</summary>
+        <div class="faq-answer">
+          Yes. Retry logic alone means every request during an outage burns through its full retry budget against a provider that isn't coming back — adding latency without improving the outcome. A circuit breaker stops that after a failure threshold, until a cooldown period passes.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Will failing over to a different model change my output quality?</summary>
+        <div class="faq-answer">
+          It can, which is why the failover target should be a comparable-tier model, not just whatever's available. Test the failover path in advance — the first time it fires shouldn't be the first time anyone's seen its output.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>See your failover coverage across every provider you use.</h3>
+      <p>Preto proxies to OpenAI, Anthropic, and NVIDIA from one dashboard — cost, latency, and health, all in one place.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See What Your LLM Spend Looks Like</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

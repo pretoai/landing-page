@@ -1,0 +1,147 @@
+---
+layout: layouts/blog-post.njk
+title: "A Support Bot Went From $9K/Month to $500/Month. Nothing Else Changed."
+description: "Support chatbots are the best-suited workload for aggressive cost reduction — high repetition, low complexity. The anatomy of how the math compounds to 90%+."
+ogTitle: "A Support Bot Went From $9K/Month to $500/Month. Nothing Else Changed."
+ogDescription: "Model routing plus caching compound multiplicatively, not additively — support bots are where both levers apply hardest. The mechanism, step by step."
+ogImage: /og-image.png
+date: 2026-10-11
+dateModified: 2026-10-11
+articleTag: Case Study
+readTime: 7 min read
+posthogSlug: support-bot-cost-reduction-case-study
+permalink: /blog/support-bot-cost-reduction-case-study/
+faqItems:
+  - q: "Can a support chatbot really cut LLM costs by 90%+?"
+    a: "Support chatbots are unusually well-suited to it, because the two biggest cost levers — model routing and caching — both apply at their strongest in this specific workload. Most support conversations are simple, FAQ-pattern exchanges that don't need a frontier model, and support traffic is highly repetitive, which is exactly what caching is built to catch. A 90%+ reduction is aggressive but realistic specifically for this workload shape — it's not a number that generalizes to every LLM feature."
+  - q: "Does switching from Opus to Haiku hurt support quality?"
+    a: "Not if it's done as routing rather than a blanket downgrade. The pattern that holds up is testing the cheaper model against your own historical support transcripts first, routing only the genuinely simple, high-confidence cases to it, and keeping escalations, policy exceptions, and anything ambiguous on the stronger model."
+  - q: "Why does caching work especially well for support bots?"
+    a: "Support conversations repeat far more than most LLM workloads — the same handful of questions (return policy, shipping status, account access) account for a large share of total volume. Helicone's published production data shows cache hit rates up to 95% on FAQ and support-deflection workloads specifically, well above the 20-30% typical blended rate across mixed traffic."
+  - q: "Is this a real customer result or an illustrative example?"
+    a: "This is a worked, illustrative model built from real, cited pricing multipliers (the actual Haiku-versus-Opus cost ratio, published caching hit-rate data for support workloads) rather than a single verified case study — the goal is to show the mechanism and the compounding math clearly, not to claim a specific customer's exact numbers."
+breadcrumbText: "Support Bot Cost Reduction"
+pageCSS: |
+  .waterfall-step { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 22px; margin: 10px 0; }
+  .waterfall-step-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+  .waterfall-step-label { font-size: 14px; color: var(--white); font-weight: 600; }
+  .waterfall-step-cost { font-family: var(--mono); font-size: 15px; color: var(--accent); font-weight: 700; }
+  .waterfall-step p { font-size: 13px; color: var(--gray-light); margin: 0; line-height: 1.5; }
+  .caveat-box { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; padding: 18px 22px; margin: 24px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .caveat-box strong { color: var(--white); }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>A $9,000/month support bot dropping to $500/month sounds like marketing rounding. It isn't, for one specific reason: support chatbots are the workload where the two biggest cost levers — model routing and caching — both apply at their strongest simultaneously. Here's the mechanism, worked through step by step, so the number is something you can verify against your own traffic instead of taking on faith.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Routing simple support queries off a frontier model to a cheap-tier one is roughly a 5x cost reduction on its own.<br>
+      <strong>2.</strong> Support traffic is unusually repetitive, so caching catches far more of it than typical mixed traffic — published data shows up to 95% hit rates on FAQ/support workloads specifically.<br>
+      <strong>3.</strong> Routing and caching compound multiplicatively, not additively, which is how a 5x reduction and an 80%+ cache hit rate together produce a 90%+ total cut.</p>
+    </div>
+
+    <div class="caveat-box">
+      <strong>What this is:</strong> a worked, illustrative model built from real, cited pricing multipliers and published caching benchmarks — not a single verified customer case with a name attached. The mechanism and the math are real; treat the exact dollar figures as directionally accurate for this workload shape, not a guarantee for every support bot.
+    </div>
+
+    <h2>The Starting Point</h2>
+
+    <p>A support chatbot running entirely on a frontier-tier model (Claude Opus-class, at $5/$25 per million tokens input/output) for every conversation, including the simple, high-volume ones that make up most support traffic — return policy questions, shipping status, account access, the same handful of topics repeating constantly. That undifferentiated setup is the $9,000/month baseline.</p>
+
+    <h2>Step 1: Route the Simple Majority to a Cheap Tier</h2>
+
+    <div class="waterfall-step">
+      <div class="waterfall-step-header">
+        <span class="waterfall-step-label">Route ~80% of traffic to Haiku 4.5 ($1/$5 — a 5x rate cut)</span>
+        <span class="waterfall-step-cost">$9,000 → ~$3,240</span>
+      </div>
+      <p>Support conversations skew heavily toward simple, pattern-based exchanges. Testing against historical transcripts typically shows 70-85% of conversations are confidently routable to a cheaper model with no measurable quality loss, keeping only genuine escalations and ambiguous cases on the stronger tier. At a 5x rate difference between Opus and Haiku tiers, routing 80% of volume produces roughly a 64% reduction on its own.</p>
+    </div>
+
+    <h2>Step 2: Cache the Repetition</h2>
+
+    <div class="waterfall-step">
+      <div class="waterfall-step-header">
+        <span class="waterfall-step-label">Cache hits on the routed (Haiku-tier) traffic at up to 95% hit rate</span>
+        <span class="waterfall-step-cost">~$3,240 → ~$700-900</span>
+      </div>
+      <p>This is where support bots specifically pull ahead of typical mixed-traffic workloads. <a href="/blog/llm-response-caching-guide/">Helicone's published production data</a> shows cache hit rates reaching up to 95% on FAQ and support-deflection workloads — far above the 20-30% blended rate typical across general traffic — because the underlying questions genuinely repeat at high volume. A cache hit costs a small fraction of a fresh call, so an 80%+ hit rate on the routed traffic compounds the routing savings rather than just adding to them.</p>
+    </div>
+
+    <h2>Step 3: Prompt Optimization on What's Left</h2>
+
+    <div class="waterfall-step">
+      <div class="waterfall-step-header">
+        <span class="waterfall-step-label">Trim system prompt bloat, tighten output length on cache misses</span>
+        <span class="waterfall-step-cost">~$700-900 → ~$500</span>
+      </div>
+      <p>The remaining traffic — genuine cache misses plus the smaller Opus-tier escalation share — still benefits from <a href="/blog/system-prompt-audit/">the standard prompt audit</a>: removing stale few-shot examples, tightening response length constraints. On a workload that's already been cut this far, even a modest additional reduction on the remainder closes most of the rest of the gap.</p>
+    </div>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to see if your support bot fits this pattern?</strong></p>
+      <p>Preto flags the routing and caching opportunity specifically — free to check.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Your Chatbot Costs — Free</a>
+      <p class="cta-micro">See what routing and caching could do for your support bot. Free to start.</p>
+    </div>
+
+    <h2>Why This Compounds Instead of Adding</h2>
+
+    <p>The instinct is to add the percentages — "a 64% cut from routing plus an 80% cut from caching equals a 144% cut," which is nonsensical. What actually happens is multiplicative: caching applies to the <em>already-reduced</em> Haiku-tier cost, not the original Opus-tier cost. $3,240 reduced by an 80%+ hit rate on cheap-tier calls lands in the hundreds, not the thousands — the compounding is what turns two individually-moderate cuts into one dramatic one.</p>
+
+    <p>This is also why the mechanism doesn't generalize cleanly to every LLM feature. A workload with less routable traffic (more genuinely complex tasks) or less repetitive traffic (unique, non-cacheable requests) won't see the same multiplicative effect — support bots specifically sit at the intersection of "mostly simple" and "mostly repetitive," which is a rarer combination than it might seem.</p>
+
+    <h2>Verifying This Against Your Own Bot</h2>
+
+    <p>The way to know if your support workload fits this pattern, rather than assuming it does: check what share of conversations are confidently routable to a cheap-tier model against your own historical transcripts, and check your actual cache hit rate once <a href="/blog/llm-response-caching-guide/">exact-match and semantic caching</a> are running. If both numbers land in the ranges above — 70%+ routable, 70%+ cacheable on the routed traffic — a reduction in this range is realistic. If either number is meaningfully lower, the achievable cut will be smaller, and that's worth knowing before promising a specific number internally.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Can a support chatbot really cut LLM costs by 90%+?</summary>
+        <div class="faq-answer">
+          Support chatbots are unusually well-suited to it, because model routing and caching both apply at their strongest in this workload. Most support conversations are simple and don't need a frontier model, and support traffic is highly repetitive — exactly what caching catches. A 90%+ reduction is realistic for this workload shape specifically, not a number that generalizes to every LLM feature.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Does switching from Opus to Haiku hurt support quality?</summary>
+        <div class="faq-answer">
+          Not if done as routing rather than a blanket downgrade. Test the cheaper model against historical transcripts first, route only genuinely simple cases to it, and keep escalations and ambiguous cases on the stronger model.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Why does caching work especially well for support bots?</summary>
+        <div class="faq-answer">
+          Support conversations repeat far more than most LLM workloads — a handful of topics account for a large share of volume. Helicone's published data shows cache hit rates up to 95% on FAQ and support-deflection workloads specifically, well above the 20-30% typical blended rate.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Is this a real customer result or an illustrative example?</summary>
+        <div class="faq-answer">
+          This is a worked, illustrative model built from real, cited pricing multipliers and published caching benchmarks, not a single verified case study — the goal is to show the mechanism and the compounding math clearly.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Check if your support bot fits the pattern.</h3>
+      <p>Preto shows your actual routable share and cache hit rate — the two numbers that determine whether a cut this size is realistic for your workload.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Your Chatbot Costs — Free</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

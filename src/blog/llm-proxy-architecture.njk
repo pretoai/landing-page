@@ -161,7 +161,7 @@ client = OpenAI(
         <div class="layer-number">6</div>
         <h4>Fallback and Retry</h4>
         <div class="layer-time">~0ms (unless triggered: then 100-500ms)</div>
-        <p>If the primary provider returns a 429 (rate limit), 503 (service unavailable), or times out, the proxy retries with exponential backoff — then falls back to the next provider in the chain. GPT-5 fails? Route to Claude Sonnet. Claude is down? Try Gemini Pro. Circuit breakers monitor error rates per provider: when a provider crosses a failure threshold, it's automatically removed from the rotation and re-tested after a cooldown period. Teams running this report 99.97% effective uptime despite individual provider outages, with failover in milliseconds instead of the 5+ minutes it takes to update a hard-coded API key.</p>
+        <p>If the primary provider returns a 429 (rate limit), 503 (service unavailable), or times out, the proxy retries with exponential backoff — then falls back to the next provider in the chain. GPT-5 fails? Route to Claude Sonnet. Claude is down? Try Gemini Pro. Circuit breakers monitor error rates per provider: when a provider crosses a failure threshold, it's automatically removed from the rotation and re-tested after a cooldown period. Teams running this report 99.97% effective uptime despite individual provider outages, with failover in milliseconds instead of the 5+ minutes it takes to update a hard-coded API key. See <a href="/blog/openai-failover-multi-provider/">the full failover architecture</a> for the circuit-breaker pattern in detail.</p>
       </div>
 
       <div class="layer-card">

@@ -211,9 +211,9 @@ pageCSS: |
 
     <h2>The 4 Amplifiers Compounding Your Costs Right Now</h2>
 
-    <p><strong>1. Agentic workflows multiplying calls.</strong> A single user action in an agentic system can trigger 5–15 LLM calls: planner, subagents, validator, summarizer. If you built that workflow when tokens were cheap and never revisited the call count, you're paying for architecture decisions made under different economics.</p>
+    <p><strong>1. Agentic workflows multiplying calls.</strong> A single user action in an agentic system can trigger 5–15 LLM calls: planner, subagents, validator, summarizer. If you built that workflow when tokens were cheap and never revisited the call count, you're paying for architecture decisions made under different economics. See <a href="/blog/why-ai-agents-blow-up-llm-bill/">the full cost architecture of agentic AI</a> for why this compounds faster than a simple call-count multiplier suggests.</p>
 
-    <p><strong>2. Feature sprawl without visibility.</strong> You have 8 AI features. You know your total bill. You don't know which feature caused last month's spike. Without per-feature cost attribution, you can't prioritize optimization — so you optimize nothing. Every feature continues burning at whatever rate it was built with.</p>
+    <p><strong>2. Feature sprawl without visibility.</strong> You have 8 AI features. You know your total bill. You don't know which feature caused last month's spike. Without per-feature cost attribution, you can't prioritize optimization — so you optimize nothing. Every feature continues burning at whatever rate it was built with. <a href="/blog/cost-per-feature-metadata-tag/">One metadata tag fixes this</a> — here's what it typically reveals.</p>
 
     <p><strong>3. Model tier creep.</strong> The first engineer to integrate an LLM hardcodes the best available model — it's the safe default. That model stays in the code for 18 months. New models come out that cost 10–20x less and handle the same task. Nobody goes back. The expensive model keeps running.</p>
 
@@ -389,7 +389,8 @@ pageCSS: |
       <li><strong>Healthcare SaaS:</strong> HIPAA requirements constrain caching options. Every optimization must be evaluated against data residency rules.</li>
       <li><strong>EdTech:</strong> Tutoring bots have high per-session token counts — the unit economics question is cost-per-session, not cost-per-request.</li>
       <li><strong>Developer tools:</strong> Code review and code generation are output-heavy. The waste pattern is over-routing — simple linting tasks on frontier models.</li>
-      <li><strong>Customer support:</strong> The highest duplicate rates of any category. Support bots see the same questions constantly. Caching ROI is immediate.</li>
+      <li><strong>Customer support:</strong> The highest duplicate rates of any category. Support bots see the same questions constantly. Caching ROI is immediate — see <a href="/blog/support-bot-cost-reduction-case-study/">the anatomy of a 90%+ reduction</a> on exactly this workload shape.</li>
+      <li><strong>E-commerce:</strong> Product descriptions, recommendation explanations, and support all compound at once — catalog size and page-view volume multiply cost in ways a per-unit price hides. <a href="/blog/ai-costs-ecommerce/">The full breakdown</a> covers where it concentrates.</li>
       <li><strong>Voice AI and call automation:</strong> Cascaded architecture (STT → LLM → TTS) means 3 billable calls per user utterance. Cost compounds at every layer.</li>
     </ul>
 

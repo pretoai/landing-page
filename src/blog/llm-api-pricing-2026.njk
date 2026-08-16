@@ -280,7 +280,7 @@ pageCSS: |
     <p>Open your most-used prompt. Count the tokens. Now calculate: tokens × daily requests × 30 × price per token. That number will motivate a prompt audit faster than anything else. Remove redundant instructions, consolidate formatting rules, and cut examples you added "just in case."</p>
 
     <h3>4. Set hard budget limits, not Slack alerts</h3>
-    <p>Slack messages change behavior for one sprint. Hard limits prevent surprise bills entirely. Set workspace-level and feature-level budget caps at your proxy layer — so when a new feature starts burning 10x more than expected, it gets flagged before it hits your invoice.</p>
+    <p>Slack messages change behavior for one sprint. Hard limits prevent surprise bills entirely. Set workspace-level and feature-level budget caps at your proxy layer — so when a new feature starts burning 10x more than expected, it gets flagged before it hits your invoice. <a href="/blog/llm-budget-limits-what-worked/">Here's what actually worked</a> when we tested alert-only versus hard-block in practice. And if a bill still comes in higher than expected, <a href="/blog/openai-bill-higher-than-expected/">here's how to trace exactly where the money went</a>.</p>
 
     <h3>5. Track cost by feature, not just total</h3>
     <p>Your OpenAI dashboard shows total spend. That's like knowing your team's total salary budget without knowing which team members are allocated to which projects. Tag every LLM request with the feature that triggered it. Once you can see that Feature A costs $3,200/month and Feature B costs $180/month, the optimization decisions become obvious.</p>

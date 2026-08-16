@@ -1,0 +1,137 @@
+---
+layout: layouts/blog-post.njk
+title: "We Set Budget Limits on Our LLM Spend. Here's What Actually Worked."
+description: "Slack alerts get read after the damage is done. Hard limits at the proxy layer are what actually cap spend before it happens — the difference, in practice."
+ogTitle: "We Set Budget Limits on Our LLM Spend. Here's What Actually Worked."
+ogDescription: "Alert-only budgets fail the moment nobody's watching. Hard limits at the proxy layer are the pattern that actually holds — with tradeoffs of each mode."
+ogImage: /og-image.png
+date: 2026-08-30
+dateModified: 2026-08-30
+articleTag: Cost Optimization How-To
+readTime: 7 min read
+posthogSlug: llm-budget-limits-what-worked
+permalink: /blog/llm-budget-limits-what-worked/
+faqItems:
+  - q: "Why don't Slack alerts prevent LLM cost overruns?"
+    a: "An alert fires after a threshold is crossed, and it only helps if someone reads it in time to act — on a weekend, overnight, or during a busy sprint, that gap between the alert firing and a human responding is exactly where a runaway loop or leaked key does its damage. Alerts are a notification mechanism, not an enforcement mechanism."
+  - q: "What's the risk of a hard budget block in production?"
+    a: "If the block triggers on a legitimate feature during a legitimate traffic spike, it can break production for real users, not just stop waste. The mitigation is a two-tier approach: alert at a lower threshold (75%) to give a human time to react, and reserve the hard block for a higher threshold (100%+) that only fires when the alert has already been ignored or the spend is clearly abnormal."
+  - q: "Does OpenAI have native budget enforcement?"
+    a: "OpenAI offers project-level monthly budgets, but there are documented community reports of those limits not being respected under certain conditions, with overages exceeding the configured cap. Native provider-level budget controls are not a substitute for enforcement at the proxy layer, which sits before the request ever reaches the provider."
+  - q: "Should every team use hard blocks, or is alert-only sometimes the right call?"
+    a: "Alert-only is reasonable for a low-stakes internal tool or a team still calibrating what a normal budget looks like. Hard blocks earn their place once a runaway scenario would be genuinely damaging — production-facing features, agent loops with retry potential, or any workspace where a single bug could plausibly cost thousands of dollars before a human notices."
+breadcrumbText: "LLM Budget Limits"
+pageCSS: |
+  .mode-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 24px 0; }
+  .mode-card { border-radius: 12px; padding: 22px 26px; }
+  .mode-alert { background: rgba(232,184,75,0.05); border: 1px solid rgba(232,184,75,0.25); }
+  .mode-block { background: rgba(0,212,170,0.06); border: 1px solid rgba(0,212,170,0.25); }
+  .mode-card h4 { font-size: 15px; margin: 0 0 12px; font-weight: 700; }
+  .mode-alert h4 { color: #E8B84B; }
+  .mode-block h4 { color: var(--accent); }
+  .mode-card p { font-size: 14px; color: var(--gray-light); line-height: 1.65; margin: 0; }
+  .incident-box { background: rgba(255,107,107,0.06); border-left: 3px solid #FF6B6B; border-radius: 0 8px 8px 0; padding: 16px 20px; margin: 20px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .incident-box strong { color: #FF6B6B; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>We set a Slack alert at 80% of our monthly LLM budget. The alert fired at 2 AM on a Saturday. Nobody saw it until Monday morning, by which point we were 340% over budget from a retry loop that had been running the entire weekend. The alert did exactly what it was built to do — notify someone. It just couldn't do the other job we actually needed, which was stop the spend before it happened.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Alerts notify; they don't enforce. The gap between an alert firing and a human acting is where runaway spend actually happens.<br>
+      <strong>2.</strong> A hard block at the proxy layer stops the spend before it happens, but risks breaking production if it fires on legitimate traffic.<br>
+      <strong>3.</strong> The pattern that held up: alert at 75%, hard block at 100%+, both enforced where the request actually passes through — not bolted on after the fact.</p>
+    </div>
+
+    <h2>Why Alert-Only Failed for Us</h2>
+
+    <div class="incident-box">
+      <p><strong>The weekend incident:</strong> A retry loop on a flaky downstream dependency kept resubmitting the same request pattern for roughly 30 hours. Our 80% budget alert fired Saturday at 2 AM. Nobody was watching Slack. By Monday morning, spend was 340% over the monthly budget — the alert had done its job perfectly and prevented nothing.</p>
+    </div>
+
+    <p>The structural problem isn't that our team was careless — it's that an alert-only system has a single point of failure: a human, awake, watching the right channel, at the exact moment it matters. Weekends, overnight windows, and busy sprints are precisely when that assumption breaks, and they're also disproportionately when runaway loops and bugs actually occur, because they're the times nobody's actively watching the system.</p>
+
+    <h2>Alert vs. Hard Block, Honestly</h2>
+
+    <div class="mode-compare">
+      <div class="mode-card mode-alert">
+        <h4>Alert-Only</h4>
+        <p><strong>Pro:</strong> Never breaks legitimate traffic. Safe default for low-stakes or still-calibrating budgets.<br><br><strong>Con:</strong> Only as good as the person watching it, at the moment it fires. Zero protection outside business hours unless someone's specifically on call for it.</p>
+      </div>
+      <div class="mode-card mode-block">
+        <h4>Hard Block</h4>
+        <p><strong>Pro:</strong> Actually stops the spend — no human required, works at 2 AM on a Saturday exactly the same as at 2 PM on a Tuesday.<br><br><strong>Con:</strong> If it triggers on a legitimate spike (a real traffic surge, a launch), it can break production for real users, not just waste.</p>
+      </div>
+    </div>
+
+    <p>Neither mode is strictly better — they fail differently. Alert-only fails by doing nothing when nobody's watching. Hard block fails, rarely but visibly, by stopping something legitimate. The pattern that held up in practice uses both, at different thresholds.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want hard limits, not just alerts?</strong></p>
+      <p>Set an alert threshold and a hard-block threshold, enforced where the request actually passes through — the proxy, not a dashboard nobody's watching.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">Set Your First Budget Limit — Free</a>
+      <p class="cta-micro">Hard-block or alert. Preto is one of the few proxies that enforces hard budget limits, not just alerts.</p>
+    </div>
+
+    <h2>The Two-Threshold Pattern</h2>
+
+    <p><strong>75% — alert only.</strong> Gives a human time to look at what's happening and decide whether it's expected (a real traffic spike, a planned launch) or not, before anything gets blocked. This threshold exists to catch problems while there's still room to react calmly.</p>
+
+    <p><strong>100%+ — hard block.</strong> By this point, either the alert was ignored, or spend accelerated too fast for a human to catch it in time — either way, the risk of continuing to spend outweighs the risk of blocking a legitimate request. This is the floor that actually held during our weekend incident: with a hard block in place, the retry loop would have stopped at the configured ceiling instead of running for 30 unmonitored hours.</p>
+
+    <h2>Why Enforcement Location Matters</h2>
+
+    <p>OpenAI's own project-level budgets exist, but there are documented community reports of those limits not being consistently respected, with real overages exceeding the configured cap. Relying on provider-native budget controls alone means trusting an enforcement mechanism you don't control and can't verify in real time. A limit enforced at the proxy layer — before the request ever reaches the provider — is a check you own, can test, and can see the exact behavior of when it fires.</p>
+
+    <p>This connects directly to <a href="/blog/token-based-rate-limiting/">token-based rate limiting</a>, which caps sustained per-identity usage — budget enforcement caps the workspace total regardless of which identity is responsible. The two are complementary layers of the same underlying discipline: don't rely on someone noticing a problem to stop it.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Why don't Slack alerts prevent LLM cost overruns?</summary>
+        <div class="faq-answer">
+          An alert fires after a threshold is crossed, and it only helps if someone reads it in time to act. On a weekend or overnight, that gap between the alert firing and a human responding is exactly where a runaway loop does its damage. Alerts notify; they don't enforce.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What's the risk of a hard budget block in production?</summary>
+        <div class="faq-answer">
+          If it triggers on legitimate traffic, it can break production for real users, not just stop waste. The mitigation is a two-tier approach: alert at a lower threshold to give a human time to react, hard block at a higher threshold that only fires when the alert has been ignored.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Does OpenAI have native budget enforcement?</summary>
+        <div class="faq-answer">
+          OpenAI offers project-level monthly budgets, but there are documented community reports of those limits not being respected under certain conditions. Enforcement at the proxy layer — before the request reaches the provider — isn't dependent on that.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Should every team use hard blocks, or is alert-only sometimes right?</summary>
+        <div class="faq-answer">
+          Alert-only is reasonable for low-stakes tools or teams still calibrating a normal budget. Hard blocks earn their place once a runaway scenario would be genuinely damaging — production features, agent loops, or any workspace where a bug could cost thousands before anyone notices.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Set a limit that actually holds at 2 AM.</h3>
+      <p>Alert at 75%, hard block at 100% — configured once at the proxy layer, enforced whether or not anyone's watching Slack.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">Set Your First Budget Limit — Free</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

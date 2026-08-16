@@ -1,0 +1,146 @@
+---
+layout: layouts/blog-post.njk
+title: "I Run an E-Commerce AI. Product Descriptions Cost Me $0.03 Each — Until They Didn't."
+description: "Per-description cost looks trivial at small scale. At 500K SKUs with seasonal rewrites, the math changes — here's where e-commerce AI spend actually goes."
+ogTitle: "I Run an E-Commerce AI. Product Descriptions Cost Me $0.03 Each — Until They Didn't."
+ogDescription: "Product descriptions, chatbot support, and recommendation explanations — the three places e-commerce AI spend concentrates, and why scale breaks per-unit math."
+ogImage: /og-image.png
+date: 2026-08-23
+dateModified: 2026-08-23
+articleTag: Industry AI Cost Guide
+readTime: 7 min read
+posthogSlug: ai-costs-ecommerce
+permalink: /blog/ai-costs-ecommerce/
+faqItems:
+  - q: "How much does it cost to generate AI product descriptions at scale?"
+    a: "At roughly $0.03 per description on a mid-tier model, a 50,000-SKU catalog costs about $1,500 for a single full pass. The number that catches teams off guard is seasonal rewrites — refreshing descriptions for a sale, a new season, or a repositioning multiplies that cost every time it happens, and most catalogs do this several times a year, not once."
+  - q: "What are the three biggest LLM cost centers for e-commerce AI?"
+    a: "Product description generation (scales with catalog size and rewrite frequency), AI customer support chatbots (scales with traffic and conversation length), and recommendation explanations (scales with page views, since a naive implementation calls the model on every product page load)."
+  - q: "Why do recommendation explanations get expensive fast?"
+    a: "Because the naive implementation calls the model once per page view rather than once per product. A catalog with 10,000 products and 500,000 monthly page views is generating explanation text 500,000 times, when most of those page views are repeat visitors seeing the same product — caching by product ID rather than regenerating per view is the fix."
+  - q: "Does model choice matter more for descriptions or for chatbot support?"
+    a: "Descriptions are usually the easier win — they're a bounded, well-defined task that a mid-tier or budget model handles well, and the output can be reviewed before publishing. Chatbot support has more variance in what's asked, so routing needs to be more careful: simple FAQ-pattern questions to a cheap model, anything involving order status or policy exceptions to a stronger one."
+breadcrumbText: "AI Costs for E-Commerce"
+pageCSS: |
+  .cost-center { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 22px 26px; margin: 20px 0; }
+  .cost-center-header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px; }
+  .cost-center-tag { font-family: var(--mono); font-size: 11px; color: var(--accent); background: rgba(0,212,170,0.1); padding: 3px 10px; border-radius: 4px; text-transform: uppercase; }
+  .cost-center h3 { font-size: 17px; color: var(--white); margin: 0; }
+  .cost-center p { font-size: 14px; color: var(--gray-light); line-height: 1.65; margin: 0 0 8px; }
+  .math-box { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; padding: 20px 24px; margin: 24px 0; font-family: var(--mono); font-size: 14px; color: var(--gray-light); line-height: 1.9; }
+  .math-box .result { color: var(--accent); font-weight: 700; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>$0.03 per product description looks like a rounding error. It is, at 500 SKUs. It stops being one somewhere between "we generated our catalog once" and "we regenerate descriptions every season, for every SKU, plus the ones we add mid-quarter." The per-unit number never changes — what changes is how many times you multiply it, and most teams don't see that multiplication coming until the bill does.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Product description generation, chatbot support, and recommendation explanations are the three places e-commerce AI spend concentrates.<br>
+      <strong>2.</strong> Seasonal rewrites — not the initial catalog pass — are usually the real cost driver on descriptions.<br>
+      <strong>3.</strong> Recommendation explanations are the sneakiest cost center: a naive per-page-view implementation regenerates text that should be cached per product.</p>
+    </div>
+
+    <h2>Cost Center 1: Product Descriptions</h2>
+
+    <div class="cost-center">
+      <div class="cost-center-header">
+        <span class="cost-center-tag">Scales with catalog size × rewrite frequency</span>
+        <h3>The multiplication most teams miss</h3>
+      </div>
+      <p>The initial pass over a catalog is a one-time cost that's easy to budget for. What's harder to see coming is how often that pass repeats: a seasonal collection launch, a rebrand, a promotional rewrite for a sale event, new SKUs added continuously through the year. Each of those is a full or partial re-run of the same generation cost.</p>
+      <div class="math-box">
+        50,000 SKUs &times; $0.03/description<br>
+        = <span class="result">$1,500 per full catalog pass</span><br><br>
+        4 seasonal rewrites/year &times; $1,500<br>
+        = <span class="result">$6,000/year — 4x the "one-time" cost</span>
+      </div>
+      <p>Neither number is large in absolute terms for most e-commerce businesses. The point isn't that this is expensive — it's that the true annual cost is a multiple of the number most teams budget against, because they price the first pass and forget the recurring ones.</p>
+    </div>
+
+    <h2>Cost Center 2: AI Customer Support</h2>
+
+    <div class="cost-center">
+      <div class="cost-center-header">
+        <span class="cost-center-tag">Scales with traffic × conversation length</span>
+        <h3>The variance problem</h3>
+      </div>
+      <p>Unlike descriptions, support chatbot cost doesn't scale predictably — it depends on traffic (which spikes around sales events, exactly when support volume also spikes) and conversation length (a simple "where's my order" exchange versus a multi-turn troubleshooting conversation). This is where model routing matters most: FAQ-pattern questions ("what's your return policy") don't need the same model as an escalated order dispute.</p>
+    </div>
+
+    <h2>Cost Center 3: Recommendation Explanations</h2>
+
+    <div class="cost-center">
+      <div class="cost-center-header">
+        <span class="cost-center-tag">Scales with page views, not catalog size</span>
+        <h3>The one that catches teams off guard</h3>
+      </div>
+      <p>"Why we recommend this" text generated per page view, rather than cached per product, is the quietest cost center of the three because it doesn't look like it should scale this way. A 10,000-product catalog with 500,000 monthly page views isn't generating explanation text 10,000 times — a naive implementation generates it 500,000 times, once per view, because most page views are repeat visitors seeing products that were already explained yesterday.</p>
+    </div>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to see which of these three is your biggest cost center?</strong></p>
+      <p>One URL change shows you cost broken down by feature — descriptions, chat, recommendations — separately.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Your Cost Breakdown by Feature</a>
+      <p class="cta-micro">One URL change. See which features cost the most. Free to start.</p>
+    </div>
+
+    <h2>The Fix for Recommendation Explanations</h2>
+
+    <p>Cache by product ID, not by page view. If the explanation text for a given product hasn't changed — same product, same recommendation reasoning — regenerating it on every view is pure waste. A cache keyed on product ID (invalidated when the product's attributes or the recommendation logic actually change) turns 500,000 generation calls into, realistically, a few thousand — one per product, refreshed only when something about that product's recommendation context changes.</p>
+
+    <p>This is the same underlying pattern as <a href="/blog/wrong-model-cost-waste/">running an expensive model on a task that doesn't need it</a> — except here the waste isn't model choice, it's regenerating identical output instead of reusing it. <a href="/blog/llm-response-caching-guide/">The response caching implementation guide</a> covers the exact-match caching pattern that fits this case well.</p>
+
+    <h2>Where This Leaves the $0.03 Number</h2>
+
+    <p>The per-description price was never the problem — it's genuinely cheap. The problem is treating a per-unit cost as the whole picture when the real driver is frequency (seasonal rewrites) and multiplication (per-view instead of per-product caching). Both are fixable once they're visible, which requires breaking spend down by feature rather than looking at one aggregate LLM bill — the same principle covered in <a href="/blog/llm-cost-per-user/">tracking cost per user</a>, applied here to cost per feature instead.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>How much does it cost to generate AI product descriptions at scale?</summary>
+        <div class="faq-answer">
+          At roughly $0.03 per description, a 50,000-SKU catalog costs about $1,500 for a single full pass. Seasonal rewrites multiply that cost every time they happen — most catalogs do this several times a year, not once.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What are the three biggest LLM cost centers for e-commerce AI?</summary>
+        <div class="faq-answer">
+          Product description generation (scales with catalog size × rewrite frequency), AI customer support chatbots (scales with traffic × conversation length), and recommendation explanations (scales with page views if not cached properly).
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Why do recommendation explanations get expensive fast?</summary>
+        <div class="faq-answer">
+          The naive implementation calls the model once per page view rather than once per product. Caching by product ID rather than regenerating per view is the fix — most page views are repeat visitors seeing the same product.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Does model choice matter more for descriptions or for chatbot support?</summary>
+        <div class="faq-answer">
+          Descriptions are usually the easier win — a bounded task a budget model handles well. Chatbot support has more variance, so routing needs more care: simple FAQ questions to a cheap model, escalated issues to a stronger one.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>See your descriptions, chat, and recommendations costs separately.</h3>
+      <p>One URL change, and Preto breaks your LLM spend down by feature — so you know which of the three is actually driving your bill.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Your Cost Breakdown by Feature</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

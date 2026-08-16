@@ -1,0 +1,142 @@
+---
+layout: layouts/blog-post.njk
+title: "Preto vs Portkey: Comparing AI Gateways for Cost Optimization"
+description: "Portkey routes and observes. Preto tells you what to change and enforces a hard budget when you don't. An honest comparison, including on price."
+ogTitle: "Preto vs Portkey: Comparing AI Gateways for Cost Optimization"
+ogDescription: "Portkey open-sourced its full gateway and undercuts Preto on price. The real difference is whether the tool tells you what to fix and hard-blocks overspend."
+ogImage: /og-image.png
+date: 2026-10-04
+dateModified: 2026-10-04
+articleTag: Competitor Comparison
+readTime: 7 min read
+posthogSlug: preto-vs-portkey
+permalink: /blog/preto-vs-portkey/
+faqItems:
+  - q: "Is Portkey cheaper than Preto?"
+    a: "On list price, yes — Portkey's Production plan starts at $49/month with a free tier below that, versus Preto's Pro tier at $99/month. Portkey also open-sourced its full gateway under Apache 2.0 in 2026, making self-hosting a genuinely viable free option. The price difference isn't the interesting comparison, though — the two tools solve overlapping but distinct problems."
+  - q: "What's the core difference between Preto and Portkey?"
+    a: "Portkey is a routing and observability gateway — multi-provider routing, fallback logic, load balancing, and logging, all things it does well. Preto is a cost intelligence layer: ranked, dollar-estimated savings recommendations, hard budget enforcement at the proxy, and a savings-tracked dashboard metric. Portkey shows you what happened and routes your traffic; Preto tells you specifically what to change and can block spend before it happens."
+  - q: "Does Portkey have budget enforcement?"
+    a: "Portkey's gateway focuses on routing, fallback, and load balancing rather than spend-capping as a primary feature. If a hard, workspace-level budget block that stops requests before they're sent is the specific capability you need, verify current feature support directly against Portkey's docs — gateway feature sets change fast in this category, and this comparison reflects a snapshot in time."
+  - q: "Can I use Preto and Portkey together?"
+    a: "In principle, yes, though running two gateway-position tools in the same request path adds complexity most teams don't need. More commonly, teams pick one gateway for the request-path position (routing, fallback) and layer a cost-intelligence tool on top for recommendations and budget enforcement — the same pattern as running Langfuse for observability alongside a cost-focused tool."
+breadcrumbText: "Preto vs Portkey"
+pageCSS: |
+  .compare-table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 13px; }
+  .compare-table th { font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--gray); padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .compare-table td { padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--gray-light); line-height: 1.5; vertical-align: top; }
+  .compare-table tr:last-child td { border-bottom: none; }
+  .compare-table .td-bold { color: var(--white); font-weight: 600; }
+  .yes { color: var(--accent); font-weight: 700; }
+  .no { color: var(--gray); }
+  .partial { color: #E8B84B; font-weight: 600; }
+  .honesty-box { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; padding: 20px 24px; margin: 24px 0; }
+  .honesty-box strong { color: var(--white); }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>Portkey open-sourced its entire gateway under Apache 2.0 in 2026 and prices its managed tier under Preto's. If you're comparing on price alone, Portkey wins that comparison — and pretending otherwise wouldn't be useful to you. The actual decision is about what job each tool is built to do, not which one costs less on a list-price basis.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Portkey is currently the cheaper option on list price, and its core gateway is fully open source.<br>
+      <strong>2.</strong> Portkey's strength is routing, fallback, and load balancing across providers. Preto's strength is cost intelligence — ranked recommendations and hard budget enforcement.<br>
+      <strong>3.</strong> These aren't strictly competing tools — teams often use a routing-focused gateway alongside a cost-focused layer, similar to how observability and cost tooling coexist.</p>
+    </div>
+
+    <div class="honesty-box">
+      <p><strong>On pricing, directly:</strong> Portkey offers a free tier and a $49/month Production plan (100K logs, then $9 per additional 100K). Preto's Pro tier is $99/month. If your primary need is a routing gateway and budget is the deciding factor, that price gap is real and worth weighing. This comparison is about what each tool does, not a claim that one is a better deal in isolation.</p>
+    </div>
+
+    <h2>What Portkey Is Built For</h2>
+
+    <p>Portkey is a routing and observability gateway — multi-provider routing, fallback logic across OpenAI, Anthropic, and others, load balancing, and unified logging, with the entire gateway open-sourced under Apache 2.0. It sits in the request path, which means it can make real-time routing decisions, not just observe after the fact. For teams whose primary need is reliable multi-provider routing with solid observability, Portkey is a strong, well-built option — and now a free one if you're willing to self-host.</p>
+
+    <h2>What Preto Is Built For</h2>
+
+    <p>Preto also sits in the request path, but the emphasis is different: ranked, dollar-estimated savings recommendations generated from your actual traffic patterns, hard budget enforcement that can block a request when a workspace exceeds its cap (not just alert about it), and a savings-tracked number as a first-class dashboard metric rather than a byproduct of logging. The gateway position is a means to an end — cost intelligence — rather than the primary product itself.</p>
+
+    <h2>Side by Side</h2>
+
+    <table class="compare-table">
+      <thead>
+        <tr><th>Capability</th><th>Portkey</th><th>Preto</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="td-bold">Multi-provider routing &amp; fallback</td><td class="yes">Yes — core strength</td><td class="yes">Yes</td></tr>
+        <tr><td class="td-bold">Load balancing</td><td class="yes">Yes</td><td class="partial">Basic</td></tr>
+        <tr><td class="td-bold">Open source core</td><td class="yes">Yes, Apache 2.0</td><td class="no">No</td></tr>
+        <tr><td class="td-bold">List price (entry paid tier)</td><td class="yes">$49/mo</td><td class="no">$99/mo</td></tr>
+        <tr><td class="td-bold">Ranked savings recommendations</td><td class="no">Not the focus</td><td class="yes">Yes, with dollar estimates</td></tr>
+        <tr><td class="td-bold">Hard budget enforcement</td><td class="partial">Verify current support</td><td class="yes">Yes, at the proxy</td></tr>
+        <tr><td class="td-bold">Savings tracked as dashboard metric</td><td class="no">No</td><td class="yes">Yes</td></tr>
+        <tr><td class="td-bold">Cost attribution by feature/user</td><td class="partial">Logging-based</td><td class="yes">First-class</td></tr>
+      </tbody>
+    </table>
+
+    <div class="blog-cta-inline">
+      <p><strong>Already using Portkey for routing?</strong></p>
+      <p>Same cost intelligence — ranked recommendations and budget enforcement — layered on top of whatever gateway you're already running.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">Start Your Free Cost Audit</a>
+      <p class="cta-micro">Cost intelligence on top of your existing gateway. Free to try.</p>
+    </div>
+
+    <h2>When Portkey Is the Right Call</h2>
+
+    <p>If routing reliability, multi-provider fallback, and self-hosted flexibility are the primary requirements — and cost is being managed through simpler means, like periodic manual review — Portkey's combination of a mature open-source gateway and competitive managed pricing is a genuinely strong choice. Don't switch away from a routing setup that's working well just to chase a cost-intelligence feature you might not need yet.</p>
+
+    <h2>When the Cost-Intelligence Layer Earns Its Place</h2>
+
+    <p>The gap shows up once LLM spend crosses into a real budget line item — typically five figures a month — where the 20-40% avoidable waste rate common across production traffic starts to mean real money, and where a hard budget block (not just a routing decision) becomes the thing that prevents a bad week from becoming a bad quarter. At that point, the question isn't "which gateway is cheaper" — it's "does anything in my stack tell me specifically what to fix, and can anything stop a runaway spend before it happens." If the honest answer is no, that's the gap Preto is built to close, on top of whichever routing layer you're already running.</p>
+
+    <p>For the broader landscape this comparison sits in, see <a href="/blog/state-of-llmops-2026/">the full 2026 LLMOps category map</a> — Portkey's open-source move is one of several consolidation signals covered there.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Is Portkey cheaper than Preto?</summary>
+        <div class="faq-answer">
+          On list price, yes — Portkey's Production plan starts at $49/month with a free tier below that, versus Preto's Pro tier at $99/month. Portkey also open-sourced its full gateway, making self-hosting a viable free option.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What's the core difference between Preto and Portkey?</summary>
+        <div class="faq-answer">
+          Portkey is a routing and observability gateway. Preto is a cost intelligence layer: ranked savings recommendations, hard budget enforcement, and a savings-tracked dashboard metric. Portkey routes your traffic; Preto tells you specifically what to change.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Does Portkey have budget enforcement?</summary>
+        <div class="faq-answer">
+          Portkey's gateway focuses on routing, fallback, and load balancing rather than spend-capping as a primary feature. Verify current feature support directly against Portkey's docs, since gateway feature sets change fast.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Can I use Preto and Portkey together?</summary>
+        <div class="faq-answer">
+          In principle, though running two gateway-position tools adds complexity. More commonly, teams pick one gateway for routing and layer a cost-intelligence tool on top for recommendations and budget enforcement.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Keep your routing setup. Add the cost intelligence layer.</h3>
+      <p>Ranked recommendations and hard budget enforcement, whether or not you're already running Portkey for routing.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">Start Your Free Cost Audit</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

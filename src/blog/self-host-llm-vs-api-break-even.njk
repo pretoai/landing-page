@@ -1,0 +1,154 @@
+---
+layout: layouts/blog-post.njk
+title: "When to Self-Host LLMs vs Use APIs: The Break-Even Analysis"
+description: "Self-hosting has a large, fixed cost dominated by DevOps labor, not GPU rental. The real break-even framework — why utilization matters more than volume."
+ogTitle: "When to Self-Host LLMs vs Use APIs: The Break-Even Analysis"
+ogDescription: "A single self-hosted GPU instance runs $3,000+/month all-in before serving a token. When that fixed cost actually beats API pricing — and when it doesn't."
+ogImage: /og-image.png
+date: 2026-09-27
+dateModified: 2026-09-27
+articleTag: AI Unit Economics
+readTime: 9 min read
+posthogSlug: self-host-llm-vs-api-break-even
+permalink: /blog/self-host-llm-vs-api-break-even/
+faqItems:
+  - q: "How much does it cost to self-host an LLM on a single GPU?"
+    a: "A single A100 80GB instance runs roughly $3,000-3,500/month all-in — cloud GPU rental is typically the smallest line item, with DevOps and engineering labor to run, monitor, and update the deployment adding a 3-5x multiplier on top of the raw GPU cost. This fixed cost exists whether the GPU is serving one request or running at full capacity."
+  - q: "Is self-hosting ever cheaper than API pricing per token?"
+    a: "Yes, but only at high, sustained utilization. Batched inference on modern GPUs can bring effective cost well under $0.15 per million tokens — cheaper than most API pricing — but that number only holds when the GPU is kept busy with concurrent requests. The same GPU serving low, sporadic traffic pays the same fixed cost for a small fraction of the throughput, which makes it far more expensive per token than an API."
+  - q: "What's the biggest cost most teams underestimate when self-hosting?"
+    a: "Engineering and DevOps labor to keep the deployment running — model updates, monitoring, scaling, and incident response. Published estimates put this at 3-5x the raw GPU rental cost, which means the GPU invoice most teams budget against is often the smallest part of the real bill."
+  - q: "Should I self-host if I'm not sure my volume justifies it?"
+    a: "No — start with API pricing and instrument your actual usage first. Self-hosting is a commitment to a fixed cost regardless of whether volume shows up as expected; knowing your real, sustained token volume before committing to GPU capacity avoids paying for idle infrastructure while you find out."
+breadcrumbText: "Self-Host vs API Break-Even"
+pageCSS: |
+  .cost-line { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 14px; }
+  .cost-line:last-child { border-bottom: none; font-weight: 700; }
+  .cost-line span:first-child { color: var(--gray-light); }
+  .cost-line span:last-child { color: var(--white); font-family: var(--mono); }
+  .cost-line:last-child span:last-child { color: var(--accent); }
+  .cost-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 8px 24px; margin: 20px 0; }
+  .util-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 24px 0; }
+  .util-card { border-radius: 12px; padding: 20px 24px; }
+  .util-low { background: rgba(255,107,107,0.04); border: 1px solid rgba(255,107,107,0.2); }
+  .util-high { background: rgba(0,212,170,0.06); border: 1px solid rgba(0,212,170,0.25); }
+  .util-card h4 { font-size: 15px; margin: 0 0 10px; font-weight: 700; }
+  .util-low h4 { color: #FF6B6B; }
+  .util-high h4 { color: var(--accent); }
+  .util-card p { font-size: 14px; color: var(--gray-light); line-height: 1.6; margin: 0; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>"Self-hosting is cheaper" and "self-hosting is a trap" are both true, depending entirely on one variable most teams don't measure before deciding: how consistently busy the GPU actually stays. The fixed cost of running your own inference infrastructure is real and large — the question is whether your volume is high and steady enough to spread that cost across enough tokens to beat API pricing.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> A single self-hosted GPU instance runs roughly $3,000-3,500/month all-in — and DevOps labor, not the GPU rental, is usually the largest piece.<br>
+      <strong>2.</strong> At high, sustained, batched utilization, effective cost per token can beat most API pricing significantly.<br>
+      <strong>3.</strong> At low or sporadic utilization, that same fixed cost is spread across far fewer tokens — making self-hosting more expensive than API pricing, not less.</p>
+    </div>
+
+    <h2>What Self-Hosting Actually Costs</h2>
+
+    <p>The GPU rental line item is the one most cost estimates focus on — and it's usually the smallest part of the real number.</p>
+
+    <div class="cost-box">
+      <div class="cost-line"><span>Cloud GPU rental (single A100 80GB)</span><span>~$1,440/mo</span></div>
+      <div class="cost-line"><span>DevOps / engineering labor (deployment, monitoring, updates)</span><span>~$1,500/mo</span></div>
+      <div class="cost-line"><span>Infrastructure overhead (networking, storage, orchestration)</span><span>~$300/mo</span></div>
+      <div class="cost-line"><span>Total, all-in</span><span>~$3,240/mo</span></div>
+    </div>
+
+    <p>That total is roughly fixed — it doesn't change much whether the GPU serves 10,000 requests or 10 million, up to its throughput ceiling. This is the core structural difference from API pricing, which is purely variable: you pay per token, regardless of volume, with no fixed floor.</p>
+
+    <h2>Why Utilization Is the Variable That Actually Matters</h2>
+
+    <div class="util-compare">
+      <div class="util-card util-low">
+        <h4>Low / Sporadic Utilization</h4>
+        <p>A GPU serving modest, bursty traffic — say, well under its batched-throughput capacity most of the time — is still paying the full ~$3,240/month fixed cost. Spread across a small token volume, the effective cost per token can be dramatically higher than API pricing, because you're paying for idle capacity most of the time.</p>
+      </div>
+      <div class="util-card util-high">
+        <h4>High, Sustained Utilization</h4>
+        <p>The same GPU, kept busy with concurrent batched requests, can push effective throughput far higher — published benchmarks show batched inference on modern hardware reaching well under $0.15 per million tokens, meaningfully cheaper than most API pricing. The fixed cost is the same; what changed is how many tokens it's spread across.</p>
+      </div>
+    </div>
+
+    <p>This is the part most "self-host vs API" comparisons skip: the same infrastructure decision can be either clearly right or clearly wrong depending entirely on a variable — sustained utilization — that has nothing to do with the sticker price of the GPU.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Before modeling a self-hosting decision, know your current API spend precisely.</strong></p>
+      <p>You need real, sustained volume numbers to run this math honestly — not an estimate.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Your Current API Costs First</a>
+      <p class="cta-micro">Before self-hosting: know exactly what you spend today. Free cost breakdown.</p>
+    </div>
+
+    <h2>Running Your Own Break-Even Math</h2>
+
+    <p>The framework, not a single universal number:</p>
+
+    <p><strong>1. Get your real monthly token volume</strong> — not an estimate, the actual number from your current API usage. <a href="/blog/cost-per-feature-metadata-tag/">Feature-level cost attribution</a> is useful here too, since self-hosting decisions are usually about a specific high-volume workload, not your entire LLM usage at once.</p>
+
+    <p><strong>2. Calculate your current blended cost per million tokens</strong> from actual API spend divided by actual token volume — this is more accurate than list pricing, since it already reflects your real mix of input/output ratio and model choice.</p>
+
+    <p><strong>3. Estimate self-hosted fixed cost</strong> using the ~$3,000-3,500/month range above as a starting anchor for a single GPU instance, scaled to however many instances your volume would actually require.</p>
+
+    <p><strong>4. Model utilization honestly</strong> — not your peak capacity, your realistic sustained average. A workload that's bursty (heavy during business hours, near-zero overnight) utilizes a fixed GPU far less efficiently than a workload with steady, round-the-clock demand.</p>
+
+    <p><strong>5. Compare total monthly cost at your real volume</strong>, self-hosted fixed cost versus API variable cost — not cost-per-token in isolation, since the fixed-cost structure only pays off once volume is high enough to actually justify it.</p>
+
+    <h2>What Doesn't Show Up in the Math</h2>
+
+    <p>Two things this framework doesn't capture, worth weighing separately: data residency and compliance requirements that make self-hosting non-negotiable regardless of cost, and the engineering opportunity cost of maintaining infrastructure instead of shipping product — the 3-5x DevOps labor multiplier in the cost breakdown above is real money, but it's also real engineering time that isn't going toward your actual product.</p>
+
+    <p>For most teams under the volume threshold where sustained high utilization is realistic, API pricing plus <a href="/blog/reduce-openai-costs/">the standard cost-optimization tactics</a> — routing, caching, batching — gets most of the available savings without taking on fixed infrastructure cost and operational risk. Self-hosting earns its place specifically at the point where volume is high enough, and steady enough, that the fixed cost is genuinely being spread across enough tokens to win — which is a number worth calculating for your own workload, not assuming from a rule of thumb.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>How much does it cost to self-host an LLM on a single GPU?</summary>
+        <div class="faq-answer">
+          A single A100 80GB instance runs roughly $3,000-3,500/month all-in — GPU rental is typically the smallest line item, with DevOps and engineering labor adding a 3-5x multiplier on top.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Is self-hosting ever cheaper than API pricing per token?</summary>
+        <div class="faq-answer">
+          Yes, at high, sustained utilization — batched inference can bring effective cost well under $0.15 per million tokens. At low or sporadic utilization, the same fixed cost spread across fewer tokens makes it more expensive than API pricing, not less.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What's the biggest cost most teams underestimate when self-hosting?</summary>
+        <div class="faq-answer">
+          Engineering and DevOps labor to keep the deployment running. Published estimates put this at 3-5x the raw GPU rental cost — the GPU invoice most teams budget against is often the smallest part of the real bill.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Should I self-host if I'm not sure my volume justifies it?</summary>
+        <div class="faq-answer">
+          No — start with API pricing and instrument your actual usage first. Self-hosting commits to a fixed cost regardless of whether volume shows up as expected.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Know your real numbers before you commit to fixed infrastructure.</h3>
+      <p>Preto shows your actual token volume and blended cost per million tokens — the inputs this break-even math actually needs.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Your Current API Costs First</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>
