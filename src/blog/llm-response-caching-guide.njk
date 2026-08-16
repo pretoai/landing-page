@@ -1,0 +1,209 @@
+---
+layout: layouts/blog-post.njk
+title: "A Step by Step Guide to Implementing LLM Response Caching"
+description: "Exact-match caching, semantic caching, and provider-native prompt caching — what each one catches, the Redis implementation, and how to avoid shipping wrong answers."
+ogTitle: "A Step by Step Guide to Implementing LLM Response Caching"
+ogDescription: "Three caching layers, one implementation guide: exact-match with Redis, embedding-based semantic caching, and provider-native prompt caching. Code included."
+ogImage: /blog/llm-response-caching-guide/og-llm-response-caching-guide.png
+date: 2026-06-12
+dateModified: 2026-08-16
+articleTag: Technical Deep Dive
+readTime: 8 min read
+posthogSlug: llm-response-caching-guide
+permalink: /blog/llm-response-caching-guide/
+faqItems:
+  - q: "What's the difference between exact-match and semantic caching for LLM responses?"
+    a: "Exact-match caching hashes the full prompt and returns a stored response only when a new request hashes identically — safe, simple, but only catches literal duplicates. Semantic caching uses embedding similarity to catch requests that are worded differently but mean the same thing, catching more traffic but requiring a similarity threshold and a quality gate to prevent false-positive hits returning wrong answers."
+  - q: "What's a safe similarity threshold for semantic caching?"
+    a: "There's no universal number — it's workload-dependent. Start conservative (0.95+ cosine similarity) and lower it gradually while monitoring a shadow-path diff rate: sample a percentage of cache hits, run them through the uncached path too, and compare. If the diff rate exceeds your tolerance, raise the threshold back up."
+  - q: "How do I invalidate a cached LLM response when the underlying data changes?"
+    a: "Attach a version key or data-freshness timestamp to the cache key itself, not just the prompt hash. Any request depending on data that changes (a user's account state, a document that gets edited) should include a version identifier in what gets hashed, so a data change automatically produces a cache miss instead of serving stale content."
+  - q: "Should I build my own caching layer or use provider-native caching?"
+    a: "Both, for different things. Provider-native prompt caching (OpenAI, Anthropic) is essentially free to enable and handles the repeated-prefix case automatically. Your own exact-match and semantic caching layer catches duplicate or near-duplicate full requests across users and sessions, which provider-native caching doesn't do. They're complementary, not competing."
+breadcrumbText: "Response Caching Guide"
+pageCSS: |
+  .step-block { margin: 28px 0; }
+  .step-block h3 { font-size: 18px; color: var(--white); margin-bottom: 10px; }
+  pre { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; overflow-x: auto; font-size: 13px; line-height: 1.6; margin: 16px 0; }
+  code { font-family: var(--mono); }
+  .layer-compare { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 13px; }
+  .layer-compare th { font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--gray); padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .layer-compare td { padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--gray-light); line-height: 1.5; vertical-align: top; }
+  .layer-compare tr:last-child td { border-bottom: none; }
+  .layer-compare .td-bold { color: var(--white); font-weight: 600; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>Somewhere between 15% and 30% of production LLM traffic is duplicate or near-duplicate requests — the same question, or close enough, asked by a different user or the same user twice. None of that traffic needs a fresh model call. Here's how to build the caching layer that catches it, step by step, without shipping wrong answers along the way.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Three caching layers exist and they're complementary: provider-native prompt caching, your own exact-match caching, and semantic caching.<br>
+      <strong>2.</strong> Exact-match is safe and simple to ship first — a prompt hash and a Redis lookup. Semantic caching catches more but needs a quality gate.<br>
+      <strong>3.</strong> Cache invalidation is the part most implementations get wrong — build a version key into the cache key from day one, not as an afterthought.</p>
+    </div>
+
+    <h2>The Three Layers, and Where Each One Fits</h2>
+
+    <table class="layer-compare">
+      <thead>
+        <tr><th>Layer</th><th>Catches</th><th>Setup Effort</th><th>Risk</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="td-bold">Provider-native prompt caching</td>
+          <td>Repeated prefix across calls (stable system prompts)</td>
+          <td>Minimal — automatic (OpenAI) or one parameter (Anthropic)</td>
+          <td>None — provider-managed</td>
+        </tr>
+        <tr>
+          <td class="td-bold">Exact-match caching</td>
+          <td>Identical full requests, any time, any user</td>
+          <td>Low — hash + key-value store</td>
+          <td>Very low — only exact duplicates hit</td>
+        </tr>
+        <tr>
+          <td class="td-bold">Semantic caching</td>
+          <td>Similar-but-not-identical requests</td>
+          <td>Medium — embeddings + vector search</td>
+          <td>Moderate — false hits without a quality gate</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>Ship them in that order. Provider-native caching is close to free and should already be on. Exact-match is the highest-value-per-effort addition for most teams. Semantic caching is worth adding once exact-match is running and you can measure how much traffic it's <em>not</em> catching.</p>
+
+    <h2>Step 1: Exact-Match Caching With Redis</h2>
+
+    <div class="step-block">
+      <h3>Hash the request, not just the prompt string</h3>
+      <p>Include everything that affects the response in the hash — the prompt, the model name, and any parameters that change output (temperature, top_p). Two identical prompts sent to different models are not cache-equivalent.</p>
+
+<pre><code>import hashlib
+import json
+
+def cache_key(prompt, model, params):
+    payload = json.dumps({
+        "prompt": prompt,
+        "model": model,
+        "temperature": params.get("temperature", 0),
+        "version": params.get("data_version", "v1"),
+    }, sort_keys=True)
+    return "llmcache:" + hashlib.sha256(payload.encode()).hexdigest()</code></pre>
+
+      <p>The <code>version</code> field is the invalidation hook — more on that below. Sorting keys before hashing ensures identical logical requests produce identical hashes regardless of dict ordering.</p>
+    </div>
+
+    <div class="step-block">
+      <h3>Check the cache before calling the model</h3>
+
+<pre><code>import redis
+r = redis.Redis(host="localhost", port=6379, db=0)
+
+def get_cached_response(prompt, model, params):
+    key = cache_key(prompt, model, params)
+    cached = r.get(key)
+    if cached:
+        return json.loads(cached), True  # hit
+    return None, False  # miss
+
+def store_response(prompt, model, params, response, ttl_seconds=3600):
+    key = cache_key(prompt, model, params)
+    r.set(key, json.dumps(response), ex=ttl_seconds)</code></pre>
+
+      <p>Set a TTL that matches how long a cached answer stays valid for your use case — an hour for anything that might reference changing data, days or weeks for genuinely static content like documentation Q&A.</p>
+    </div>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to see your own cache hit potential first?</strong></p>
+      <p>Preto identifies which of your requests are cacheable automatically, before you write a line of caching code.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Your Cache Hit Potential — Free</a>
+      <p class="cta-micro">Preto identifies cacheable requests automatically. See yours now.</p>
+    </div>
+
+    <h2>Step 2: Adding Semantic Caching</h2>
+
+    <div class="step-block">
+      <h3>Embed the query, search for a near match</h3>
+      <p>Semantic caching catches the traffic exact-match misses — "summarize this" and "give me a summary of this" are different strings but the same request. Generate an embedding for each query and search a vector store for anything above a similarity threshold.</p>
+
+<pre><code>def get_semantic_match(prompt, embedding_client, vector_store, threshold=0.95):
+    query_embedding = embedding_client.embed(prompt)
+    matches = vector_store.search(query_embedding, top_k=1)
+    if matches and matches[0].score >= threshold:
+        return matches[0].cached_response, matches[0].score
+    return None, None</code></pre>
+
+      <p>Embedding cost is negligible relative to the LLM call it might replace — well under 1% of a typical generation call's cost — so the economics favor checking on every request, not sampling.</p>
+    </div>
+
+    <div class="step-block">
+      <h3>The quality gate — don't skip this</h3>
+      <p>False positive hits ship wrong answers, which is a worse failure mode than a cache miss. Sample a percentage of hits (1-5% is typical) to a shadow uncached path and diff the outputs. If the diff rate exceeds your tolerance, raise the similarity threshold. Never enable semantic caching on clinical, financial, or legal workloads without this gate running continuously, not just during initial testing.</p>
+    </div>
+
+    <h2>Step 3: Cache Invalidation — Where Implementations Break</h2>
+
+    <p>The hardest part of caching isn't storing the response — it's knowing when a cached answer is no longer correct. Two patterns handle most cases:</p>
+
+    <p><strong>Version keys for changing data.</strong> If a request's correct answer depends on data that changes (a user's account balance, a document that gets edited), include a version or last-modified timestamp for that data in the cache key itself — the <code>version</code> field in the hash function above. When the underlying data changes, bump the version, and the old cache key naturally stops matching. No explicit deletion required.</p>
+
+    <p><strong>TTL for time-sensitive content.</strong> For anything where "eventually stale" is an acceptable risk (general knowledge Q&A, static reference content), a TTL is simpler than version tracking and good enough. Set it based on how quickly the underlying reality changes, not an arbitrary default.</p>
+
+    <p>The mistake to avoid: caching without either mechanism, relying on "it'll probably still be fine" — this is how caches end up serving month-old answers to questions about current state, and it's the single most common reason teams distrust caching enough to rip it out entirely.</p>
+
+    <h2>What Realistic Hit Rates Look Like</h2>
+
+    <p>Production hit rates for the combined exact-match plus semantic caching layer typically land at 20-30% blended across mixed traffic, rising to 90%+ on narrow, highly repetitive workloads like FAQ bots or support deflection. Even the low end of that range — 20% — is a meaningful, permanent reduction to a bill that would otherwise scale linearly with request volume.</p>
+
+    <p>The caching layer pays for its implementation effort almost immediately for any team running meaningful volume: the embedding and storage costs are a rounding error against the LLM calls it prevents.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What's the difference between exact-match and semantic caching?</summary>
+        <div class="faq-answer">
+          Exact-match caching hashes the full prompt and returns a stored response only on an identical hash match. Semantic caching uses embedding similarity to catch requests worded differently but meaning the same thing — catches more traffic, but needs a similarity threshold and quality gate to prevent false hits.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What's a safe similarity threshold for semantic caching?</summary>
+        <div class="faq-answer">
+          There's no universal number — it's workload-dependent. Start conservative (0.95+ cosine similarity) and lower it gradually while monitoring a shadow-path diff rate. If the diff rate exceeds your tolerance, raise the threshold back up.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do I invalidate a cached LLM response when data changes?</summary>
+        <div class="faq-answer">
+          Attach a version key or data-freshness timestamp to the cache key itself. Any request depending on changing data should include a version identifier in what gets hashed, so a data change automatically produces a cache miss.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Should I build my own caching layer or use provider-native caching?</summary>
+        <div class="faq-answer">
+          Both, for different things. Provider-native prompt caching is essentially free and handles repeated prefixes automatically. Your own exact-match and semantic caching layer catches duplicate or near-duplicate full requests across users and sessions, which provider-native caching doesn't do.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>See how much of your traffic is cacheable before you build anything.</h3>
+      <p>Preto identifies exact and near-duplicate requests automatically across your live traffic — so you know the expected hit rate before writing a line of caching code.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Your Cache Hit Potential — Free</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

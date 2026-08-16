@@ -1,0 +1,157 @@
+---
+layout: layouts/blog-post.njk
+title: "How to Read Your Preto Cost Dashboard: A 5-Minute Guide"
+description: "Five numbers, one panel of recommendations, and a clear order to check them in. Here's what each part of your Preto dashboard actually tells you."
+ogTitle: "How to Read Your Preto Cost Dashboard: A 5-Minute Guide"
+ogDescription: "What Total Cost, Estimated Savings, cost-by-feature, and cost-by-model actually mean — and which order to check them in when you open the dashboard."
+ogImage: /blog/reading-preto-dashboard/og-reading-preto-dashboard.png
+date: 2026-07-30
+dateModified: 2026-08-16
+articleTag: Getting Started
+readTime: 5 min read
+posthogSlug: reading-preto-dashboard
+permalink: /blog/reading-preto-dashboard/
+faqItems:
+  - q: "What does 'Estimated Savings' mean on the Preto dashboard?"
+    a: "The running total of savings from recommendations you've marked as implemented — it's the dollar amount Preto estimates you've recovered by acting on its suggestions, not a projection of what you could save. It only grows once you've actually shipped a change."
+  - q: "Why is my Avg Cost per Request higher than I expected?"
+    a: "This is usually a routing signal — it means a larger share of your traffic is going to a more expensive model than the task shape requires. Check the cost-by-model breakdown next; if a high-volume, low-complexity endpoint is showing spend concentrated on a frontier model, that's the first thing worth investigating."
+  - q: "What order should I check the dashboard in?"
+    a: "Total Cost first for the headline number, then cost-by-feature to see which part of your product is driving it, then the recommendations panel to see what's actionable. Cost-by-model is worth a look if the feature breakdown surfaces something concentrated in one endpoint."
+  - q: "How often does the dashboard update?"
+    a: "In near real time — new requests typically appear within about a minute of being made. There's no batch delay or daily refresh cycle to wait on."
+breadcrumbText: "Reading the Dashboard"
+pageCSS: |
+  .metric-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 20px 24px; margin: 16px 0; }
+  .metric-card h4 { font-size: 15px; color: var(--white); margin: 0 0 8px; display: flex; align-items: center; gap: 10px; }
+  .metric-card .metric-tag { font-family: var(--mono); font-size: 11px; color: var(--accent); background: rgba(0,212,170,0.1); padding: 2px 8px; border-radius: 4px; }
+  .metric-card p { font-size: 14px; color: var(--gray-light); margin: 0; line-height: 1.6; }
+  .order-list { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 8px 24px; margin: 24px 0; }
+  .order-row { display: flex; gap: 16px; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.06); align-items: baseline; }
+  .order-row:last-child { border-bottom: none; }
+  .order-num { font-family: var(--mono); color: var(--accent); font-weight: 700; width: 24px; flex-shrink: 0; }
+  .order-body { font-size: 14px; color: var(--gray-light); }
+  .order-body strong { color: var(--white); }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>The dashboard has five main numbers and one panel that actually tells you what to do about them. Here's what each one means, and the order that gets you to something actionable fastest.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Total Cost, Total Requests, and Avg Cost per Request are the headline metrics — Estimated Savings is the one that tracks what you've actually recovered.<br>
+      <strong>2.</strong> Cost-by-feature and cost-by-model are where the real diagnosis happens.<br>
+      <strong>3.</strong> The recommendations panel is the fastest path from "here's what's happening" to "here's what to change."</p>
+    </div>
+
+    <h2>The Top-Line Metrics</h2>
+
+    <div class="metric-card">
+      <h4>Total Cost <span class="metric-tag">current period</span></h4>
+      <p>Your aggregate spend across every provider and model, for whatever time window you've selected. The headline number — start here to know if you're trending up or down versus the prior period.</p>
+    </div>
+
+    <div class="metric-card">
+      <h4>Total Requests</h4>
+      <p>Raw request volume. Useful mainly in combination with Total Cost — if cost is rising faster than request volume, something about the mix (which model, how long the prompts are) is changing, not just how much traffic you're getting.</p>
+    </div>
+
+    <div class="metric-card">
+      <h4>Avg Cost per Request</h4>
+      <p>Total Cost divided by Total Requests. This is the number to watch for silent regressions — a system prompt that grew, a routing rule that quietly stopped working, a cache hit rate that dropped. If this number climbs without a corresponding change in what your app is doing, something's worth investigating.</p>
+    </div>
+
+    <div class="metric-card">
+      <h4>Estimated Savings <span class="metric-tag">the one that matters most</span></h4>
+      <p>The running total from recommendations you've implemented — not a projection, an actual recovered amount based on what changed and what your traffic looked like before and after. This is the number that answers "is this tool paying for itself," directly.</p>
+    </div>
+
+    <h2>Where the Diagnosis Happens</h2>
+
+    <p><strong>Cost by feature</strong> breaks spend down by whichever part of your product triggered the request — this is usually the fastest way to find where money is concentrated, because "total cost went up" is a symptom and "the summarization feature's cost went up 40%" is a diagnosis you can act on.</p>
+
+    <p><strong>Cost by model</strong> shows the split across whichever models you're routing to. If a high-volume, low-complexity endpoint shows spend concentrated on your most expensive model, that's usually the single highest-leverage thing to check first — it's the pattern behind <a href="/blog/wrong-model-cost-waste/">the most common waste source in production LLM traffic</a>.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to see these numbers on your own traffic?</strong></p>
+      <p>Your dashboard updates in near real time as requests come through.</p>
+      <a href="{{ site.appUrl }}" class="btn-cta">Open Your Dashboard</a>
+      <p class="cta-micro">Here's what each number means and where to focus.</p>
+    </div>
+
+    <h2>The Recommendations Panel</h2>
+
+    <p>This is where the dashboard stops being a report and starts being a to-do list. Each recommendation is ranked by projected dollar impact and comes with the specific pattern that triggered it — which endpoint, which model, what to change. Working through this panel top to bottom, starting with the highest-impact item, is the fastest path from looking at the dashboard to actually reducing your bill.</p>
+
+    <h2>The Order to Check Things In</h2>
+
+    <div class="order-list">
+      <div class="order-row">
+        <div class="order-num">1</div>
+        <div class="order-body"><strong>Total Cost</strong> — is it trending where you'd expect?</div>
+      </div>
+      <div class="order-row">
+        <div class="order-num">2</div>
+        <div class="order-body"><strong>Cost by feature</strong> — which part of the product is driving it?</div>
+      </div>
+      <div class="order-row">
+        <div class="order-num">3</div>
+        <div class="order-body"><strong>Cost by model</strong> — if a feature stands out, is it on the right model?</div>
+      </div>
+      <div class="order-row">
+        <div class="order-num">4</div>
+        <div class="order-body"><strong>Recommendations panel</strong> — what's the highest-impact fix available right now?</div>
+      </div>
+    </div>
+
+    <p>Once you've been through this sequence once, checking it again takes under two minutes — which is exactly the point of <a href="/blog/weekly-llm-cost-review/">running it as a regular habit</a> rather than a one-time audit.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What does 'Estimated Savings' mean on the Preto dashboard?</summary>
+        <div class="faq-answer">
+          The running total of savings from recommendations you've marked as implemented — the dollar amount Preto estimates you've recovered, not a projection. It only grows once you've actually shipped a change.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Why is my Avg Cost per Request higher than I expected?</summary>
+        <div class="faq-answer">
+          Usually a routing signal — a larger share of traffic going to a more expensive model than the task requires. Check the cost-by-model breakdown next.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What order should I check the dashboard in?</summary>
+        <div class="faq-answer">
+          Total Cost first, then cost-by-feature to see what's driving it, then the recommendations panel for what's actionable. Cost-by-model is worth a look if the feature breakdown surfaces something concentrated in one endpoint.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How often does the dashboard update?</summary>
+        <div class="faq-answer">
+          In near real time — new requests typically appear within about a minute of being made. There's no batch delay or daily refresh cycle.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Now that you know what to look for.</h3>
+      <p>Open your dashboard and run through the four-step order — Total Cost, cost by feature, cost by model, recommendations.</p>
+      <a href="{{ site.appUrl }}" class="btn-primary">Open Your Dashboard</a>
+      <p class="cta-trust">Questions about a specific number? Reply to your welcome email.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

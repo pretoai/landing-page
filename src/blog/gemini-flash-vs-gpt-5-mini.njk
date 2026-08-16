@@ -1,0 +1,175 @@
+---
+layout: layouts/blog-post.njk
+title: "Gemini 3.5 Flash-Lite vs GPT-5 Mini: Which Is Really Cheaper?"
+description: "Both are the current cheap-tier default for classification and extraction. We compared per-token pricing, task-shape economics, and context window tradeoffs to find the real answer."
+ogTitle: "Gemini 3.5 Flash-Lite vs GPT-5 Mini: Which Is Really Cheaper?"
+ogDescription: "Official pricing, three task shapes, and the context-window tradeoff that headline token prices don't capture. Gemini 3.5 Flash-Lite vs GPT-5 Mini, compared honestly."
+ogImage: /blog/gemini-flash-vs-gpt-5-mini/og-gemini-flash-vs-gpt-5-mini.png
+date: 2026-05-22
+dateModified: 2026-08-16
+articleTag: LLM Pricing Comparison
+readTime: 7 min read
+posthogSlug: gemini-flash-vs-gpt-5-mini
+permalink: /blog/gemini-flash-vs-gpt-5-mini/
+faqItems:
+  - q: "Is GPT-5 Mini or Gemini 3.5 Flash-Lite cheaper?"
+    a: "On raw per-token pricing, GPT-5 Mini is cheaper on both input and output: $0.25/$2.00 per million tokens versus Gemini 3.5 Flash-Lite's $0.30/$2.50 — roughly 17-20% cheaper across the board at official rates. The gap holds across classification, summarization, and generation task shapes because GPT-5 Mini is cheaper on both sides of the ratio, not just one."
+  - q: "Does Gemini's larger context window change the cost comparison?"
+    a: "It can, for context-heavy workloads. Gemini 3.5 Flash-Lite ships with a 1 million token context window versus GPT-5 Mini's 400,000. For RAG or long-document use cases that would otherwise need chunking or multiple retrieval passes to fit GPT-5 Mini's smaller window, the extra round-trips can offset Gemini's higher per-token price — the total cost of the task matters more than the token rate alone."
+  - q: "What is GPT-5 Mini's maximum output length?"
+    a: "128,000 tokens, roughly double Gemini 3.5 Flash-Lite's 65,536 token output ceiling. This matters for long-form generation tasks where a single response needs to exceed Gemini's output cap."
+  - q: "Do both models support a Batch API discount?"
+    a: "Yes — both OpenAI and Google offer roughly a 50% discount for asynchronous batch processing on non-realtime workloads, which applies on top of whichever model's standard per-token rate is already lower for your task shape."
+breadcrumbText: "Gemini vs GPT-5 Mini"
+pageCSS: |
+  .task-table { width: 100%; border-collapse: collapse; margin: 20px 0; font-size: 13px; }
+  .task-table th { font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--gray); padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .task-table td { padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--gray-light); line-height: 1.5; }
+  .task-table tr:last-child td { border-bottom: none; }
+  .task-table .td-bold { color: var(--white); font-weight: 600; }
+  .task-table .td-win { color: var(--accent); font-weight: 700; font-family: var(--mono); }
+  .spec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 24px 0; }
+  .spec-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 20px 24px; }
+  .spec-card h4 { font-size: 15px; color: var(--white); margin: 0 0 12px; }
+  .spec-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .spec-row:last-child { border-bottom: none; }
+  .spec-row span:first-child { color: var(--gray); }
+  .spec-row span:last-child { color: var(--gray-light); font-family: var(--mono); }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>GPT-5 Mini and Gemini 3.5 Flash-Lite are both the current default answer to "which cheap model should handle classification, extraction, and simple Q&A." Their headline prices are close enough that most teams pick whichever provider they're already using and move on. We ran the actual per-task math using official pricing, and the gap is bigger — and more consistent — than the headline numbers suggest.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> GPT-5 Mini is cheaper on both input and output tokens — roughly 17-20% cheaper across every task shape we modeled, not just one.<br>
+      <strong>2.</strong> Gemini 3.5 Flash-Lite's context window is 2.5x larger (1M vs 400K tokens), which can flip the total-cost comparison for RAG and long-document workloads that would otherwise need extra retrieval passes.<br>
+      <strong>3.</strong> Both offer a roughly 50% Batch API discount for non-realtime work, applied on top of whichever base rate is already lower.</p>
+    </div>
+
+    <h2>The Official Numbers</h2>
+
+    <div class="spec-grid">
+      <div class="spec-card">
+        <h4>GPT-5 Mini (OpenAI)</h4>
+        <div class="spec-row"><span>Input</span><span>$0.25 / MTok</span></div>
+        <div class="spec-row"><span>Output</span><span>$2.00 / MTok</span></div>
+        <div class="spec-row"><span>Context window</span><span>400K tokens</span></div>
+        <div class="spec-row"><span>Max output</span><span>128K tokens</span></div>
+      </div>
+      <div class="spec-card">
+        <h4>Gemini 3.5 Flash-Lite (Google)</h4>
+        <div class="spec-row"><span>Input</span><span>$0.30 / MTok</span></div>
+        <div class="spec-row"><span>Output</span><span>$2.50 / MTok</span></div>
+        <div class="spec-row"><span>Context window</span><span>1M tokens</span></div>
+        <div class="spec-row"><span>Max output</span><span>65,536 tokens</span></div>
+      </div>
+    </div>
+
+    <p>At face value: GPT-5 Mini is about 17% cheaper on input and 20% cheaper on output. Neither price advantage is dramatic on its own — but because GPT-5 Mini is cheaper on <em>both</em> sides of the ratio, the gap doesn't close or reverse depending on whether a task is input-heavy or output-heavy. That's the part most quick comparisons miss by only quoting the input price.</p>
+
+    <h2>What That Means Across Real Task Shapes</h2>
+
+    <p>Cost per request at $/1,000 requests, three representative shapes:</p>
+
+    <table class="task-table">
+      <thead>
+        <tr><th>Task Shape</th><th>Tokens (in/out)</th><th>GPT-5 Mini</th><th>Gemini 3.5 Flash-Lite</th><th>Cheaper</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="td-bold">Classification</td>
+          <td>500 / 10</td>
+          <td>$0.145</td>
+          <td>$0.175</td>
+          <td class="td-win">GPT-5 Mini, −17%</td>
+        </tr>
+        <tr>
+          <td class="td-bold">Summarization</td>
+          <td>3,000 / 150</td>
+          <td>$1.05</td>
+          <td>$1.275</td>
+          <td class="td-win">GPT-5 Mini, −18%</td>
+        </tr>
+        <tr>
+          <td class="td-bold">Long-form generation</td>
+          <td>200 / 1,500</td>
+          <td>$3.05</td>
+          <td>$3.81</td>
+          <td class="td-win">GPT-5 Mini, −20%</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>Across all three shapes — input-heavy, balanced, and output-heavy — GPT-5 Mini comes out consistently 17-20% cheaper on raw token cost. There's no task shape in this range where the gap reverses, because Gemini 3.5 Flash-Lite doesn't win on either side of the price ratio.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Curious what this looks like on your actual traffic?</strong></p>
+      <p>Preto shows real cost per request, not just token prices — across whichever models and providers you're mixing.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Your Real Cost Per Request</a>
+      <p class="cta-micro">Not just token prices. See what each model actually costs per task.</p>
+    </div>
+
+    <h2>Where the Comparison Actually Flips: Context Window</h2>
+
+    <p>Per-token price isn't the whole cost story once a workload needs more context than a single request comfortably holds. Gemini 3.5 Flash-Lite's 1 million token window is 2.5x GPT-5 Mini's 400,000 — for RAG pipelines, long-document analysis, or any workload where the full context doesn't fit in 400K tokens, GPT-5 Mini forces a choice: chunk the document and run multiple passes, or truncate and lose context.</p>
+
+    <p>Both options have a real cost. Multiple passes mean paying the per-request overhead (and often re-sending shared context) more than once. Truncation risks quality loss that doesn't show up in a token-price comparison at all. For workloads that genuinely need more than 400K tokens of context in a single call, Gemini's larger window can offset its higher per-token rate — sometimes by a wide margin, since avoiding a second full pass over a large document often costs more than the entire per-token price gap.</p>
+
+    <p>For workloads well under 400K tokens per request — which is the large majority of classification, extraction, and short-to-medium generation tasks — the context window advantage doesn't apply, and GPT-5 Mini's lower token price is the more relevant number.</p>
+
+    <h2>The Practical Rule</h2>
+
+    <p>If your typical request comfortably fits under roughly 300K tokens of context, GPT-5 Mini's consistent 17-20% per-token savings make it the default choice. If your workload regularly needs more context than that in a single call — large document analysis, RAG over big corpora without aggressive chunking — model the cost of the extra retrieval passes GPT-5 Mini's smaller window would force, and compare that total against Gemini's higher token rate. The right answer is workload-dependent, but it's a calculation worth actually running rather than defaulting to whichever provider you're already using.</p>
+
+    <p>Prices on both sides move often enough that it's worth re-running this comparison quarterly rather than treating it as settled — token pricing across both providers has changed multiple times within a single year.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Is GPT-5 Mini or Gemini 3.5 Flash-Lite cheaper?</summary>
+        <div class="faq-answer">
+          On raw per-token pricing, GPT-5 Mini is cheaper on both input and output: $0.25/$2.00 per million tokens versus Gemini 3.5 Flash-Lite's $0.30/$2.50 — roughly 17-20% cheaper across the board. The gap holds across classification, summarization, and generation task shapes because GPT-5 Mini is cheaper on both sides of the ratio.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Does Gemini's larger context window change the cost comparison?</summary>
+        <div class="faq-answer">
+          It can, for context-heavy workloads. Gemini 3.5 Flash-Lite ships with a 1 million token context window versus GPT-5 Mini's 400,000. For workloads that would otherwise need chunking or multiple retrieval passes to fit GPT-5 Mini's smaller window, the extra round-trips can offset Gemini's higher per-token price.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is GPT-5 Mini's maximum output length?</summary>
+        <div class="faq-answer">
+          128,000 tokens, roughly double Gemini 3.5 Flash-Lite's 65,536 token output ceiling — relevant for long-form generation tasks where a single response needs to exceed Gemini's output cap.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Do both models support a Batch API discount?</summary>
+        <div class="faq-answer">
+          Yes — both OpenAI and Google offer roughly a 50% discount for asynchronous batch processing on non-realtime workloads, applied on top of whichever model's standard per-token rate is already lower for your task shape.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Stop guessing which model is actually cheaper for your workload.</h3>
+      <p>Preto tracks real cost per request across every model and provider you use — so the comparison isn't a one-time blog post calculation, it's live in your dashboard.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Your Real Cost Per Request</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

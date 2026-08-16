@@ -1,0 +1,147 @@
+---
+layout: layouts/blog-post.njk
+title: "5 Things to Do in Your First Week With Preto"
+description: "The dashboard is live, but a live dashboard alone doesn't save money. Five specific actions in your first week turn visibility into an actual reduced bill."
+ogTitle: "5 Things to Do in Your First Week With Preto"
+ogDescription: "Tag your top features, set a budget alert, review your first recommendations, invite a teammate, check your cache hit rate. Five concrete first-week actions."
+ogImage: /blog/preto-first-week/og-preto-first-week.png
+date: 2026-08-02
+dateModified: 2026-08-16
+articleTag: Getting Started
+readTime: 6 min read
+posthogSlug: preto-first-week
+permalink: /blog/preto-first-week/
+faqItems:
+  - q: "What should I do first after connecting Preto?"
+    a: "Tag your top 3-5 features so cost breaks down by product area instead of showing up as one undifferentiated number. Everything else in the first week — finding waste, setting budgets, reviewing recommendations — is easier once spend is attributed to something specific."
+  - q: "How do I tag a feature in Preto?"
+    a: "Add a feature identifier to your requests as they pass through the proxy — a header or parameter naming which part of your app triggered the call. Once tagged, that traffic shows up broken out in your cost-by-feature view automatically."
+  - q: "Should I set a budget alert immediately, or wait until I understand my baseline?"
+    a: "Set a rough one immediately, even if it's imprecise. A budget alert set slightly above your first week's observed spend is far better protection than no alert while you wait for a 'perfect' number — you can always tighten it once you have a clearer baseline."
+  - q: "Do I need a team account to invite a teammate?"
+    a: "No — every plan supports adding a teammate. Sharing dashboard access early, even to one other engineer, is what turns cost visibility into a shared habit instead of one person's side project."
+breadcrumbText: "Your First Week"
+pageCSS: |
+  .checklist-item { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 22px 26px; margin: 20px 0; }
+  .checklist-item-header { display: flex; align-items: baseline; gap: 16px; margin-bottom: 10px; }
+  .checklist-num { font-family: var(--mono); font-size: 26px; font-weight: 700; color: var(--accent); flex-shrink: 0; }
+  .checklist-item h3 { font-size: 18px; color: var(--white); margin: 0; }
+  .checklist-item p { font-size: 14px; color: var(--gray-light); line-height: 1.65; margin: 0; }
+  .checklist-time { font-family: var(--mono); font-size: 11px; color: var(--gray); text-transform: uppercase; letter-spacing: 0.5px; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>A live dashboard doesn't save you money by itself — someone still has to look at it and act. These five things, done in your first week, are what turn "we have visibility now" into an actual reduced bill by the time your next invoice arrives.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Tag your top features first — everything else is easier once spend is attributed to something specific.<br>
+      <strong>2.</strong> Set a rough budget alert immediately; refine it later.<br>
+      <strong>3.</strong> Review and act on your first recommendation before the week is out — that's the step most teams skip, and it's the one that actually moves the bill.</p>
+    </div>
+
+    <div class="checklist-item">
+      <div class="checklist-item-header">
+        <div class="checklist-num">1</div>
+        <h3>Tag your top 3-5 features</h3>
+      </div>
+      <p><span class="checklist-time">~15 minutes</span></p>
+      <p>Without feature tagging, your dashboard shows one undifferentiated number. With it, cost breaks down by product area, and "the bill went up" becomes "the summarization feature's cost went up" — a diagnosis instead of a mystery. Start with your three or four highest-volume features; you can tag more later, but the highest-impact ones are worth doing on day one.</p>
+    </div>
+
+    <div class="checklist-item">
+      <div class="checklist-item-header">
+        <div class="checklist-num">2</div>
+        <h3>Set a budget alert — even a rough one</h3>
+      </div>
+      <p><span class="checklist-time">~5 minutes</span></p>
+      <p>Don't wait for a perfectly calibrated number. Set a threshold slightly above what your first few days of observed spend suggest, and tighten it as you get more data. An imperfect alert set today catches a runaway feature or a leaked key days sooner than a perfect alert set next month.</p>
+    </div>
+
+    <div class="checklist-item">
+      <div class="checklist-item-header">
+        <div class="checklist-num">3</div>
+        <h3>Review your first recommendations — and act on one</h3>
+      </div>
+      <p><span class="checklist-time">~20 minutes</span></p>
+      <p>This is the step that actually moves your bill, and it's the one most teams put off. Once your first recommendation is ready (typically within 24 hours), open it, read the specific pattern it's based on, and implement at least the highest-impact one before the week ends. Visibility without action doesn't save anything — this is where the savings actually happen.</p>
+    </div>
+
+    <div class="blog-cta-inline">
+      <p><strong>Ready to work through these?</strong></p>
+      <p>All five live in your dashboard — tagging, budgets, and recommendations in one place.</p>
+      <a href="{{ site.appUrl }}" class="btn-cta">Open Your Dashboard</a>
+      <p class="cta-micro">Tag your top 3 features. Set a budget alert. Review recommendations.</p>
+    </div>
+
+    <div class="checklist-item">
+      <div class="checklist-item-header">
+        <div class="checklist-num">4</div>
+        <h3>Invite a teammate</h3>
+      </div>
+      <p><span class="checklist-time">~2 minutes</span></p>
+      <p>Cost visibility that lives in one person's head or one person's login doesn't become a team habit. Adding at least one other engineer — whoever owns the highest-cost feature you tagged in step one — turns this from a solo side project into shared context that survives you being on vacation or switching teams.</p>
+    </div>
+
+    <div class="checklist-item">
+      <div class="checklist-item-header">
+        <div class="checklist-num">5</div>
+        <h3>Check your cache hit rate</h3>
+      </div>
+      <p><span class="checklist-time">~5 minutes</span></p>
+      <p>If you're not already caching duplicate or near-duplicate requests, this number will likely surprise you — production traffic commonly has 15-30% duplicate or near-duplicate requests that a caching layer would catch for free. A low or zero hit rate in week one is a flag, not a failure; it's telling you where the next easy win is.</p>
+    </div>
+
+    <h2>What This Week Sets Up</h2>
+
+    <p>None of these five actions individually takes more than 20 minutes, and together they take under an hour spread across the week. What they set up is bigger than the time investment suggests: attributed cost data, a safety net against runaway spend, at least one implemented saving, a second person who can act if you're unavailable, and visibility into your caching opportunity. That's the foundation everything else — <a href="/blog/weekly-llm-cost-review/">an ongoing weekly review</a>, <a href="/blog/rolling-out-preto-to-your-team/">a wider team rollout</a> — builds on.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What should I do first after connecting Preto?</summary>
+        <div class="faq-answer">
+          Tag your top 3-5 features so cost breaks down by product area instead of showing up as one undifferentiated number. Everything else in the first week is easier once spend is attributed to something specific.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do I tag a feature in Preto?</summary>
+        <div class="faq-answer">
+          Add a feature identifier to your requests as they pass through the proxy — a header or parameter naming which part of your app triggered the call. Tagged traffic shows up broken out in your cost-by-feature view automatically.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Should I set a budget alert immediately, or wait until I understand my baseline?</summary>
+        <div class="faq-answer">
+          Set a rough one immediately, even if imprecise. A budget alert set slightly above your first week's observed spend is far better protection than no alert while waiting for a perfect number.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Do I need a team account to invite a teammate?</summary>
+        <div class="faq-answer">
+          No — every plan supports adding a teammate. Sharing dashboard access early is what turns cost visibility into a shared habit instead of one person's side project.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Work through your first-week checklist now.</h3>
+      <p>Tagging, budget alerts, recommendations, and cache hit rate — all live in your dashboard, ready when you are.</p>
+      <a href="{{ site.appUrl }}" class="btn-primary">Open Your Dashboard</a>
+      <p class="cta-trust">Questions along the way? Reply to your welcome email.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

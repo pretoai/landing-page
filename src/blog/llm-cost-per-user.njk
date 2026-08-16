@@ -1,0 +1,152 @@
+---
+layout: layouts/blog-post.njk
+title: "Do You Know What Each User Costs You in LLM Spend? (You Should.)"
+description: "Total spend hides the number that actually matters: what each individual user costs you. Here's why per-user attribution reveals pricing problems total spend never will."
+ogTitle: "Do You Know What Each User Costs You in LLM Spend? (You Should.)"
+ogDescription: "Your heaviest users can cost 10-50x your median user in LLM spend, on the same subscription price. Here's how to find out who they are — and what to do once you know."
+ogImage: /blog/llm-cost-per-user/og-llm-cost-per-user.png
+date: 2026-07-10
+dateModified: 2026-08-16
+articleTag: AI Unit Economics
+readTime: 7 min read
+posthogSlug: llm-cost-per-user
+permalink: /blog/llm-cost-per-user/
+faqItems:
+  - q: "Why does per-user LLM cost attribution matter if total spend is already tracked?"
+    a: "Total spend tells you the size of the bill. It says nothing about who's driving it. A flat subscription price assumes usage is roughly uniform across users — on AI products it almost never is, and without per-user attribution you can't tell whether you're profitable on average while losing money on a meaningful segment of your user base."
+  - q: "How skewed is LLM usage across users typically?"
+    a: "Usage-based costs in software products routinely follow a power-law distribution rather than a uniform one — a minority of users generating the majority of usage is the norm, not the exception, across metered products generally. LLM spend tends to show this pattern sharply because the variance in what a user asks for (a one-line question versus a long document analysis) is larger than in most other usage-based costs."
+  - q: "What should I do once I find my unprofitable users?"
+    a: "Three options, not mutually exclusive: add a usage tier so heavy users pay proportionally more, add soft usage limits with an upgrade prompt at the ceiling, or optimize the specific request patterns those users trigger most (they're often concentrated in a small number of expensive workflows). Cutting off heavy users isn't usually the right move — they're often your most engaged users, just mispriced."
+  - q: "How do I attribute LLM cost to individual users technically?"
+    a: "Tag every request with a user identifier at the point it passes through your LLM proxy or gateway — a header like X-User-Id sent alongside the request — so cost can be aggregated by user after the fact. This needs to happen at the infrastructure layer, not reconstructed later from logs, because after-the-fact attribution is fragile and easy to lose track of as request volume grows."
+breadcrumbText: "Cost Per User"
+pageCSS: |
+  .tier-bars { margin: 28px 0; }
+  .tier-row { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+  .tier-label { width: 160px; font-size: 13px; color: var(--gray-light); flex-shrink: 0; text-align: right; }
+  .tier-track { flex: 1; background: rgba(255,255,255,0.04); border-radius: 4px; height: 28px; position: relative; overflow: hidden; }
+  .tier-fill { height: 100%; border-radius: 4px; display: flex; align-items: center; padding: 0 10px; background: var(--accent); }
+  .tier-fill.dim { background: rgba(0,212,170,0.35); }
+  .tier-fill.dimmer { background: rgba(0,212,170,0.15); }
+  .tier-value { font-size: 12px; font-weight: 700; color: var(--bg); font-family: var(--mono); }
+  .step-block { margin: 24px 0; }
+  .step-block h3 { font-size: 17px; color: var(--white); margin-bottom: 8px; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>You know your total LLM spend for the month. You probably know it broken down by feature. What most teams don't have — and what changes the whole conversation once they get it — is spend broken down by <em>user</em>. Not because it's hard to build, but because nobody asked the question until the bill started feeling disconnected from the subscription price it's supposed to be funding.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> A flat subscription price assumes roughly uniform usage. On AI products, usage is rarely uniform — it typically follows a power-law distribution.<br>
+      <strong>2.</strong> Without per-user cost attribution, you can't tell whether a segment of your user base is quietly unprofitable.<br>
+      <strong>3.</strong> The fix isn't cutting off heavy users — it's usage tiers, soft limits, or targeted optimization of the specific patterns they trigger.</p>
+    </div>
+
+    <h2>Why Total Spend Hides the Real Problem</h2>
+
+    <p>Total spend answers "how much did LLM APIs cost this month." It doesn't answer the question that actually determines whether your pricing works: "is each user paying enough to cover what they cost?" Those are different questions, and a business can look healthy on the first while being broken on the second — average revenue exceeds average cost, so the aggregate math looks fine, right up until someone breaks it down by user and finds a meaningful segment where cost exceeds what they pay.</p>
+
+    <p>This is a known pattern in usage-based products generally, not unique to AI: a minority of users driving the majority of usage is the norm across metered systems, not the exception. What makes it sharper on LLM-powered products is the variance in what a single request can cost — a one-line question and a full-document analysis can differ by two or three orders of magnitude in token count, so a handful of power users doing heavy work can dominate cost in a way that's much less common with, say, API request counts on a traditional SaaS product.</p>
+
+    <div class="tier-bars">
+      <div class="tier-row">
+        <div class="tier-label">Top 10% of users</div>
+        <div class="tier-track"><div class="tier-fill" style="width: 100%;"><span class="tier-value">Often 50-70% of total LLM cost</span></div></div>
+      </div>
+      <div class="tier-row">
+        <div class="tier-label">Middle 40% of users</div>
+        <div class="tier-track"><div class="tier-fill dim" style="width: 45%;"><span class="tier-value">Roughly 25-35%</span></div></div>
+      </div>
+      <div class="tier-row">
+        <div class="tier-label">Bottom 50% of users</div>
+        <div class="tier-track"><div class="tier-fill dimmer" style="width: 15%;"><span class="tier-value">Often under 15%</span></div></div>
+      </div>
+    </div>
+
+    <p>Illustrative distribution shape based on typical power-law usage patterns — your own numbers will differ, and finding out exactly how skewed your usage actually is the entire point of measuring it directly rather than assuming.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to see your own distribution?</strong></p>
+      <p>Add the X-Preto-User-Id header to your requests and see per-user cost broken down in your dashboard tomorrow.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Your Cost Per User — Free</a>
+      <p class="cta-micro">Add X-Preto-User-Id header. See per-user costs in your dashboard tomorrow.</p>
+    </div>
+
+    <h2>What to Actually Do Once You Have the Data</h2>
+
+    <div class="step-block">
+      <h3>Add a usage tier</h3>
+      <p>If your heaviest users are genuinely getting more value — they're using the product more because it's working for them — a higher tier that charges proportionally more is usually the right response, not a penalty. Power users are frequently willing to pay for the capacity they're already consuming; the mismatch is that nobody offered them the option.</p>
+    </div>
+
+    <div class="step-block">
+      <h3>Add soft usage limits with an upgrade prompt</h3>
+      <p>Rather than a hard cutoff, a limit that prompts an upgrade at the point a user is about to exceed what their current tier covers converts the cost problem into a revenue opportunity — the user who's already gotten enough value to hit the ceiling is the user most likely to pay for more of it.</p>
+    </div>
+
+    <div class="step-block">
+      <h3>Optimize the specific patterns heavy users trigger</h3>
+      <p>Per-user cost data often reveals that a small number of workflows — not the users themselves — are driving the disproportionate cost. If heavy users are concentrated in one or two expensive request patterns, that's a routing or caching opportunity that benefits the whole product, not just a pricing fix for one segment.</p>
+    </div>
+
+    <h2>The Technical Piece: Tagging Requests by User</h2>
+
+    <p>Per-user attribution has to happen at the point requests pass through your LLM proxy or gateway — tag each request with a user identifier as it's sent, so cost can be aggregated by user afterward without reconstruction. Trying to stitch this together after the fact from application logs is fragile: it depends on logging discipline staying consistent across every code path that calls the LLM, and in practice it drifts as the codebase grows. Tagging at the infrastructure layer, once, is more durable than trying to enforce a logging convention everywhere a call originates.</p>
+
+    <p>Once that tagging is in place, the analysis itself is straightforward — sort users by cost, compare against what each pays, and the unprofitable segment (if one exists) becomes visible immediately rather than requiring a special investigation to find.</p>
+
+    <h2>Why This Is Worth Doing Before It's Urgent</h2>
+
+    <p>The teams that build per-user cost visibility before it's a crisis get to make a calm pricing decision. The teams that don't usually find out the hard way — a margin that looks fine in aggregate, followed by a quarter where growth in usage outpaces growth in revenue, followed by someone finally asking "wait, which users are actually costing us money" under pressure instead of as routine practice. The data is the same either way. The difference is whether you're looking at it before or after it's forced the question.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Why does per-user LLM cost attribution matter if total spend is already tracked?</summary>
+        <div class="faq-answer">
+          Total spend tells you the size of the bill, not who's driving it. A flat subscription price assumes roughly uniform usage — on AI products it rarely is, and without per-user attribution you can't tell whether a segment of your user base is quietly unprofitable.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How skewed is LLM usage across users typically?</summary>
+        <div class="faq-answer">
+          Usage-based costs routinely follow a power-law distribution rather than a uniform one — a minority of users generating the majority of usage is the norm across metered products. LLM spend tends to show this sharply because request cost can vary by orders of magnitude.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What should I do once I find my unprofitable users?</summary>
+        <div class="faq-answer">
+          Three options: add a usage tier so heavy users pay proportionally more, add soft usage limits with an upgrade prompt, or optimize the specific request patterns those users trigger most. Cutting off heavy users isn't usually right — they're often just mispriced.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do I attribute LLM cost to individual users technically?</summary>
+        <div class="faq-answer">
+          Tag every request with a user identifier at the point it passes through your LLM proxy or gateway, so cost can be aggregated by user afterward. This needs to happen at the infrastructure layer, not reconstructed later from logs.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Find out what each user actually costs you.</h3>
+      <p>Add one header to your requests and Preto breaks down cost by user automatically — see your distribution in your dashboard tomorrow.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Your Cost Per User — Free</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

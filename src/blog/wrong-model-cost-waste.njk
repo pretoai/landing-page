@@ -1,0 +1,139 @@
+---
+layout: layouts/blog-post.njk
+title: "You're Running GPT-4o on Tasks a $0.25 Model Handles. Everyone Is."
+description: "GPT-5 Mini costs $0.25 per million input tokens. GPT-4o costs $2.50. For classification, extraction, and simple Q&A, that's a 9-10x cost gap most teams are paying without realizing it."
+ogTitle: "You're Running GPT-4o on Tasks a $0.25 Model Handles. Everyone Is."
+ogDescription: "The #1 waste pattern in production LLM traffic: frontier models running simple tasks a cheap model handles identically. The real cost gap, computed at scale."
+ogImage: /blog/wrong-model-cost-waste/og-wrong-model-cost-waste.png
+date: 2026-06-26
+dateModified: 2026-08-16
+articleTag: Case Study
+readTime: 6 min read
+posthogSlug: wrong-model-cost-waste
+permalink: /blog/wrong-model-cost-waste/
+faqItems:
+  - q: "How much cheaper is GPT-5 Mini than GPT-4o for simple tasks?"
+    a: "At official pricing, GPT-5 Mini is $0.25 input / $2.00 output per million tokens versus GPT-4o's $2.50 / $10.00 — 10x cheaper on input, 5x cheaper on output. For a typical classification task (short input, short output), the blended cost gap lands around 9-10x."
+  - q: "Why do teams keep frontier models on tasks that don't need them?"
+    a: "Almost always the same reason: the first version of a feature got built with whatever model the team was already using elsewhere, usually the most capable one available, because that's the path of least resistance during a demo or MVP. It stays that way until someone actually looks at cost broken down by endpoint — which most teams never do by default."
+  - q: "How do I know which of my requests are overpowered?"
+    a: "Look at task shape, not just spend. Classification, extraction, short-form Q&A, and simple formatting tasks rarely need frontier-model reasoning. If an endpoint's average output is under a few hundred tokens and the task doesn't require multi-step reasoning, it's a strong candidate for a cheaper model — worth testing against your own eval set before switching."
+  - q: "Is switching to a cheaper model risky for quality?"
+    a: "Not if it's done as task-aware routing rather than a blanket downgrade. RouteLLM's benchmark shows 95% of GPT-4-class quality preserved at roughly 85% lower cost by routing only the complex 26% of calls to the expensive model. The risk is in downgrading everything uniformly without testing per-task — that's where quality regressions actually show up."
+breadcrumbText: "Wrong Model Cost Waste"
+pageCSS: |
+  .gap-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px 28px; margin: 24px 0; }
+  .gap-row { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
+  .gap-row:last-child { border-bottom: none; }
+  .gap-label { color: var(--gray-light); font-size: 14px; }
+  .gap-value { font-family: var(--mono); color: var(--white); font-size: 15px; font-weight: 600; }
+  .gap-value.accent { color: var(--accent); font-weight: 700; }
+  .math-box { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; padding: 20px 24px; margin: 24px 0; font-family: var(--mono); font-size: 14px; color: var(--gray-light); line-height: 1.9; }
+  .math-box .result { color: var(--accent); font-weight: 700; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>Your classification endpoint is running GPT-4o. It's classifying support tickets into five categories — a task that needs pattern matching, not reasoning. A model that costs a tenth as much per token does this identically well. That gap is sitting in your bill right now, and it's almost certainly not a one-off — it's the single most common waste pattern in production LLM traffic.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> GPT-5 Mini is $0.25/$2.00 per million tokens (in/out). GPT-4o is $2.50/$10.00. That's a 9-10x cost gap on simple tasks.<br>
+      <strong>2.</strong> Classification, extraction, short Q&A, and formatting almost never need frontier-model reasoning.<br>
+      <strong>3.</strong> The fix is task-aware routing, not a blanket downgrade — RouteLLM's benchmark shows 95% of quality preserved by routing only the genuinely complex 26% of calls to the expensive model.</p>
+    </div>
+
+    <h2>The Gap, in Official Numbers</h2>
+
+    <div class="gap-box">
+      <div class="gap-row"><div class="gap-label">GPT-4o input</div><div class="gap-value">$2.50 / MTok</div></div>
+      <div class="gap-row"><div class="gap-label">GPT-5 Mini input</div><div class="gap-value accent">$0.25 / MTok — 10x cheaper</div></div>
+      <div class="gap-row"><div class="gap-label">GPT-4o output</div><div class="gap-value">$10.00 / MTok</div></div>
+      <div class="gap-row"><div class="gap-label">GPT-5 Mini output</div><div class="gap-value accent">$2.00 / MTok — 5x cheaper</div></div>
+    </div>
+
+    <p>Neither model has changed what it's good at recently — GPT-4o remains capable, and it's still available via the API even though it's been retired from ChatGPT's interface. The gap exists because GPT-5 Mini was built specifically to handle exactly the class of task most production traffic actually is: short, well-defined, pattern-based work that doesn't need frontier-level reasoning to get right.</p>
+
+    <h2>What This Costs at Real Volume</h2>
+
+    <p>A classification endpoint handling 50,000 requests a day — roughly 35 a minute, well within reach for a single popular feature — with a typical shape of 500 input tokens and 10 output tokens per request:</p>
+
+    <div class="math-box">
+      <strong>On GPT-4o:</strong><br>
+      (500 &times; $2.50 + 10 &times; $10.00) &divide; 1,000,000 = $0.00135/request<br>
+      &times; 50,000 requests/day &times; 30 days = <span class="result">$2,025/month</span><br><br>
+      <strong>On GPT-5 Mini:</strong><br>
+      (500 &times; $0.25 + 10 &times; $2.00) &divide; 1,000,000 = $0.000145/request<br>
+      &times; 50,000 requests/day &times; 30 days = <span class="result">$217.50/month</span><br><br>
+      <strong>Gap: $1,807.50/month — a 9.3x difference for identical classification output.</strong>
+    </div>
+
+    <p>That's one endpoint. Most production systems have several — classification, extraction, tagging, short-form summarization, simple formatting — that share the same profile: short output, well-bounded task, no multi-step reasoning required. Each one running on a frontier model instead of a task-appropriate cheaper one compounds the same gap.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Which of your endpoints are overpowered?</strong></p>
+      <p>Preto flags expensive models running simple tasks automatically, ranked by dollar impact.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See Which Requests Are Overpowered</a>
+      <p class="cta-micro">Preto flags expensive models doing simple tasks. Free to see yours.</p>
+    </div>
+
+    <h2>Why This Pattern Is So Common</h2>
+
+    <p>It's not carelessness — it's how features get built. The first version of an AI feature almost always uses whatever model the team is already integrated with, usually the most capable one available, because during a demo or an MVP, correctness matters more than cost and nobody's counting tokens yet. That model choice becomes the default, and it stays the default indefinitely unless someone deliberately revisits it — which requires first knowing that cost varies this much by task, and second, actually looking at spend broken down by endpoint rather than as one aggregate number.</p>
+
+    <p>Most teams never take that second step until a bill forces the question. By then, the pattern has usually been running for months, quietly, across multiple endpoints that were each built the same way.</p>
+
+    <h2>The Fix Is Routing, Not a Blanket Downgrade</h2>
+
+    <p>The instinct after seeing a gap this size is often "switch everything to the cheap model" — that's the wrong move. Berkeley's <a href="https://www.lmsys.org/blog/2024-07-01-routellm/" rel="noopener">RouteLLM</a> benchmark is the relevant data point here: routing only 26% of calls to the expensive model — the genuinely complex ones — preserves 95% of GPT-4-class quality on MT-Bench while cutting cost roughly 85%. Complex reasoning, multi-step tool use, and nuanced generation still need the frontier model. Classification, extraction, and short-form tasks don't.</p>
+
+    <p>The practical process: identify your top-cost endpoints by task shape (short output, bounded task = candidate), test the cheaper model against your own eval set — not a public benchmark — on that specific task, and ship the switch only where quality holds. This is a day of work per endpoint, not a rearchitecture, and it's usually the single highest-return fix available on a bill that hasn't been audited yet.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>How much cheaper is GPT-5 Mini than GPT-4o for simple tasks?</summary>
+        <div class="faq-answer">
+          GPT-5 Mini is $0.25 input / $2.00 output per million tokens versus GPT-4o's $2.50 / $10.00 — 10x cheaper on input, 5x cheaper on output. For a typical classification task, the blended cost gap lands around 9-10x.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Why do teams keep frontier models on tasks that don't need them?</summary>
+        <div class="faq-answer">
+          Almost always the same reason: the first version got built with whatever model the team was already using, usually the most capable one available. It stays the default until someone looks at cost broken down by endpoint, which most teams never do without deliberately checking.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do I know which of my requests are overpowered?</summary>
+        <div class="faq-answer">
+          Look at task shape, not just spend. Classification, extraction, short-form Q&A, and formatting rarely need frontier-model reasoning. If an endpoint's average output is under a few hundred tokens and doesn't require multi-step reasoning, it's a strong candidate for a cheaper model.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Is switching to a cheaper model risky for quality?</summary>
+        <div class="faq-answer">
+          Not if done as task-aware routing rather than a blanket downgrade. RouteLLM's benchmark shows 95% of GPT-4-class quality preserved at roughly 85% lower cost by routing only the complex 26% of calls to the expensive model.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Find your overpowered requests before your next bill does.</h3>
+      <p>Preto flags which of your endpoints are running an expensive model on a task a cheaper one would handle identically, ranked by dollar impact.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See Which Requests Are Overpowered</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

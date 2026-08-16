@@ -1,0 +1,163 @@
+---
+layout: layouts/blog-post.njk
+title: "Integrating Preto With Your Node.js App: One URL Change"
+description: "The complete Node.js and TypeScript integration guide — OpenAI SDK, environment variables, framework notes for Express and Next.js, and how to verify it's working."
+ogTitle: "Integrating Preto With Your Node.js App: One URL Change"
+ogDescription: "Swap your baseURL, keep everything else. Code for the OpenAI Node SDK, environment variable patterns, and framework-specific setup for Express and Next.js."
+ogImage: /blog/preto-nodejs-integration/og-preto-nodejs-integration.png
+date: 2026-08-08
+dateModified: 2026-08-16
+articleTag: Integration Guide
+readTime: 5 min read
+posthogSlug: preto-nodejs-integration
+permalink: /blog/preto-nodejs-integration/
+faqItems:
+  - q: "Do I need to change my OpenAI Node SDK code to use Preto?"
+    a: "No — only the baseURL parameter changes. Every other call, response handler, and existing pattern in your codebase stays exactly as it is."
+  - q: "Should I hardcode the proxy URL or use an environment variable?"
+    a: "Use an environment variable. It lets you point staging and production at the same code path while testing the proxy in one environment before touching the other, and switching back to the direct provider URL becomes a config change, not a code change."
+  - q: "Does this work with streaming responses?"
+    a: "Yes. Preto passes streamed responses through as they arrive — your client starts receiving tokens as soon as the provider generates them, with the proxy adding negligible overhead to time-to-first-token."
+  - q: "Does this work in Next.js API routes and server actions?"
+    a: "Yes. Since the change is just the baseURL parameter on client construction, it works identically whether the OpenAI client is instantiated in an API route, a server action, or any other Node.js server context."
+breadcrumbText: "Node.js Integration"
+pageCSS: |
+  pre { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; overflow-x: auto; font-size: 13px; line-height: 1.6; margin: 12px 0; }
+  code { font-family: var(--mono); }
+  .framework-note { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; padding: 16px 22px; margin: 16px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .framework-note strong { color: var(--white); }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>If your app uses the OpenAI Node SDK, the integration is one parameter on client construction — no new package, no wrapper function, no restructuring of how you call the API. Here's the exact code, the environment variable pattern, and notes for the frameworks most Node apps are actually built on.</p>
+
+    <h2>The Core Change</h2>
+
+<pre><code>// Before
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+});
+
+// After — same SDK, same calls, different baseURL
+import OpenAI from "openai";
+
+const client = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+  baseURL: "https://proxy.preto.ai/v1/YOUR-KEY",
+});
+
+// Everything below this line is unchanged
+const response = await client.chat.completions.create({
+  model: "gpt-5-mini",
+  messages: [{ role: "user", content: "Hello" }],
+});</code></pre>
+
+    <p>Your OpenAI API key stays exactly where it is — Preto forwards the request using your key, it doesn't intercept or replace your credentials.</p>
+
+    <h2>Use an Environment Variable, Not a Hardcoded URL</h2>
+
+<pre><code>// .env
+OPENAI_BASE_URL=https://proxy.preto.ai/v1/YOUR-KEY
+
+// your app
+const client = new OpenAI({
+  apiKey: process.env.OPENAI_API_KEY,
+  baseURL: process.env.OPENAI_BASE_URL, // undefined falls back to SDK default
+});</code></pre>
+
+    <p>This lets staging point at the proxy while production stays on the direct provider URL until you're confident, and the eventual cutover in production is a config change — no code deploy required.</p>
+
+    <h2>Streaming Works Unchanged</h2>
+
+<pre><code>const stream = await client.chat.completions.create({
+  model: "gpt-5-mini",
+  messages: [{ role: "user", content: "Hello" }],
+  stream: true,
+});
+
+for await (const chunk of stream) {
+  process.stdout.write(chunk.choices[0]?.delta?.content || "");
+}</code></pre>
+
+    <p>Preto pipes streamed tokens through as they arrive from the provider — your client starts receiving output as soon as it's generated, with negligible added latency to time-to-first-token.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Ready to grab your proxy URL?</strong></p>
+      <p>Your unique proxy endpoint is waiting in your dashboard.</p>
+      <a href="{{ site.appUrl }}" class="btn-cta">Copy the Code Snippet</a>
+      <p class="cta-micro">One line. One import change. Your costs appear in Preto immediately.</p>
+    </div>
+
+    <h2>Framework-Specific Notes</h2>
+
+    <div class="framework-note">
+      <strong>Express.</strong> Initialize the client once at app startup — a module-level singleton — rather than constructing a new client inside each route handler. The baseURL is set once at construction, so nothing else about your route logic needs to change.
+    </div>
+
+    <div class="framework-note">
+      <strong>Next.js (API routes and server actions).</strong> Since only the client construction changes, this works identically whether the OpenAI client lives in a route handler, a server action, or a shared lib file imported across both. If you're already centralizing the client in a single module (the common pattern), you're changing one file.
+    </div>
+
+    <div class="framework-note">
+      <strong>Serverless (Lambda, Vercel Functions).</strong> Initialize the client outside the handler function where your runtime supports connection reuse across invocations — the same best practice you'd already follow for any external client, unrelated to the proxy change itself.
+    </div>
+
+    <h2>Verifying It's Working</h2>
+
+    <p>Trigger one real request through your app — whatever call it already makes normally. Two checks confirm success: the response your app receives is unchanged (Preto forwards the provider's response exactly as returned), and the request shows up in your Preto dashboard within about a minute. If both hold, you're done.</p>
+
+    <h2>TypeScript Types Are Unaffected</h2>
+
+    <p>Since baseURL is already a documented, typed constructor option on the OpenAI SDK client, there's no type augmentation or `any` casting required — your existing TypeScript setup works exactly as it did before the change.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Do I need to change my OpenAI Node SDK code to use Preto?</summary>
+        <div class="faq-answer">
+          No — only the baseURL parameter changes. Every other call and response handler in your codebase stays exactly as it is.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Should I hardcode the proxy URL or use an environment variable?</summary>
+        <div class="faq-answer">
+          Use an environment variable. It lets you test staging against the proxy before touching production, and the eventual cutover becomes a config change rather than a code change.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Does this work with streaming responses?</summary>
+        <div class="faq-answer">
+          Yes. Preto passes streamed responses through as they arrive — your client starts receiving tokens as soon as the provider generates them, with negligible added overhead to time-to-first-token.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Does this work in Next.js API routes and server actions?</summary>
+        <div class="faq-answer">
+          Yes. Since the change is just the baseURL parameter on client construction, it works identically regardless of which Node.js server context the client is instantiated in.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Grab your proxy URL and connect in the next few minutes.</h3>
+      <p>Your unique endpoint is ready in your dashboard — copy it, set the environment variable, and your first request will show up within a minute.</p>
+      <a href="{{ site.appUrl }}" class="btn-primary">Copy the Code Snippet</a>
+      <p class="cta-trust">Questions about your specific setup? Reply to your welcome email.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

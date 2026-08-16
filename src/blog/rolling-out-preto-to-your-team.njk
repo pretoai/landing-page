@@ -1,0 +1,149 @@
+---
+layout: layouts/blog-post.njk
+title: "The Internal Rollout Playbook: Getting 5 Teams to Use Preto in 2 Weeks"
+description: "Rolling out a new tool to engineering teams needs more than a Slack message. Here's the two-week playbook for per-team budgets, buy-in, and adoption that sticks."
+ogTitle: "The Internal Rollout Playbook: Getting 5 Teams to Use Preto in 2 Weeks"
+ogDescription: "Share access, set per-team budgets, get engineering buy-in — the two-week sequence for rolling Preto out across multiple teams without it stalling after week one."
+ogImage: /blog/rolling-out-preto-to-your-team/og-rolling-out-preto-to-your-team.png
+date: 2026-08-11
+dateModified: 2026-08-16
+articleTag: Team Rollout
+readTime: 6 min read
+posthogSlug: rolling-out-preto-to-your-team
+permalink: /blog/rolling-out-preto-to-your-team/
+faqItems:
+  - q: "How long does it take to roll Preto out to multiple engineering teams?"
+    a: "Roughly two weeks for a team-by-team rollout across 4-5 teams, done in the order that builds momentum: pilot team first, per-team budgets second week, remaining teams follow once the pilot has a visible result to point to."
+  - q: "Should every team get the same budget, or set individually?"
+    a: "Set individually, based on each team's actual historical spend plus reasonable headroom — a uniform budget across teams with very different usage patterns either constrains a legitimately high-usage team or sets a meaningless ceiling for a low-usage one. Start with data from the pilot rollout to calibrate."
+  - q: "What's the biggest reason a multi-team tool rollout stalls?"
+    a: "No visible early win. If the first team to onboard doesn't have something concrete to show — a specific dollar figure, a specific fixed waste source — the second and third teams deprioritize adoption indefinitely. Sequencing a pilot team with a clear, communicable result first is what prevents this."
+  - q: "How do I get engineering buy-in for a cost tool, not just a mandate from finance?"
+    a: "Lead with what it does for the engineer, not the CFO — visibility into which of their own endpoints are expensive, and specific, actionable recommendations they didn't have before. A tool that's framed purely as compliance or oversight gets minimal real engagement; one that's framed as 'here's data about your own system you didn't have' gets used."
+breadcrumbText: "Team Rollout Playbook"
+pageCSS: |
+  .week-block { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px 28px; margin: 24px 0; }
+  .week-block h3 { font-size: 17px; color: var(--accent); margin: 0 0 14px; font-family: var(--mono); }
+  .day-row { display: flex; gap: 16px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06); align-items: baseline; }
+  .day-row:last-child { border-bottom: none; }
+  .day-label { font-family: var(--mono); font-size: 12px; color: var(--gray); width: 90px; flex-shrink: 0; }
+  .day-body { font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .day-body strong { color: var(--white); }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>"We're rolling out Preto to the whole engineering org" in a Slack message gets you one team's worth of actual adoption, if that. Getting five teams genuinely using a new tool inside two weeks needs a sequence — a pilot, a visible early result, and a specific ask for each subsequent team, not a broadcast announcement everyone can ignore.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Start with one pilot team, not a broadcast to all five at once — you need an early, visible result to make the rest of the rollout easy.<br>
+      <strong>2.</strong> Set per-team budgets based on actual historical usage, not a uniform number.<br>
+      <strong>3.</strong> Lead engineering buy-in with what the tool does for the engineer's own visibility, not with a cost-compliance framing.</p>
+    </div>
+
+    <h2>Week 1: Pilot Team and Baseline</h2>
+
+    <div class="week-block">
+      <h3>WEEK 1</h3>
+      <div class="day-row">
+        <div class="day-label">Day 1-2</div>
+        <div class="day-body"><strong>Pick one pilot team</strong> — ideally whichever team owns your highest-cost AI feature, since that's where a savings result will be most visible and most credible to the rest of the org.</div>
+      </div>
+      <div class="day-row">
+        <div class="day-label">Day 2-3</div>
+        <div class="day-body"><strong>Connect the pilot team's traffic</strong> and let a few days of data accumulate — enough for the recommendation engine to surface something concrete.</div>
+      </div>
+      <div class="day-row">
+        <div class="day-label">Day 4-5</div>
+        <div class="day-body"><strong>Implement at least one recommendation</strong> with the pilot team and capture the before/after number. This is the artifact the rest of the rollout leans on — a specific dollar figure is far more persuasive than "we should all use this."</div>
+      </div>
+    </div>
+
+    <h2>Week 2: Expand With a Specific Result to Point To</h2>
+
+    <div class="week-block">
+      <h3>WEEK 2</h3>
+      <div class="day-row">
+        <div class="day-label">Day 6-7</div>
+        <div class="day-body"><strong>Set per-team budgets</strong> for each remaining team, calibrated from their actual historical spend rather than a uniform number across teams with different usage patterns.</div>
+      </div>
+      <div class="day-row">
+        <div class="day-label">Day 7-8</div>
+        <div class="day-body"><strong>Invite the remaining teams</strong>, sharing the pilot team's specific result alongside the invite — not "please use this tool" but "team X found $Y in savings in three days, here's your access."</div>
+      </div>
+      <div class="day-row">
+        <div class="day-label">Day 9-10</div>
+        <div class="day-body"><strong>Check in with each team individually</strong> on whether they've connected and reviewed their first recommendation — a direct nudge converts more reliably than waiting for organic adoption.</div>
+      </div>
+    </div>
+
+    <div class="blog-cta-inline">
+      <p><strong>Ready to invite your team?</strong></p>
+      <p>Share access, set per-team budgets, and get everyone looking at the same numbers.</p>
+      <a href="{{ site.appUrl }}" class="btn-cta">Invite Your Team</a>
+      <p class="cta-micro">Share access. Set per-team budgets. Get engineering buy-in.</p>
+    </div>
+
+    <h2>Setting Per-Team Budgets Correctly</h2>
+
+    <p>A uniform budget across teams with genuinely different usage profiles creates two failure modes: it constrains a team whose high spend is legitimate (they're running a heavier workload, not being wasteful), and it sets a meaningless ceiling for a team whose usage is naturally low. The fix is calibrating each team's budget from their own historical spend plus reasonable headroom for growth, not from a single number applied across the board. The pilot rollout in week one is useful here too — it gives you a real data point for at least one team before you're setting numbers for the rest.</p>
+
+    <h2>The Buy-In Framing That Actually Works</h2>
+
+    <p>The version of this rollout that gets real engagement, not just nominal access, leads with what the tool does for the individual engineer: visibility into which of their own endpoints are expensive, specific and actionable recommendations they didn't have before, a way to answer "why did our costs go up" without manually digging through logs. The version that gets minimal engagement leads with compliance or cost oversight — "finance wants visibility into your spend" reads as surveillance, not as a tool that helps the engineer do their job better, even when the underlying capability is identical.</p>
+
+    <p>If you're the one driving this rollout and you're in a FinOps or budget-owning role rather than engineering, this distinction matters more than it might seem — the same tool, framed two different ways, gets adopted or ignored based almost entirely on which framing the invite led with.</p>
+
+    <h2>Why Two Weeks, Not Two Days</h2>
+
+    <p>Rolling all five teams out simultaneously feels faster on paper but usually produces slower real adoption — without a pilot result to point to, each team's first interaction with the tool is unguided, and the natural response to an unfamiliar tool with no urgency attached is to deprioritize it. The two-week sequence trades a few days of apparent speed for a rollout that's actually sticky: one team's concrete win does more to drive the other four than a simultaneous announcement to all five ever does.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>How long does it take to roll Preto out to multiple engineering teams?</summary>
+        <div class="faq-answer">
+          Roughly two weeks for a team-by-team rollout across 4-5 teams: pilot team first, per-team budgets in week two, remaining teams following once the pilot has a visible result to point to.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Should every team get the same budget, or set individually?</summary>
+        <div class="faq-answer">
+          Set individually, based on each team's actual historical spend plus reasonable headroom. A uniform budget across teams with different usage patterns either constrains a legitimately high-usage team or sets a meaningless ceiling for a low-usage one.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What's the biggest reason a multi-team tool rollout stalls?</summary>
+        <div class="faq-answer">
+          No visible early win. If the first team to onboard doesn't have a concrete result to show, subsequent teams deprioritize adoption indefinitely. A pilot team with a clear, communicable result prevents this.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do I get engineering buy-in for a cost tool, not just a mandate from finance?</summary>
+        <div class="faq-answer">
+          Lead with what it does for the engineer — visibility into their own expensive endpoints and specific recommendations they didn't have before. Framing it purely as compliance or oversight gets minimal real engagement.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Start your pilot team today.</h3>
+      <p>Invite one team, set their budget, and get a real result to point to before rolling out to the rest of engineering.</p>
+      <a href="{{ site.appUrl }}" class="btn-primary">Invite Your Team</a>
+      <p class="cta-trust">Questions about rollout strategy? Reply to your welcome email.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

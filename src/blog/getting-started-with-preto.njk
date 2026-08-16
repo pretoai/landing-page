@@ -1,0 +1,161 @@
+---
+layout: layouts/blog-post.njk
+title: "Getting Started With Preto: From Signup to First Cost Insight in 10 Minutes"
+description: "Sign up, swap one URL, and see your first cost data inside a minute. Here's exactly what happens at each step, and what to expect in your first 24 hours."
+ogTitle: "Getting Started With Preto: From Signup to First Cost Insight in 10 Minutes"
+ogDescription: "The full setup walkthrough — signup, proxy URL, first request, first dashboard view, first recommendation. No SDK, no credit card, ten minutes."
+ogImage: /blog/getting-started-with-preto/og-getting-started-with-preto.png
+date: 2026-07-27
+dateModified: 2026-08-16
+articleTag: Getting Started
+readTime: 6 min read
+posthogSlug: getting-started-with-preto
+permalink: /blog/getting-started-with-preto/
+faqItems:
+  - q: "How long does it take to set up Preto?"
+    a: "About 10 minutes end to end — signup, swapping your base URL, and verifying with a test request typically takes under 5 minutes. Seeing your first request appear in the dashboard happens within a minute of that first call going through."
+  - q: "Do I need to install an SDK to use Preto?"
+    a: "No. Preto works as a proxy — you change your provider's base URL to Preto's proxy endpoint and keep using your existing SDK exactly as before. No new dependency, no code restructuring."
+  - q: "How long until I get my first cost-saving recommendation?"
+    a: "Preto's recommendation engine needs enough traffic to identify a meaningful pattern — for most teams with regular production traffic, the first recommendation is ready within 24 hours of connecting."
+  - q: "Will connecting Preto break my existing app?"
+    a: "It shouldn't, if you test in staging first. Preto forwards every request to your provider exactly as sent — the response your app receives is unchanged. The recommended path is to swap the URL in a staging environment, verify normal behavior, then deploy to production."
+breadcrumbText: "Getting Started"
+pageCSS: |
+  .setup-step { display: flex; gap: 20px; margin: 24px 0; }
+  .setup-step-num { font-family: var(--mono); font-size: 28px; font-weight: 700; color: var(--accent); flex-shrink: 0; width: 44px; }
+  .setup-step-body h3 { font-size: 17px; color: var(--white); margin: 0 0 8px; }
+  .setup-step-body p { font-size: 14px; color: var(--gray-light); line-height: 1.65; margin: 0 0 10px; }
+  pre { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; overflow-x: auto; font-size: 13px; line-height: 1.6; margin: 10px 0; }
+  code { font-family: var(--mono); }
+  .timeline-box { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 8px 24px; margin: 24px 0; }
+  .timeline-item { display: flex; gap: 16px; padding: 14px 0; border-bottom: 1px solid rgba(255,255,255,0.06); align-items: baseline; }
+  .timeline-item:last-child { border-bottom: none; }
+  .timeline-time { font-family: var(--mono); font-size: 12px; color: var(--accent); font-weight: 700; width: 90px; flex-shrink: 0; }
+  .timeline-desc { font-size: 14px; color: var(--gray-light); }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>You're already set up if you've signed up and swapped your base URL — everything past that point is verification and getting oriented in the dashboard. Here's the full path, in order, so nothing feels like guesswork on your first pass through.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Three steps: sign up, swap your base URL, send a test request. No SDK install, no code restructuring.<br>
+      <strong>2.</strong> Your first request shows up in the dashboard within about a minute of going through.<br>
+      <strong>3.</strong> Your first recommendation is typically ready within 24 hours, once there's enough traffic to spot a pattern.</p>
+    </div>
+
+    <h2>The Three Setup Steps</h2>
+
+    <div class="setup-step">
+      <div class="setup-step-num">01</div>
+      <div class="setup-step-body">
+        <h3>Create your account</h3>
+        <p>Email and password — no credit card required to start. You land in the setup flow immediately after signing up, where you'll get your unique proxy URL.</p>
+      </div>
+    </div>
+
+    <div class="setup-step">
+      <div class="setup-step-num">02</div>
+      <div class="setup-step-body">
+        <h3>Swap your base URL</h3>
+        <p>This is the entire integration. Wherever your code currently points at your provider's API directly, point it at Preto's proxy URL instead — everything else about your existing SDK usage stays the same.</p>
+<pre><code># Before
+client = OpenAI(api_key="sk-...")
+
+# After — same SDK, same code, different base URL
+client = OpenAI(
+    api_key="sk-...",
+    base_url="https://proxy.preto.ai/v1/YOUR-KEY"
+)</code></pre>
+        <p>Your actual provider API key stays exactly where it already lives — Preto forwards the request on, it doesn't replace your credentials.</p>
+      </div>
+    </div>
+
+    <div class="setup-step">
+      <div class="setup-step-num">03</div>
+      <div class="setup-step-body">
+        <h3>Send a test request and verify</h3>
+        <p>Trigger one real call through your app — a normal chat completion, a classification call, whatever your app already does. If your app responds normally, the integration is working; Preto is transparent to your application code, so there's no different response shape to handle.</p>
+      </div>
+    </div>
+
+    <h2>What Happens in the First 24 Hours</h2>
+
+    <div class="timeline-box">
+      <div class="timeline-item">
+        <div class="timeline-time">~1 min</div>
+        <div class="timeline-desc">Your first request appears in the dashboard — model, tokens, cost, and latency logged automatically.</div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-time">~30 min</div>
+        <div class="timeline-desc">Enough traffic accumulates to show meaningful cost-by-model and cost-by-feature breakdowns, if your traffic volume is steady.</div>
+      </div>
+      <div class="timeline-item">
+        <div class="timeline-time">~24 hrs</div>
+        <div class="timeline-desc">Your first recommendation is typically ready — a specific, ranked, dollar-estimated suggestion based on patterns in your actual traffic.</div>
+      </div>
+    </div>
+
+    <div class="blog-cta-inline">
+      <p><strong>Already connected?</strong></p>
+      <p>Here's what to look at first once your data starts flowing in.</p>
+      <a href="{{ site.appUrl }}" class="btn-cta">Open Your Dashboard</a>
+      <p class="cta-micro">You're already set up. Here's what to look at first.</p>
+    </div>
+
+    <h2>The Recommended Path: Staging Before Production</h2>
+
+    <p>Even though the integration is a single line, it's still worth deploying it to staging first, confirming normal app behavior, and then rolling to production — the same discipline you'd apply to any config change touching a critical path. Preto forwards every request exactly as sent and returns the provider's response unchanged, but verifying that in a lower-risk environment first costs a few minutes and removes any doubt before it matters.</p>
+
+    <p>Once you're confident it's working, the next step is learning to read what the dashboard is actually telling you — that's covered in <a href="/blog/reading-preto-dashboard/">the 5-minute dashboard guide</a>. And once you've got a few days of real traffic flowing through, <a href="/blog/preto-first-week/">these are the five things worth doing in your first week</a> to get the most out of it quickly.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>How long does it take to set up Preto?</summary>
+        <div class="faq-answer">
+          About 10 minutes end to end — signup, swapping your base URL, and verifying with a test request typically takes under 5 minutes. Your first request appears in the dashboard within about a minute of going through.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Do I need to install an SDK to use Preto?</summary>
+        <div class="faq-answer">
+          No. Preto works as a proxy — you change your provider's base URL to Preto's proxy endpoint and keep using your existing SDK exactly as before.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How long until I get my first cost-saving recommendation?</summary>
+        <div class="faq-answer">
+          Preto's recommendation engine needs enough traffic to identify a meaningful pattern — for most teams with regular production traffic, the first recommendation is ready within 24 hours of connecting.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Will connecting Preto break my existing app?</summary>
+        <div class="faq-answer">
+          It shouldn't, if you test in staging first. Preto forwards every request to your provider exactly as sent — the response your app receives is unchanged.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Your setup is done. Here's where to go next.</h3>
+      <p>Open your dashboard to see your first cost data, or jump straight to the guide on what each number means.</p>
+      <a href="{{ site.appUrl }}" class="btn-primary">Open Your Dashboard</a>
+      <p class="cta-trust">Questions about setup? Reply to your welcome email — we read every one.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

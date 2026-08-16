@@ -1,0 +1,149 @@
+---
+layout: layouts/blog-post.njk
+title: "Preto vs Langfuse: Cost Optimization vs LLM Observability"
+description: "Langfuse traces and evaluates what your model did. Preto tells you what it cost and what to change. Most teams running both aren't being redundant — they're covering two different jobs."
+ogTitle: "Preto vs Langfuse: Cost Optimization vs LLM Observability"
+ogDescription: "Langfuse for quality and evals. Preto for cost and budget enforcement. Here's exactly where the two overlap, where they don't, and why 'we already use Langfuse' isn't the objection it sounds like."
+ogImage: /blog/preto-vs-langfuse/og-preto-vs-langfuse.png
+date: 2026-06-19
+dateModified: 2026-08-16
+articleTag: Competitor Comparison
+readTime: 8 min read
+posthogSlug: preto-vs-langfuse
+permalink: /blog/preto-vs-langfuse/
+faqItems:
+  - q: "What's the difference between Preto and Langfuse?"
+    a: "Langfuse is an AI-native tracing and evaluation platform — deep trace capture, prompt versioning, and eval scoring, mostly observing traffic after the fact through SDK hooks. Preto sits at the gateway position in the request path and focuses specifically on cost: ranked savings recommendations with dollar estimates, budget enforcement with a hard cutoff, and a savings-tracked dashboard. They solve different problems and most teams running meaningful LLM spend end up using something in each category."
+  - q: "Can I use Preto and Langfuse together?"
+    a: "Yes, and it's a common setup. Langfuse handles prompt versioning, quality evals, and debugging why a specific output was wrong. Preto handles which model a request should route to, whether a workspace is within budget, and how much a given optimization saved. The two data models — traces and evals versus cost and routing — don't conflict."
+  - q: "Is Langfuse still actively developed after the ClickHouse acquisition?"
+    a: "Yes. ClickHouse acquired Langfuse in January 2026, and unlike some acquisitions in this space, Langfuse has continued shipping — it moved nearly its entire product to MIT license in mid-2025, ahead of the acquisition, and that trajectory has continued under ClickHouse's ownership."
+  - q: "Does Langfuse do cost optimization or budget enforcement?"
+    a: "Langfuse tracks cost as one dimension of its tracing data — you can see what a trace cost — but it doesn't generate ranked recommendations for what to change, and it doesn't enforce a hard spending cap at the request level. Those are architecturally gateway-position features (blocking or rerouting a request before it's sent), and Langfuse's default mode observes after the request already happened."
+breadcrumbText: "Preto vs Langfuse"
+pageCSS: |
+  .compare-table { width: 100%; border-collapse: collapse; margin: 24px 0; font-size: 13px; }
+  .compare-table th { font-size: 11px; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; color: var(--gray); padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .compare-table td { padding: 12px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--gray-light); line-height: 1.5; vertical-align: top; }
+  .compare-table tr:last-child td { border-bottom: none; }
+  .compare-table .td-bold { color: var(--white); font-weight: 600; }
+  .yes { color: var(--accent); font-weight: 700; }
+  .no { color: var(--gray); }
+  .partial { color: #E8B84B; font-weight: 600; }
+  .objection-box { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; padding: 20px 24px; margin: 24px 0; }
+  .objection-box .obj-q { color: var(--white); font-weight: 700; font-size: 15px; margin-bottom: 10px; }
+  .objection-box p:last-child { margin: 0; color: var(--gray-light); font-size: 14px; line-height: 1.65; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>"We already use Langfuse for everything" is the most common objection we hear when talking to teams about cost optimization. It's a reasonable thing to think — Langfuse is a genuinely good tool, and it does show cost as a data point. But "we track cost" and "we optimize cost" are different capabilities, and Langfuse is built for the first job, not the second.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Langfuse is an AI-native tracing and evaluation platform — deep on prompt versioning, quality scoring, and debugging what a model did.<br>
+      <strong>2.</strong> Preto sits at the gateway position and focuses on cost specifically — ranked savings recommendations, budget enforcement, savings tracking.<br>
+      <strong>3.</strong> They're not competing for the same job. Most teams with real LLM spend end up running both.</p>
+    </div>
+
+    <h2>What Langfuse Actually Is</h2>
+
+    <p>Langfuse was acquired by ClickHouse in January 2026, and rather than the acquisition slowing development, Langfuse had already moved nearly its entire product to MIT license in mid-2025 — tracing, prompt management, evaluations, datasets, and the playground are all open. Only thin enterprise compliance features (SCIM, audit logs, project-level RBAC, UI customization) remain commercial. Cloud pricing runs Hobby (free, 50K units/month), Core ($29/month), Pro ($199/month, 3-year retention), and Enterprise ($2,499/month), metered on ingested traces, observations, and scores rather than seats.</p>
+
+    <p>What it's genuinely excellent at: capturing what happened during a model call in detail, versioning prompts as they change, running evaluation suites against your own quality criteria, and giving engineers a place to debug why a specific output was wrong. This is deep, valuable work, and it's mostly done by observing traffic after the fact through SDK hooks — the architecture is built for analysis and iteration, not for shaping a request before it's sent.</p>
+
+    <h2>What Preto Actually Is</h2>
+
+    <p>Preto sits in the request path — a one-line proxy swap, not an SDK integration — which means it can act on a request before it reaches the provider, not just log it afterward. That gateway position is what makes budget enforcement possible: a workspace that exceeds its monthly cap can be alerted or hard-blocked at the proxy, something an after-the-fact observer architecturally can't do. On top of that position, Preto runs ranked, dollar-denominated savings recommendations and tracks the money actually recovered as a first-class dashboard metric — not just total spend.</p>
+
+    <h2>Side by Side</h2>
+
+    <table class="compare-table">
+      <thead>
+        <tr><th>Capability</th><th>Langfuse</th><th>Preto</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="td-bold">Trace capture &amp; debugging</td><td class="yes">Yes — deep, this is the core product</td><td class="no">Not the focus</td></tr>
+        <tr><td class="td-bold">Prompt versioning</td><td class="yes">Yes</td><td class="no">Not the focus</td></tr>
+        <tr><td class="td-bold">Quality evaluations</td><td class="yes">Yes — datasets, scoring, eval suites</td><td class="no">Not the focus</td></tr>
+        <tr><td class="td-bold">Cost tracking (spend visibility)</td><td class="partial">Partial — cost shown per trace</td><td class="yes">Yes — core dashboard metric</td></tr>
+        <tr><td class="td-bold">Ranked savings recommendations</td><td class="no">No</td><td class="yes">Yes, with dollar estimates</td></tr>
+        <tr><td class="td-bold">Budget enforcement (hard block)</td><td class="no">No</td><td class="yes">Yes, at the proxy layer</td></tr>
+        <tr><td class="td-bold">Savings-tracked as a metric</td><td class="no">No</td><td class="yes">Yes — "money saved this month"</td></tr>
+        <tr><td class="td-bold">Integration model</td><td>SDK hooks, mostly after-the-fact</td><td>Proxy — in the request path</td></tr>
+        <tr><td class="td-bold">Self-hosting</td><td class="yes">Yes, full MIT product</td><td class="partial">Contact for enterprise</td></tr>
+      </tbody>
+    </table>
+
+    <div class="blog-cta-inline">
+      <p><strong>Already running Langfuse?</strong></p>
+      <p>Add Preto for the cost side — routing, budget enforcement, and savings recommendations Langfuse doesn't cover. They read the same underlying traffic without conflicting.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">Start Your Free Cost Audit</a>
+      <p class="cta-micro">Langfuse for quality. Preto for cost. Use both. We complement each other.</p>
+    </div>
+
+    <h2>The Objection, Actually Answered</h2>
+
+    <div class="objection-box">
+      <div class="obj-q">"We already use Langfuse for everything — why would we need another tool?"</div>
+      <p>Because "everything" in Langfuse's case means tracing, evals, and prompt management — not cost optimization. Ask directly: does Langfuse tell you which specific requests should route to a cheaper model, with a dollar estimate of the savings? Does it block a request when a team exceeds its monthly budget? Does your dashboard show a "money saved" number anywhere? If the honest answer to all three is no, Langfuse is doing its job well — it was never built to do this one.</p>
+    </div>
+
+    <h2>Where Teams Actually Run Both</h2>
+
+    <p>The pattern that shows up most often isn't "replace Langfuse with Preto" — it's layering them. Langfuse stays in place for prompt versioning and evaluation, because that workflow (iterate on a prompt, score outputs, ship the version that scores best) is genuinely what it's built for. Preto sits at the gateway for the cost side: routing decisions, budget caps, and the ranked recommendation list that tells an engineer specifically what to change and what it's worth.</p>
+
+    <p>The two tools read the same underlying traffic without stepping on each other, because they're answering different questions. Langfuse answers "is this output good?" Preto answers "is this the cheapest way to get a good output, and are we staying inside budget while doing it?" A team that only asks the first question can ship a high-quality feature that quietly costs 5x more than it needs to. A team that only asks the second can cut costs into a quality regression nobody notices until a customer complains. Most mature setups need both questions asked, continuously, by tools built for each one.</p>
+
+    <h2>When Langfuse Alone Is Enough</h2>
+
+    <p>If your LLM spend is small enough that cost isn't yet a real line item — under roughly $1,000-2,000/month — the case for a dedicated cost tool is weaker, and Langfuse's cost-per-trace view is probably sufficient visibility for now. The calculus changes once spend crosses into five figures a month and a 20-40% avoidable waste rate (the typical range across production traffic) starts to mean real money, at which point ranked recommendations and budget enforcement stop being a nice-to-have and start being the difference between a controlled cost curve and a surprise on next month's invoice.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What's the difference between Preto and Langfuse?</summary>
+        <div class="faq-answer">
+          Langfuse is an AI-native tracing and evaluation platform — deep trace capture, prompt versioning, and eval scoring. Preto sits at the gateway position and focuses on cost: ranked savings recommendations, budget enforcement, and a savings-tracked dashboard. Most teams with real LLM spend end up using both.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Can I use Preto and Langfuse together?</summary>
+        <div class="faq-answer">
+          Yes, and it's a common setup. Langfuse handles prompt versioning and quality evals. Preto handles routing, budget enforcement, and savings tracking. The two data models don't conflict.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Is Langfuse still actively developed after the ClickHouse acquisition?</summary>
+        <div class="faq-answer">
+          Yes. ClickHouse acquired Langfuse in January 2026, and Langfuse has continued shipping — it moved nearly its entire product to MIT license in mid-2025, and that trajectory has continued under ClickHouse's ownership.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Does Langfuse do cost optimization or budget enforcement?</summary>
+        <div class="faq-answer">
+          Langfuse tracks cost as one dimension of its tracing data, but it doesn't generate ranked recommendations for what to change and doesn't enforce a hard spending cap at the request level. Those are gateway-position features, and Langfuse's default mode observes after the request already happened.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Keep Langfuse for quality. Add Preto for cost.</h3>
+      <p>One line of code, no conflict with your existing observability stack — Preto adds ranked savings recommendations and budget enforcement on top of what you're already running.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">Start Your Free Cost Audit</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

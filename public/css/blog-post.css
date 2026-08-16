@@ -52,6 +52,8 @@ h1 {
 }
 
 .article-meta strong { color: var(--gray-light); }
+.article-updated { color: var(--accent); }
+.article-updated time { color: var(--accent); }
 
 /* ─── ARTICLE BODY ─── */
 .article-body {

@@ -15,6 +15,10 @@
       <span><time datetime="{{ date | htmlDateString }}">{{ date | readableDate }}</time></span>
       <span>&middot;</span>
       <span>{{ readTime }}</span>
+      {% if dateModified and (dateModified | htmlDateString) != (date | htmlDateString) %}
+      <span>&middot;</span>
+      <span class="article-updated">Updated <time datetime="{{ dateModified | htmlDateString }}">{{ dateModified | readableDate }}</time></span>
+      {% endif %}
     </div>
   </div>
 </header>

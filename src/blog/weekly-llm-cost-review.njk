@@ -1,0 +1,185 @@
+---
+layout: layouts/blog-post.njk
+title: "The 30-Minute Weekly Cost Review That Saved Us $4K/Month in LLM Spend"
+description: "A 5-part, 30-minute weekly ritual for catching LLM cost waste before it compounds — the agenda, the dashboards to check, and why monthly reviews are too slow."
+ogTitle: "The 30-Minute Weekly Cost Review That Saved Us $4K/Month in LLM Spend"
+ogDescription: "Monthly cost reviews catch waste after it's cost you a month of runway. Here's the 5-part weekly agenda that catches it before it compounds."
+ogImage: /blog/weekly-llm-cost-review/og-weekly-llm-cost-review.png
+date: 2026-05-01
+dateModified: 2026-08-16
+articleTag: Cost Optimization How-To
+readTime: 7 min read
+posthogSlug: weekly-llm-cost-review
+permalink: /blog/weekly-llm-cost-review/
+faqItems:
+  - q: "How often should a team review LLM API costs?"
+    a: "Weekly, not monthly. A monthly cadence means a cost regression — a bloated prompt, a dropped cache hit rate, a new feature routed to the wrong model — runs for up to four weeks before anyone notices it in the bill. A 30-minute weekly review catches the same regression in days, before it compounds into a five-figure surprise."
+  - q: "Who should be in the weekly LLM cost review?"
+    a: "At minimum, the engineer who owns the AI features and whoever owns the budget — a CTO, an engineering manager, or a FinOps lead if the org is large enough to have one. The review only works if someone in the room can both explain a cost spike technically and decide whether it's worth fixing this sprint."
+  - q: "What should a weekly LLM cost review actually check?"
+    a: "Five things in order: total spend versus last week, the top three cost drivers by feature, any new anomalies or spikes, the cache hit rate trend, and budget-versus-actual by team if multiple teams share the LLM budget. Each takes roughly five minutes with the right dashboard; the whole review fits in thirty."
+  - q: "Isn't a 30-minute meeting overkill for most teams?"
+    a: "For a team spending under $1,000/month, probably. The ritual earns its place once LLM spend is a real line item — roughly $5,000/month and up — where a single unnoticed regression (a bad prompt change, a routing bug) can cost more than the entire review process over a year."
+breadcrumbText: "Weekly Cost Review"
+pageCSS: |
+  .agenda-item { display: flex; gap: 18px; align-items: flex-start; padding: 16px 0; border-bottom: 1px solid var(--border); }
+  .agenda-item:last-child { border-bottom: none; }
+  .agenda-time { font-family: var(--mono); font-size: 13px; color: var(--accent); font-weight: 700; flex-shrink: 0; width: 64px; }
+  .agenda-body h4 { font-size: 15px; color: var(--white); margin: 0 0 4px; font-weight: 600; }
+  .agenda-body p { font-size: 14px; color: var(--gray-light); margin: 0; line-height: 1.6; }
+  .agenda-wrap { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 8px 24px; margin: 28px 0; }
+  .impact-table { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 13px; }
+  .impact-table th { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gray); padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .impact-table td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--gray-light); line-height: 1.4; vertical-align: top; }
+  .impact-table tr:last-child td { border-bottom: none; }
+  .impact-table .td-bold { color: var(--white); font-weight: 600; }
+  .impact-table .td-cost { font-family: var(--mono); color: var(--accent); font-weight: 700; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>The monthly LLM bill lands, it's higher than expected, and now someone has to reconstruct four weeks of changes to figure out why. By the time you find the answer, the waste has already cost a month of runway. The fix isn't a better post-mortem process — it's not needing one, because the regression got caught in week one instead of week four.</p>
+
+    <p>That's what a 30-minute weekly cost review does. It's not a new tool or a new dashboard. It's a five-part ritual, run every Monday, that catches drift while it's still cheap to fix.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Monthly reviews let a regression run for up to four weeks before anyone notices. Weekly reviews catch it in days.<br>
+      <strong>2.</strong> The agenda is five checks — total spend, top cost drivers, anomalies, cache hit rate, budget-versus-actual — each roughly five minutes.<br>
+      <strong>3.</strong> The ritual only pays for itself once LLM spend is a real line item; under $1,000/month, skip it.</p>
+    </div>
+
+    <h2>Why Monthly Is Too Slow</h2>
+
+    <p>A cost regression is rarely dramatic. It's a system prompt that grew by 400 tokens over three sprints. It's a cache hit rate that slid from 30% to 14% because a new feature started injecting a timestamp into the cached prefix. It's a new endpoint that quietly defaulted to the frontier model because nobody set the routing rule. None of these show up as an alert — they show up as a slightly higher number that's easy to write off as "usage growth" until someone actually looks.</p>
+
+    <p>At a monthly cadence, that slightly-higher number gets four weeks to compound before it's even reviewed, and another cycle to actually fix. A weekly review compresses that to days: catch it Monday, ship the fix by Wednesday, confirm it in next Monday's numbers.</p>
+
+    <h2>The 30-Minute Agenda</h2>
+
+    <p>Five checks, run in this order, against whatever cost dashboard your team uses:</p>
+
+    <div class="agenda-wrap">
+      <div class="agenda-item">
+        <div class="agenda-time">~2 min</div>
+        <div class="agenda-body">
+          <h4>1. Total spend vs. last week</h4>
+          <p>The single top-line number. Is it flat, up, or down — and does that match what you'd expect from traffic growth alone? A spend increase that outpaces traffic growth is the signal that something below the surface changed.</p>
+        </div>
+      </div>
+      <div class="agenda-item">
+        <div class="agenda-time">~5 min</div>
+        <div class="agenda-body">
+          <h4>2. Top 3 cost drivers by feature</h4>
+          <p>Not total spend by model — spend by feature. If the ranking shifted from last week, ask why. A feature that jumped from #5 to #2 in cost rank is worth five minutes of investigation before it becomes a habit.</p>
+        </div>
+      </div>
+      <div class="agenda-item">
+        <div class="agenda-time">~5 min</div>
+        <div class="agenda-body">
+          <h4>3. New anomalies or spikes</h4>
+          <p>Any single day or single endpoint with a spend spike outside the normal range. This is where runaway loops and leaked keys show up first — the incidents that cost $9K-$47K when nobody's watching daily are visible as a spike days before they're visible as a monthly line item.</p>
+        </div>
+      </div>
+      <div class="agenda-item">
+        <div class="agenda-time">~5 min</div>
+        <div class="agenda-body">
+          <h4>4. Cache hit rate trend</h4>
+          <p>A slow decline here is one of the quietest regressions there is — it doesn't fail loudly, it just costs more every week. Check it explicitly; it won't surface on its own in a total-spend view.</p>
+        </div>
+      </div>
+      <div class="agenda-item">
+        <div class="agenda-time">~8 min</div>
+        <div class="agenda-body">
+          <h4>5. Budget vs. actual, by team</h4>
+          <p>If more than one team shares the LLM budget, this is where a FinOps or engineering-management view earns its place — which team is tracking to plan, which is trending over, and whether that's expected (a launch) or not.</p>
+        </div>
+      </div>
+      <div class="agenda-item">
+        <div class="agenda-time">~5 min</div>
+        <div class="agenda-body">
+          <h4>Open action items</h4>
+          <p>Whatever came up in the first four checks gets a one-line owner and a target date. The review isn't complete until every anomaly has a name attached to it.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want the exact dashboard setup?</strong></p>
+      <p>Preto's weekly view maps directly to this five-part agenda — spend trend, top drivers, anomalies, cache rate, and team budgets in one place.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">Start Your Weekly Cost Review — Free</a>
+      <p class="cta-micro">Open Preto every Monday. 5 dashboards. 30 minutes. Thousands saved.</p>
+    </div>
+
+    <h2>What a Single Review Session Typically Catches</h2>
+
+    <p>The specific dollar figure varies by team size and spend, but the shape is consistent. A team spending $10,000-15,000/month on LLM APIs that hasn't run a structured review before typically finds one or two of these in the first session:</p>
+
+    <table class="impact-table">
+      <thead>
+        <tr><th>Finding</th><th>Typical Monthly Cost</th><th>Time to Fix</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="td-bold">A feature quietly defaulted to the frontier model</td><td class="td-cost">$800-2,500</td><td>Same day (routing config)</td></tr>
+        <tr><td class="td-bold">Cache hit rate degraded, unnoticed for weeks</td><td class="td-cost">$400-1,200</td><td>1-2 days (prompt restructure)</td></tr>
+        <tr><td class="td-bold">A new endpoint shipped with an unbounded output length</td><td class="td-cost">$300-900</td><td>Same day (set max_tokens)</td></tr>
+        <tr><td class="td-bold">A retry loop on a flaky downstream dependency</td><td class="td-cost">$200-800</td><td>1 day (backoff + circuit breaker)</td></tr>
+      </tbody>
+    </table>
+
+    <p>Stack two or three of these — which is typical for a first review on a team that's never done one — and $4,000/month in caught waste is a realistic, not exceptional, outcome. The second and third reviews find less, because the obvious drift has been swept out. That's the point: the review's job shifts from "find the big waste" to "stop new waste from accumulating," which is a permanently smaller but permanently necessary job.</p>
+
+    <h2>Why the Weekly Cadence Is the Part That Matters</h2>
+
+    <p>The five checks above aren't complicated — any team could run them monthly, or even quarterly. What makes the weekly cadence non-negotiable is what happens between reviews if you don't run it that often. <a href="/blog/llm-cost-reduction-patterns/">The same pattern shows up across teams that hold onto their savings</a>: a cut that isn't protected by ongoing measurement drifts back up, quietly, until the next audit finds it again — except now it's a bigger number and a longer investigation.</p>
+
+    <p>The documented worst cases make the point starkly: a Stanford lab burned $9,200 in 12 hours on a forgotten token, a production multi-agent loop ran 11 days and $47,000 before anyone noticed. Neither of those needed a 30-minute review to prevent — they needed someone looking at the numbers more often than once a month. The weekly review is the cheapest insurance against becoming the next version of that story.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>How often should a team review LLM API costs?</summary>
+        <div class="faq-answer">
+          Weekly, not monthly. A monthly cadence means a cost regression runs for up to four weeks before anyone notices it in the bill. A 30-minute weekly review catches the same regression in days, before it compounds into a five-figure surprise.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Who should be in the weekly LLM cost review?</summary>
+        <div class="faq-answer">
+          At minimum, the engineer who owns the AI features and whoever owns the budget — a CTO, engineering manager, or FinOps lead. The review only works if someone in the room can both explain a cost spike technically and decide whether it's worth fixing this sprint.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What should a weekly LLM cost review actually check?</summary>
+        <div class="faq-answer">
+          Five things in order: total spend versus last week, the top three cost drivers by feature, any new anomalies or spikes, the cache hit rate trend, and budget-versus-actual by team. Each takes roughly five minutes; the whole review fits in thirty.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Isn't a 30-minute meeting overkill for most teams?</summary>
+        <div class="faq-answer">
+          For a team spending under $1,000/month, probably. The ritual earns its place once LLM spend is a real line item — roughly $5,000/month and up — where a single unnoticed regression can cost more than the entire review process over a year.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Run Monday's review in Preto.</h3>
+      <p>Spend trend, top drivers, anomalies, cache rate, and team budgets — the five checks in one dashboard, so the review takes 30 minutes instead of a morning stitching together spreadsheets.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">Start Your Weekly Cost Review — Free</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

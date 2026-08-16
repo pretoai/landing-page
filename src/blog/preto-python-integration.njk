@@ -1,0 +1,166 @@
+---
+layout: layouts/blog-post.njk
+title: "Integrating Preto With Your Python App: One URL Change"
+description: "The complete Python integration guide — OpenAI SDK, environment variables, framework-specific notes for FastAPI, Flask, and Django, and how to verify it's working."
+ogTitle: "Integrating Preto With Your Python App: One URL Change"
+ogDescription: "Swap your base_url, keep everything else. Code for the OpenAI Python SDK, environment variable patterns, and framework-specific setup for FastAPI, Flask, and Django."
+ogImage: /blog/preto-python-integration/og-preto-python-integration.png
+date: 2026-08-05
+dateModified: 2026-08-16
+articleTag: Integration Guide
+readTime: 5 min read
+posthogSlug: preto-python-integration
+permalink: /blog/preto-python-integration/
+faqItems:
+  - q: "Do I need to change my OpenAI Python SDK code to use Preto?"
+    a: "No — only the base_url parameter changes. Every other call, every response handler, and every existing pattern in your codebase stays exactly as it is."
+  - q: "Should I hardcode the proxy URL or use an environment variable?"
+    a: "Use an environment variable. It lets you point staging and production at the same code path while testing the proxy in one environment before touching the other, and it means switching back to the direct provider URL — if you ever needed to — is a config change, not a code change."
+  - q: "Does this work with async Python clients?"
+    a: "Yes. The AsyncOpenAI client takes the same base_url parameter as the synchronous client — the integration pattern is identical regardless of whether your app is sync or async."
+  - q: "What if my app uses multiple LLM providers?"
+    a: "Each provider client gets its own base_url pointed at Preto's corresponding proxy endpoint. Preto logs and attributes cost per provider automatically, so a multi-provider app shows up as a unified view in the dashboard rather than needing separate tracking per provider."
+breadcrumbText: "Python Integration"
+pageCSS: |
+  pre { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 20px; overflow-x: auto; font-size: 13px; line-height: 1.6; margin: 12px 0; }
+  code { font-family: var(--mono); }
+  .framework-note { background: var(--bg-card); border-left: 3px solid var(--accent); border-radius: 0 10px 10px 0; padding: 16px 22px; margin: 16px 0; font-size: 14px; color: var(--gray-light); line-height: 1.6; }
+  .framework-note strong { color: var(--white); }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>If your app uses the OpenAI Python SDK — or any client that follows the same pattern — the entire integration is a one-parameter change. No new dependency, no wrapper, no restructuring. Here's the exact code, plus the environment variable pattern and framework-specific notes worth knowing.</p>
+
+    <h2>The Core Change</h2>
+
+<pre><code># Before
+from openai import OpenAI
+
+client = OpenAI(api_key="sk-...")
+
+# After — same SDK, same calls, different base URL
+from openai import OpenAI
+
+client = OpenAI(
+    api_key="sk-...",
+    base_url="https://proxy.preto.ai/v1/YOUR-KEY"
+)
+
+# Everything below this line is unchanged
+response = client.chat.completions.create(
+    model="gpt-5-mini",
+    messages=[{"role": "user", "content": "Hello"}]
+)</code></pre>
+
+    <p>Your actual OpenAI API key stays exactly where it is — Preto forwards the request to OpenAI using your key, it doesn't replace or intercept your credentials.</p>
+
+    <h2>Use an Environment Variable, Not a Hardcoded URL</h2>
+
+<pre><code># .env
+OPENAI_BASE_URL=https://proxy.preto.ai/v1/YOUR-KEY
+
+# your app
+import os
+from openai import OpenAI
+
+client = OpenAI(
+    api_key=os.environ["OPENAI_API_KEY"],
+    base_url=os.environ.get("OPENAI_BASE_URL"),  # falls back to default if unset
+)</code></pre>
+
+    <p>This pattern lets you point staging at the proxy while production stays untouched, verify normal behavior, then flip the same variable in production once you're confident — no code deploy required for the actual cutover, just a config change.</p>
+
+    <h2>Async Clients Work the Same Way</h2>
+
+<pre><code>from openai import AsyncOpenAI
+
+client = AsyncOpenAI(
+    api_key=os.environ["OPENAI_API_KEY"],
+    base_url=os.environ.get("OPENAI_BASE_URL"),
+)
+
+response = await client.chat.completions.create(
+    model="gpt-5-mini",
+    messages=[{"role": "user", "content": "Hello"}]
+)</code></pre>
+
+    <p>Identical parameter, identical pattern — AsyncOpenAI takes base_url exactly like the synchronous client.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Ready to grab your proxy URL?</strong></p>
+      <p>Your unique proxy endpoint is waiting in your dashboard.</p>
+      <a href="{{ site.appUrl }}" class="btn-cta">Copy the Code Snippet</a>
+      <p class="cta-micro">One line. One import change. Your costs appear in Preto immediately.</p>
+    </div>
+
+    <h2>Framework-Specific Notes</h2>
+
+    <div class="framework-note">
+      <strong>FastAPI.</strong> Initialize the client once, outside your request handlers — either at module scope or in a dependency-injected singleton — rather than constructing a new OpenAI client on every request. The base_url is set once at client construction, so there's nothing framework-specific about the proxy integration itself.
+    </div>
+
+    <div class="framework-note">
+      <strong>Flask.</strong> Same pattern — initialize the client at app startup (in your app factory or a module-level singleton) rather than per-request, and pull the base URL from your existing config/environment loading, whatever that already looks like in your app.
+    </div>
+
+    <div class="framework-note">
+      <strong>Django.</strong> Add the proxy URL to your settings module alongside your other environment-driven config, and initialize the client where you'd normally centralize third-party service clients. If you're already using django-environ or similar, the base_url slots into that pattern without anything special.
+    </div>
+
+    <h2>Verifying It's Working</h2>
+
+    <p>Trigger one real request through your app after the switch — a normal call your app already makes. Two checks confirm success: your app's response is unchanged (Preto forwards the provider's response exactly as returned), and the request appears in your Preto dashboard within about a minute. If both hold, the integration is complete.</p>
+
+    <h2>Multi-Provider Apps</h2>
+
+    <p>If your app calls more than one provider — OpenAI and Anthropic, for example — each client gets its own base_url pointed at the corresponding proxy endpoint. Preto attributes cost per provider automatically, so a multi-provider setup shows up as one unified cost view instead of requiring separate tracking for each.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Do I need to change my OpenAI Python SDK code to use Preto?</summary>
+        <div class="faq-answer">
+          No — only the base_url parameter changes. Every other call, response handler, and existing pattern stays exactly as it is.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Should I hardcode the proxy URL or use an environment variable?</summary>
+        <div class="faq-answer">
+          Use an environment variable. It lets you test staging against the proxy before touching production, and switching between the proxy and direct provider URL becomes a config change rather than a code change.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Does this work with async Python clients?</summary>
+        <div class="faq-answer">
+          Yes. AsyncOpenAI takes the same base_url parameter as the synchronous client — the integration pattern is identical.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What if my app uses multiple LLM providers?</summary>
+        <div class="faq-answer">
+          Each provider client gets its own base_url pointed at Preto's corresponding proxy endpoint. Preto logs and attributes cost per provider automatically.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Grab your proxy URL and connect in the next few minutes.</h3>
+      <p>Your unique endpoint is ready in your dashboard — copy it, set the environment variable, and your first request will show up within a minute.</p>
+      <a href="{{ site.appUrl }}" class="btn-primary">Copy the Code Snippet</a>
+      <p class="cta-trust">Questions about your specific setup? Reply to your welcome email.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

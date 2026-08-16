@@ -1,0 +1,166 @@
+---
+layout: layouts/blog-post.njk
+title: "Why Request-Count Rate Limiting Is Costing You Money (And What to Use Instead)"
+description: "A 10-token request and a 4,000-token request count the same under request-count rate limiting. That gap is where cost exposure hides. Here's the token-based alternative."
+ogTitle: "Why Request-Count Rate Limiting Is Costing You Money (And What to Use Instead)"
+ogDescription: "Request-count rate limits protect your infrastructure. They don't protect your bill. The architecture for token-based rate limiting that actually does."
+ogImage: /blog/token-based-rate-limiting/og-token-based-rate-limiting.png
+date: 2026-07-03
+dateModified: 2026-08-16
+articleTag: Technical Deep Dive
+readTime: 6 min read
+posthogSlug: token-based-rate-limiting
+permalink: /blog/token-based-rate-limiting/
+faqItems:
+  - q: "What's wrong with request-count rate limiting for LLM APIs?"
+    a: "It treats every request as equal cost, when they aren't. A rate limit of '100 requests per minute' doesn't distinguish between a user sending 100 ten-token classification requests and a user sending 100 four-thousand-token document-analysis requests — the second scenario can cost 400x more while staying inside the exact same rate limit."
+  - q: "What is token-based rate limiting?"
+    a: "Instead of counting requests, it tracks cumulative token usage — input plus output — per user or per key within a sliding time window, and blocks or throttles once a token budget is exceeded rather than a request count. This directly caps cost exposure instead of an imperfect proxy for it."
+  - q: "How do I implement token-based rate limiting?"
+    a: "Estimate or measure tokens per request, maintain a running counter per identity (user, API key, or team) in a fast store like Redis with a sliding or fixed window, and check the counter before forwarding the request — reject or queue it if the budget is exceeded. The pattern is similar to standard rate limiting, just counting tokens instead of requests."
+  - q: "Should I estimate tokens before the call or measure them after?"
+    a: "Both, for different reasons. Estimate before the call (using a fast tokenizer) to make the rate-limit decision without adding latency waiting on a full request. Record the actual measured token count after the response returns to correct the running counter — estimates for short prompts are usually close, but output length is inherently unpredictable until generation completes."
+breadcrumbText: "Token-Based Rate Limiting"
+pageCSS: |
+  .compare-scenario { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 24px 0; }
+  .scenario-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 22px 26px; }
+  .scenario-card h4 { font-size: 15px; color: var(--white); margin: 0 0 14px; }
+  .scenario-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 13px; border-bottom: 1px solid rgba(255,255,255,0.05); }
+  .scenario-row:last-child { border-bottom: none; font-weight: 700; }
+  .scenario-row span:first-child { color: var(--gray); }
+  .scenario-row span:last-child { color: var(--gray-light); font-family: var(--mono); }
+  .scenario-row:last-child span:last-child { color: var(--accent); }
+  pre { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; overflow-x: auto; font-size: 13px; line-height: 1.6; margin: 16px 0; }
+  code { font-family: var(--mono); }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>"100 requests per minute per user" sounds like a reasonable rate limit. It caps abuse, it's simple to implement, and every API gateway supports it out of the box. It's also nearly useless as a cost control, because it treats a 10-token request and a 4,000-token request as identical — and on an LLM API, token count is what determines what you actually pay.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Request-count limits cap volume, not cost — two users at the same request count can generate wildly different bills.<br>
+      <strong>2.</strong> Token-based rate limiting tracks cumulative token usage per identity and caps on that, directly bounding cost exposure.<br>
+      <strong>3.</strong> Implementation is a small variation on standard rate limiting — estimate tokens before the call, measure and correct after.</p>
+    </div>
+
+    <h2>The Gap, Concretely</h2>
+
+    <p>Two users, both under a 100-requests-per-minute limit, both fully compliant:</p>
+
+    <div class="compare-scenario">
+      <div class="scenario-card">
+        <h4>User A — Classification</h4>
+        <div class="scenario-row"><span>Requests</span><span>100</span></div>
+        <div class="scenario-row"><span>Tokens/request</span><span>~150</span></div>
+        <div class="scenario-row"><span>Total tokens</span><span>~15,000</span></div>
+      </div>
+      <div class="scenario-card">
+        <h4>User B — Document Analysis</h4>
+        <div class="scenario-row"><span>Requests</span><span>100</span></div>
+        <div class="scenario-row"><span>Tokens/request</span><span>~6,000</span></div>
+        <div class="scenario-row"><span>Total tokens</span><span>~600,000</span></div>
+      </div>
+    </div>
+
+    <p>Both users are equally "compliant" under a request-count limit. User B has generated 40x the token volume — and 40x the cost exposure — while never once triggering the rate limit that was supposed to control usage. This isn't a hypothetical edge case; it's the normal outcome any time request size varies across your user base, which is nearly always.</p>
+
+    <h2>Why This Matters More Than It Seems</h2>
+
+    <p>Request-count limiting was inherited from traditional API rate limiting, where the cost driver really is request volume — a database query or a REST endpoint call costs roughly the same regardless of payload size, so counting requests is a reasonable proxy for load. LLM APIs break that assumption completely: cost scales with tokens, not requests, and token count per request can vary by two or three orders of magnitude depending on what a user is doing. A rate limit built for the first model of cost doesn't protect against the second.</p>
+
+    <p>The practical failure mode: a single user or a single misbehaving integration sending large-payload requests can burn through a disproportionate share of budget while staying technically within every configured limit — exactly the kind of quiet cost exposure that shows up as a surprise line item weeks later, not as an alert.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Want to see your own token distribution first?</strong></p>
+      <p>Preto shows token usage per user and per feature — the data you need before setting any rate limit that actually protects cost.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">See What Your LLM Spend Looks Like</a>
+      <p class="cta-micro">Free forever for up to 10K requests. No credit card.</p>
+    </div>
+
+    <h2>Token-Based Rate Limiting: The Architecture</h2>
+
+    <p>The pattern is a small variation on standard rate limiting — track a running total instead of a running count, and measure in tokens instead of requests:</p>
+
+<pre><code>import redis
+import time
+
+r = redis.Redis()
+
+def check_token_budget(user_id, estimated_tokens, budget=500_000, window_seconds=3600):
+    key = f"tokenlimit:{user_id}:{int(time.time() // window_seconds)}"
+    current = int(r.get(key) or 0)
+
+    if current + estimated_tokens > budget:
+        return False  # reject or queue
+
+    r.incrby(key, estimated_tokens)
+    r.expire(key, window_seconds)
+    return True
+
+def record_actual_usage(user_id, actual_tokens, estimated_tokens, window_seconds=3600):
+    # Correct the counter after the real token count is known
+    key = f"tokenlimit:{user_id}:{int(time.time() // window_seconds)}"
+    delta = actual_tokens - estimated_tokens
+    if delta != 0:
+        r.incrby(key, delta)</code></pre>
+
+    <p>Two things matter in this pattern beyond the obvious counter swap:</p>
+
+    <p><strong>Estimate before, measure after.</strong> You need a fast token estimate before the call to make the rate-limit decision without adding latency — a lightweight tokenizer on the prompt text is usually enough. Output length is unpredictable until generation completes, so the running counter needs a correction step once the actual usage is known, or the budget will drift over many requests.</p>
+
+    <p><strong>Window granularity should match your actual risk.</strong> An hourly window catches sustained overuse without punishing normal burstiness the way a per-minute window would. Pick the window based on how quickly you need to react to a runaway pattern versus how much normal variance you want to tolerate.</p>
+
+    <h2>What This Doesn't Replace</h2>
+
+    <p>Token-based rate limiting caps sustained per-identity usage. It doesn't replace budget enforcement at the workspace or organization level — a hard cutoff when total monthly spend crosses a threshold, regardless of which user is responsible. The two are complementary: token-based limits prevent any single user or integration from consuming a disproportionate share of the budget, while workspace-level budget enforcement caps the total regardless of how usage is distributed. Teams that implement only one tend to be surprised by the failure mode the other one would have caught.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>What's wrong with request-count rate limiting for LLM APIs?</summary>
+        <div class="faq-answer">
+          It treats every request as equal cost, when they aren't. A limit of "100 requests per minute" doesn't distinguish a user sending 100 ten-token requests from one sending 100 four-thousand-token requests — the second can cost 40x more while staying inside the same rate limit.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What is token-based rate limiting?</summary>
+        <div class="faq-answer">
+          Instead of counting requests, it tracks cumulative token usage — input plus output — per user or key within a sliding time window, and blocks once a token budget is exceeded. This directly caps cost exposure instead of using an imperfect proxy for it.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do I implement token-based rate limiting?</summary>
+        <div class="faq-answer">
+          Estimate or measure tokens per request, maintain a running counter per identity in a fast store like Redis with a sliding or fixed window, and check the counter before forwarding the request.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>Should I estimate tokens before the call or measure them after?</summary>
+        <div class="faq-answer">
+          Both. Estimate before the call to make the rate-limit decision without added latency. Record the actual measured token count after the response returns to correct the running counter, since output length is unpredictable until generation completes.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>See your actual token distribution, not just request counts.</h3>
+      <p>Preto tracks token usage per user and per feature in real time — the visibility you need before setting a rate limit that protects cost, not just volume.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">See What Your LLM Spend Looks Like</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

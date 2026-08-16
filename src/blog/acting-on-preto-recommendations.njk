@@ -1,0 +1,169 @@
+---
+layout: layouts/blog-post.njk
+title: "Acting on Preto Recommendations: A Step-by-Step Implementation Guide"
+description: "Each recommendation type in your dashboard has a different implementation path. Here's the workflow for each one, and how to verify the savings actually landed."
+ogTitle: "Acting on Preto Recommendations: A Step-by-Step Implementation Guide"
+ogDescription: "Model routing, caching, prompt audits, and batch migration — the implementation steps for each recommendation type Preto surfaces, plus how to verify and track what you saved."
+ogImage: /blog/acting-on-preto-recommendations/og-acting-on-preto-recommendations.png
+date: 2026-08-14
+dateModified: 2026-08-16
+articleTag: Getting Started
+readTime: 7 min read
+posthogSlug: acting-on-preto-recommendations
+permalink: /blog/acting-on-preto-recommendations/
+faqItems:
+  - q: "Which type of Preto recommendation should I implement first?"
+    a: "Whichever one has the highest projected dollar impact, unless it also carries meaningfully higher implementation effort or risk than the next one down the list. Model routing and prompt caching recommendations are typically both high-impact and low-effort, which is why they're usually worth doing first regardless of exact ranking."
+  - q: "How do I verify a recommendation actually worked after implementing it?"
+    a: "Compare the specific metric the recommendation targeted — cost on the affected endpoint, cache hit rate, average tokens per request — before and after the change, using the same time-of-week comparison to control for normal traffic variance. The dashboard's before/after view on each implemented recommendation does this automatically once you mark it as done."
+  - q: "What if a recommendation doesn't apply to my situation?"
+    a: "Recommendations are generated from patterns in your actual traffic, but they're suggestions, not mandates — if one doesn't fit (a compliance constraint, a quality requirement the recommendation didn't account for), dismissing it is the right call. Acting on recommendations that don't fit your constraints just to hit a number is the wrong optimization."
+  - q: "How often does Preto generate new recommendations?"
+    a: "Continuously, as your traffic patterns change or new waste sources emerge — not just once at signup. A team that implements its initial batch of recommendations should expect new ones to surface over time as the underlying traffic shifts."
+breadcrumbText: "Acting on Recommendations"
+pageCSS: |
+  .rec-type { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 22px 26px; margin: 22px 0; }
+  .rec-type-header { display: flex; align-items: baseline; gap: 14px; margin-bottom: 10px; }
+  .rec-type-tag { font-family: var(--mono); font-size: 11px; color: var(--accent); background: rgba(0,212,170,0.1); padding: 3px 10px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .rec-type h3 { font-size: 17px; color: var(--white); margin: 0; }
+  .rec-type p { font-size: 14px; color: var(--gray-light); line-height: 1.65; margin: 0 0 8px; }
+  .rec-type ol { margin: 8px 0 0; padding-left: 20px; }
+  .rec-type li { font-size: 14px; color: var(--gray-light); line-height: 1.7; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>A recommendation sitting unread in your dashboard doesn't save anything. Each type Preto surfaces has a slightly different implementation path — here's the workflow for each, plus how to confirm the savings actually landed once you've shipped the change.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Four recommendation types show up most often — model routing, caching (provider-native and duplicate-request), system prompt trims, and batch-eligible traffic.<br>
+      <strong>2.</strong> Each has a specific, bounded implementation step, usually a day or less of work.<br>
+      <strong>3.</strong> Mark it as done in the dashboard once shipped — that's what lets Preto's before/after comparison confirm the savings and feed your Estimated Savings total.</p>
+    </div>
+
+    <div class="rec-type">
+      <div class="rec-type-header">
+        <span class="rec-type-tag">Model Routing</span>
+        <h3>"Route this endpoint to a cheaper model"</h3>
+      </div>
+      <p>The recommendation identifies a specific endpoint where task complexity doesn't match the model currently handling it — usually classification, extraction, or short-form generation running on a frontier model.</p>
+      <ol>
+        <li>Review the specific endpoint and the traffic sample the recommendation is based on.</li>
+        <li>Test the suggested cheaper model against your own eval set or a sample of real recent requests, not just the recommendation's example.</li>
+        <li>Deploy to a small percentage of traffic first if your infrastructure supports gradual rollout; otherwise deploy and monitor closely for the first few hours.</li>
+        <li>Mark the recommendation as implemented once quality holds and traffic is fully migrated.</li>
+      </ol>
+      <p>See <a href="/blog/wrong-model-cost-waste/">the full breakdown of why this pattern is so common</a> for the reasoning behind why this is usually the highest-impact recommendation type.</p>
+    </div>
+
+    <div class="rec-type">
+      <div class="rec-type-header">
+        <span class="rec-type-tag">Caching</span>
+        <h3>"Enable prompt caching" or "X% of requests are duplicates"</h3>
+      </div>
+      <p>Two distinct sub-types show up here: provider-native prompt caching (your system prompt isn't structured to cache well) and duplicate-request caching (a meaningful share of your traffic is repeating identical or near-identical requests).</p>
+      <ol>
+        <li>For provider-native caching: restructure the prompt so stable content sits at the top and dynamic content (user input, timestamps) sits at the bottom — the recommendation typically flags the specific prompt causing cache misses.</li>
+        <li>For duplicate-request caching: implement exact-match caching first (lower risk), then semantic caching if the recommendation indicates meaningful near-duplicate volume.</li>
+        <li>Set a TTL or invalidation strategy appropriate to how quickly the underlying data changes.</li>
+        <li>Confirm hit rate is moving in the dashboard before marking as done — this one has an immediately visible metric to check against.</li>
+      </ol>
+      <p><a href="/blog/llm-response-caching-guide/">The full caching implementation guide</a> covers the code for both approaches in detail.</p>
+    </div>
+
+    <div class="blog-cta-inline">
+      <p><strong>Ready to work through your own recommendation list?</strong></p>
+      <p>Start with the highest-impact one and work down.</p>
+      <a href="{{ site.appUrl }}" class="btn-cta">Open Your Recommendations</a>
+      <p class="cta-micro">Each recommendation type has implementation steps. Start with the biggest savings.</p>
+    </div>
+
+    <div class="rec-type">
+      <div class="rec-type-header">
+        <span class="rec-type-tag">System Prompt</span>
+        <h3>"This prompt has removable bloat"</h3>
+      </div>
+      <p>The recommendation flags a specific system prompt where token count looks disproportionate to what the task requires, based on comparison against similar-purpose prompts in your traffic.</p>
+      <ol>
+        <li>Pull the flagged prompt and count tokens with a real tokenizer, not a word count.</li>
+        <li>Identify stale few-shot examples and redundant formatting instructions — candidates for removal.</li>
+        <li>Remove one section at a time, re-testing against your eval set after each removal.</li>
+        <li>Mark as done once you've settled on a final version; the dashboard will show the reduced average token count on that endpoint going forward.</li>
+      </ol>
+      <p><a href="/blog/system-prompt-audit/">The full audit process</a> walks through this in more depth, including the math on what bloat costs at scale.</p>
+    </div>
+
+    <div class="rec-type">
+      <div class="rec-type-header">
+        <span class="rec-type-tag">Batch-Eligible</span>
+        <h3>"This traffic could run on the Batch API"</h3>
+      </div>
+      <p>Flagged when a meaningful share of an endpoint's traffic doesn't appear to be latency-sensitive — internal jobs, scheduled tasks, or backend processing that's currently running through the same real-time path as user-facing calls.</p>
+      <ol>
+        <li>Confirm the flagged traffic is genuinely non-realtime — a human isn't waiting on the response.</li>
+        <li>Collect the eligible requests into a batch job format rather than sending them synchronously.</li>
+        <li>Submit and process asynchronously — poll or use a webhook for completion rather than blocking.</li>
+        <li>Mark as done once the migration is complete; the discount applies automatically at the provider level, and your dashboard will reflect the lower per-token cost on that traffic.</li>
+      </ol>
+      <p><a href="/blog/openai-batch-api-savings/">The full batch API guide</a> covers exactly what qualifies and what doesn't.</p>
+    </div>
+
+    <h2>Verifying the Savings Actually Landed</h2>
+
+    <p>Once you've marked a recommendation as implemented, Preto's before/after comparison tracks the specific metric it targeted — cost on that endpoint, cache hit rate, average tokens per request — using a matched time-of-week comparison so normal traffic variance doesn't distort the read. This is also what feeds the Estimated Savings number on your main dashboard: it only grows from recommendations that are marked done and have a confirmed before/after delta, not from projected or hypothetical savings.</p>
+
+    <h2>When to Dismiss Instead of Implement</h2>
+
+    <p>Not every recommendation fits every situation — a compliance requirement, a quality bar the recommendation's traffic sample didn't fully capture, or a planned deprecation of the affected feature are all legitimate reasons to dismiss rather than implement. Recommendations are generated from patterns in your traffic, not from full context on every constraint your team is operating under. Dismissing one that genuinely doesn't apply is the correct call — chasing every recommendation regardless of fit optimizes the wrong thing.</p>
+
+    <p>New recommendations surface continuously as your traffic evolves, not just as a one-time batch at signup — working through the current list is never really "done," it's an ongoing habit that pairs well with <a href="/blog/weekly-llm-cost-review/">a regular weekly review</a>.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>Which type of Preto recommendation should I implement first?</summary>
+        <div class="faq-answer">
+          Whichever has the highest projected dollar impact, unless it also carries meaningfully higher effort or risk. Model routing and prompt caching are typically both high-impact and low-effort, which is why they're usually worth doing first.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How do I verify a recommendation actually worked after implementing it?</summary>
+        <div class="faq-answer">
+          Compare the specific targeted metric before and after, using a matched time-of-week comparison to control for normal variance. The dashboard's before/after view does this automatically once you mark the recommendation as done.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What if a recommendation doesn't apply to my situation?</summary>
+        <div class="faq-answer">
+          Dismiss it. Recommendations are generated from traffic patterns, not full context on every constraint your team operates under — a compliance requirement or quality bar the sample didn't capture is a legitimate reason to skip.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How often does Preto generate new recommendations?</summary>
+        <div class="faq-answer">
+          Continuously, as traffic patterns change or new waste sources emerge — not just once at signup. Expect new recommendations to surface over time as your underlying traffic shifts.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>Work through your recommendation list, starting with the biggest number.</h3>
+      <p>Every recommendation type has a bounded implementation path — most take a day or less to ship.</p>
+      <a href="{{ site.appUrl }}" class="btn-primary">Open Your Recommendations</a>
+      <p class="cta-trust">Questions about a specific recommendation? Reply to your welcome email.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>

@@ -1,0 +1,161 @@
+---
+layout: layouts/blog-post.njk
+title: "OpenAI Batch API: How to Save 50% on Non-Realtime LLM Workloads"
+description: "A flat 50% discount on every OpenAI model, no volume tiers, 24-hour SLA. Here's exactly which workloads qualify and how to move them without breaking anything real-time."
+ogTitle: "OpenAI Batch API: How to Save 50% on Non-Realtime LLM Workloads"
+ogDescription: "OpenAI's Batch API gives a flat 50% discount on input and output tokens across every model. Here's what qualifies, what doesn't, and the implementation pattern."
+ogImage: /blog/openai-batch-api-savings/og-openai-batch-api-savings.png
+date: 2026-06-05
+dateModified: 2026-08-16
+articleTag: LLM Pricing Comparison
+readTime: 6 min read
+posthogSlug: openai-batch-api-savings
+permalink: /blog/openai-batch-api-savings/
+faqItems:
+  - q: "How much does the OpenAI Batch API actually save?"
+    a: "A flat 50% discount on both input and output tokens, across every model — GPT-5, GPT-5 Mini, GPT-5 Nano, embeddings, all of them. There's no volume threshold or tier structure; the discount applies from the first batch request."
+  - q: "How long does the OpenAI Batch API take to return results?"
+    a: "Requests are guaranteed to complete within 24 hours, though in practice many batches complete well under that window. This is the tradeoff for the discount: you don't get a response synchronously, so it doesn't fit anything a user is waiting on."
+  - q: "What kinds of LLM workloads qualify for batch processing?"
+    a: "Anything that doesn't need to return in real time: overnight enrichment pipelines, eval suites, bulk classification of historical data, dataset labeling for fine-tuning, embedding backfills, and scheduled report generation. The common thread is that a human isn't staring at a loading spinner waiting for the response."
+  - q: "What doesn't fit the Batch API?"
+    a: "Anything user-facing in real time — chat interfaces, agent loops where one call's output feeds directly into the next call's input, and any latency-sensitive workflow. If the request needs to return in seconds, not hours, batch isn't the right fit regardless of the discount."
+breadcrumbText: "OpenAI Batch API Savings"
+pageCSS: |
+  .fit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 24px 0; }
+  .fit-card { border-radius: 12px; padding: 22px 26px; }
+  .fit-yes { background: rgba(0,212,170,0.06); border: 1px solid rgba(0,212,170,0.25); }
+  .fit-no { background: rgba(255,107,107,0.04); border: 1px solid rgba(255,107,107,0.2); }
+  .fit-card h4 { font-size: 15px; margin: 0 0 12px; font-weight: 700; }
+  .fit-yes h4 { color: var(--accent); }
+  .fit-no h4 { color: #FF6B6B; }
+  .fit-card ul { margin: 0; padding-left: 18px; }
+  .fit-card li { font-size: 14px; color: var(--gray-light); line-height: 1.7; }
+  .impact-table { width: 100%; border-collapse: collapse; margin: 18px 0; font-size: 13px; }
+  .impact-table th { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--gray); padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+  .impact-table td { padding: 10px 12px; border-bottom: 1px solid rgba(255,255,255,0.04); color: var(--gray-light); line-height: 1.4; }
+  .impact-table tr:last-child td { border-bottom: none; }
+  .impact-table .td-bold { color: var(--white); font-weight: 600; }
+  .impact-table .td-cost { font-family: var(--mono); color: var(--accent); font-weight: 700; }
+---
+
+{% include "partials/article-header.njk" %}
+
+<article class="article-body">
+  <div class="container">
+
+    <p>Half your LLM bill might be paying real-time prices for work that doesn't run in real time. Nightly enrichment jobs, eval suites, bulk classification backfills — most teams route these through the same synchronous endpoint as their chat interface, by default, simply because that's how the first version got built. OpenAI's Batch API exists specifically to fix that, and the discount is bigger than most teams realize.</p>
+
+    <div class="callout accent-border">
+      <div class="callout-label">TL;DR</div>
+      <p><strong>1.</strong> Flat 50% discount on input and output tokens, across every OpenAI model — no volume tiers, no minimums.<br>
+      <strong>2.</strong> 24-hour completion guarantee; many batches finish well under that in practice.<br>
+      <strong>3.</strong> The set of workloads that qualify is usually bigger than teams assume once they actually audit which endpoints need to be real-time.</p>
+    </div>
+
+    <h2>The Discount, Precisely</h2>
+
+    <p>OpenAI's <a href="https://developers.openai.com/api/docs/guides/cost-optimization" rel="noopener">Batch API</a> gives a flat 50% off both input and output tokens for requests submitted asynchronously, with results guaranteed within 24 hours. Unlike volume-based enterprise discounts, this applies uniformly across every model in the lineup — there's no minimum spend and no tier to qualify for. Submit a batch of 10 requests or 10 million, the discount is the same 50%.</p>
+
+    <table class="impact-table">
+      <thead>
+        <tr><th>Model</th><th>Standard Rate (in/out)</th><th>Batch Rate (in/out)</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="td-bold">GPT-5 Mini</td><td class="td-cost">$0.25 / $2.00</td><td class="td-cost">$0.125 / $1.00</td></tr>
+        <tr><td class="td-bold">GPT-5 Nano</td><td class="td-cost">$0.05 / $0.40</td><td class="td-cost">$0.025 / $0.20</td></tr>
+        <tr><td class="td-bold">GPT-4o</td><td class="td-cost">$2.50 / $10.00</td><td class="td-cost">$1.25 / $5.00</td></tr>
+      </tbody>
+    </table>
+
+    <p>Anthropic's Message Batches API matches the structure — the same flat 50% off input and output — and stacks with prompt caching discounts, so a batch job with a stable, cacheable system prompt can end up considerably cheaper than either discount alone.</p>
+
+    <h2>What Actually Qualifies</h2>
+
+    <div class="fit-grid">
+      <div class="fit-card fit-yes">
+        <h4>Fits Batch</h4>
+        <ul>
+          <li>Overnight enrichment (data labeling, classification, tagging)</li>
+          <li>Eval suites and regression test runs</li>
+          <li>Bulk classification of historical data</li>
+          <li>Dataset labeling for fine-tuning</li>
+          <li>Embedding backfills</li>
+          <li>Scheduled report generation (weekly digests, monthly summaries)</li>
+        </ul>
+      </div>
+      <div class="fit-card fit-no">
+        <h4>Doesn't Fit Batch</h4>
+        <ul>
+          <li>Chat interfaces — anything a user is actively waiting on</li>
+          <li>Agent loops where output A feeds directly into input B</li>
+          <li>Any latency-sensitive workflow with a sub-minute expectation</li>
+          <li>Requests that depend on another batch's result in the same flow</li>
+        </ul>
+      </div>
+    </div>
+
+    <p>The dividing line isn't "is this important" — it's "does a human need this response inside seconds." A lot of internal-facing, scheduled, or backend-only work clears that bar easily once you actually ask the question endpoint by endpoint, rather than assuming everything needs to be synchronous because the first version was built that way.</p>
+
+    <div class="blog-cta-inline">
+      <p><strong>Not sure which of your endpoints qualify?</strong></p>
+      <p>Preto tags requests by latency sensitivity, so you can see exactly which ones could move to batch pricing without touching your product experience.</p>
+      <a href="{{ site.signupUrl }}" class="btn-cta">Find Your Batch-Eligible Requests</a>
+      <p class="cta-micro">Preto tags requests by latency sensitivity. See which qualify for batch.</p>
+    </div>
+
+    <h2>A Real Public Example</h2>
+
+    <p>Quora is publicly on record using Anthropic's Batches API for summarization and highlight-extraction features, describing the appeal directly: it's simpler to submit a batch and download results within 24 hours than to manage the complexity of running many parallel live queries at scale. That's the operational case for batch beyond the pricing — it's also less infrastructure to maintain for work that was never actually latency-sensitive in the first place.</p>
+
+    <h2>The Implementation Pattern</h2>
+
+    <p>Audit your top-cost endpoints and ask, for each one: does the user need this response within five seconds, or could it be queued and delivered later? The set of "could be batched" is almost always bigger than the first-pass answer suggests — internal analytics, recurring report generation, content moderation backlog processing, and anything that already runs on a cron schedule are common candidates that get missed because they were built as synchronous calls out of convenience, not necessity.</p>
+
+    <p>Once you've identified a batch-eligible endpoint, the migration is mechanical: collect requests into a JSONL file, submit as a batch job, poll or webhook for completion, and process results asynchronously instead of blocking on a response. The 24-hour window is a ceiling, not a target — most batches complete in a fraction of that time, so the user-facing latency cost of switching is usually smaller than it sounds.</p>
+
+    <!-- ─── FAQ ─── -->
+    <section class="faq-section">
+      <h2>Frequently Asked Questions</h2>
+
+      <details class="faq-item">
+        <summary>How much does the OpenAI Batch API actually save?</summary>
+        <div class="faq-answer">
+          A flat 50% discount on both input and output tokens, across every model. There's no volume threshold or tier structure; the discount applies from the first batch request.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>How long does the OpenAI Batch API take to return results?</summary>
+        <div class="faq-answer">
+          Requests are guaranteed to complete within 24 hours, though many batches complete well under that window in practice. This is the tradeoff for the discount — no synchronous response.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What kinds of LLM workloads qualify for batch processing?</summary>
+        <div class="faq-answer">
+          Anything that doesn't need to return in real time: overnight enrichment, eval suites, bulk classification, dataset labeling, embedding backfills, and scheduled report generation. The common thread is no human staring at a loading spinner.
+        </div>
+      </details>
+
+      <details class="faq-item">
+        <summary>What doesn't fit the Batch API?</summary>
+        <div class="faq-answer">
+          Anything user-facing in real time — chat interfaces, agent loops where one call feeds directly into the next, and latency-sensitive workflows. If it needs to return in seconds, batch isn't the right fit.
+        </div>
+      </details>
+    </section>
+
+    <!-- ─── CTA ─── -->
+    <div class="article-cta">
+      <h3>See which of your requests could be running at half price.</h3>
+      <p>Preto tags every request by latency sensitivity, so you can find your batch-eligible traffic without manually auditing every endpoint.</p>
+      <a href="{{ site.signupUrl }}" class="btn-primary">Find Your Batch-Eligible Requests</a>
+      <p class="cta-trust">Free forever up to 10K requests. No credit card required.</p>
+    </div>
+
+    {% include "partials/author-bio.njk" %}
+
+  </div>
+</article>
